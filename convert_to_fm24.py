@@ -34,11 +34,12 @@ from collections import Counter
 _args = [a for a in sys.argv[1:] if not a.startswith("--")]
 TARGET = _args[0] if _args else "italy"
 
-# Extra deletes for FM24-only content (club/competition history rows 2021–2023, FM24-corrected
-# variants of the mod's competition-history deletes, legend/icon ratio and name variants).
+# Extra deletes for FM24-only content (FM24-corrected variants of the mod's competition-history
+# deletes, legend/icon ratio and name variants). Club/competition history rows 2021–2023 are
+# deleted by hand (the generator that read them from Wikipedia was removed 2026-11-28).
 # OFF by default (user decision 2026-11-26): deleting is quick in the editor, so the XML stays
 # clean and these are done by hand. All of it was verified in the FM24 editor; enable with
-# --auto-deletes (club/competition rows also need: python build_club_history.py <country>).
+# --auto-deletes.
 AUTO_DELETES = "--auto-deletes" in sys.argv
 
 BASE_DIR    = os.path.dirname(os.path.abspath(__file__))
@@ -429,46 +430,6 @@ def stream_records(path):
                 buf = None
 
 
-def club_history_deletes():
-    """Deletes for FM24-only club history rows (2021–2023), built by build_club_history.py
-    from real final league tables (FM24 stores those; verified with Roma, Sucesso = Sim)."""
-    import json
-    path = os.path.join(BASE_DIR, "reference", "club_history", f"{TARGET}.json")
-    if not os.path.exists(path):
-        print(f"(no {path} — run build_club_history.py {TARGET} to delete 2021–2023 club history rows)")
-        return []
-    out = []
-    for eid, club in json.load(open(path, encoding="utf-8"))["clubs"].items():
-        for r0 in club["rows"]:
-          # a group with a team excluded mid-season: FM24 may or may not count it →
-          # emit both variants; the one that does not match just fails (Sucesso = Não)
-          for teams in [r0["teams"]] + ([r0["teams_alt"]] if r0.get("teams_alt") else []):
-            r = {**r0, "teams": teams}
-            out.append("\n".join([
-                "\t\t<record>",
-                '\t\t\t<integer id="database_table_type" value="3"/>',
-                f'\t\t\t<large id="db_unique_id" value="{int(eid) * MULT}"/>',
-                f'\t\t\t<unsigned id="property" value="{CLHS_PROP}"/>',
-                '\t\t\t<record id="new_value">',
-                '\t\t\t\t<integer id="lsop" value="2"/>',
-                '\t\t\t\t<record id="olvl">',
-                f'\t\t\t\t\t<integer id="year" value="{r["year"]}"/>',
-                '\t\t\t\t\t<record id="divi">',
-                f'\t\t\t\t\t\t<large id="competition" value="{r["comp"] * MULT}"/>',
-                '\t\t\t\t\t</record>',
-                *[f'\t\t\t\t\t<integer id="{k}" value="{r[k]}"/>'
-                  for k in ("posi", "poin", "play", "wins", "draw", "lost", "gfor", "gaga")],
-                f'\t\t\t\t\t<integer id="maximum_number_teams" value="{r["teams"]}"/>',
-                '\t\t\t\t\t<null id="orde"/>',
-                '\t\t\t\t</record>',
-                '\t\t\t</record>',
-                f'\t\t\t<integer id="version" value="{FM24_VERSION}"/>',
-                f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
-                "\t\t</record>",
-            ]))
-    return out
-
-
 CDVI_PROP = "1130657385"   # FourCC 'Cdvi' — club division
 CEXT_PROP = "1130723444"   # FourCC 'Cext' — club is extinct
 
@@ -562,42 +523,6 @@ def division_reconciliation(path):
 
 
 CHST_PROP = "1667789684"   # competition history (rtype 25)
-
-
-def comp_history_deletes():
-    """Deletes for FM24-only competition history rows (2021–2023): the mod's own 2020 row
-    (FM21 format) is used as template — year, chsy/chey and the top 3 clubs replaced —
-    then converted like any other record. Verified: Serie A 2023 = editor sample."""
-    import json
-    path = os.path.join(BASE_DIR, "reference", "club_history", f"{TARGET}.json")
-    if not os.path.exists(path):
-        return []
-    comps = json.load(open(path, encoding="utf-8")).get("competitions", {})
-    templates = {}
-    for blob in stream_records(INPUT_PATH):
-        if f'property" value="{CHST_PROP}"' in blob and LSOP_RE.search(blob) and lsop_of(blob) == "2" \
-                and re.search(r'id="year" value="2020"', blob):
-            eid = int(UID_LINE_RE.search(blob).group(2)) // MULT
-            if str(eid) in comps:
-                templates[eid] = blob
-    out = []
-    for comp, rows in comps.items():
-        tpl = templates.get(int(comp))
-        if not tpl:
-            continue
-        for r in rows:
-            b = re.sub(r'id="year" value="2020"', f'id="year" value="{r["year"]}"', tpl)
-            b = re.sub(r'id="chsy" value="\d+"', f'id="chsy" value="{r["year"] - 1}"', b)
-            b = re.sub(r'id="chey" value="\d+"', f'id="chey" value="{r["year"]}"', b)
-            for i, e in enumerate(r["pla"], 1):
-                b = re.sub(rf'(<record id="pla{i}">\s*<integer id="Ttea" value=")\d+"', rf'\g<1>{e}"', b)
-            if r.get("plwn"):   # promotion play-off winner (Serie B in FM24)
-                b = re.sub(r'(\t*)<null id="plwn"/>',
-                           lambda m: f'{m.group(1)}<record id="plwn">\n{m.group(1)}\t<integer id="Ttea" '
-                                     f'value="{r["plwn"]}"/>\n{m.group(1)}</record>', b)
-            b = re.sub(r'db_random_id" value="\d+"', f'db_random_id" value="{random.randint(1, 999_999_999)}"', b)
-            out.append(convert(b))
-    return out
 
 
 DELE_PROP   = "1145392197"   # FourCC 'DELE' — delete person
@@ -810,14 +735,6 @@ with open(OUTPUT_PATH, "w", encoding="utf-8") as fout:
             continue
         fout.write(out + "\n")
         records_written += out.count("\n\t\t<record>") + out.startswith("\t\t<record>")
-    club_deletes = club_history_deletes() if AUTO_DELETES else []
-    for rec in club_deletes:
-        fout.write(rec + "\n")
-    records_written += len(club_deletes)
-    comp_deletes = comp_history_deletes() if AUTO_DELETES else []
-    for rec in comp_deletes:
-        fout.write(rec + "\n")
-    records_written += len(comp_deletes)
     division_fixes, division_sizes = division_reconciliation(INPUT_PATH)
     for rec in division_fixes:
         fout.write(rec + "\n")
@@ -829,8 +746,7 @@ print(f"Output : {OUTPUT_PATH}")
 print(f"Records: {records_written:,}  (ADDR {stats['addr']:,}, history ops {stats['plhs']:,}, "
       f"references converted {stats['refs']:,}, person dates +{DATE_SHIFT_YEARS}y {stats['dates']:,})")
 print(f"History: {stats['clears']:,} base persons cleared (lsop=3), "
-      f"{stats['deletes_dropped']:,} row deletes dropped, "
-      f"{len(club_deletes):,} club history rows 2021–2023 deleted")
+      f"{stats['deletes_dropped']:,} row deletes dropped")
 print(f"Promoted FM21-base persons (ADDR added): {len(promoted):,} "
       f"({sum(1 for u in promoted if PROMOTE[u] == '2'):,} players, "
       f"{sum(1 for u in promoted if PROMOTE[u] == '1'):,} non-players), "
@@ -838,7 +754,6 @@ print(f"Promoted FM21-base persons (ADDR added): {len(promoted):,} "
 print(f"FM21 export: {len(EXPORT):,} persons, {len(NAT_CODES)} nation codes learned | filled: "
       f"{stats['filled_names']:,} names, {stats['filled_nations']:,} nationalities "
       f"({stats['nation_code_unknown']:,} without a known nation code)")
-print(f"Competition history: {len(comp_deletes):,} rows 2021–2023 deleted")
 print(f"Legends/icons: {stats['legend_variants']:,} extra ratio variants of the mod's deletes")
 print(f"Competition history: {stats['chst_variants']:,} FM24-corrected variants of the mod's deletes")
 print(f"Divisions: {len(division_fixes):,} Cdvi set back to the FM21 base division | expected clubs: "

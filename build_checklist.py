@@ -5,7 +5,6 @@ editor after importing <country>_fm24_final.xml (user decision 2026-11-26: delet
 content are manual; creation/alteration is automated).
 
 Inputs: output/fm21/<country>.xml, output/fm24/<country>_fm24_final.xml,
-        reference/club_history/<country>.json (optional, from build_club_history.py),
         anexos-claude/fm21_*.rtf (optional FM21 export, for names).
 
 Usage:
@@ -13,7 +12,6 @@ Usage:
 """
 
 import glob
-import json
 import os
 import re
 import struct
@@ -24,18 +22,18 @@ TARGET   = sys.argv[1] if len(sys.argv) > 1 else "italy"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FM21     = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}.xml")
 FM24     = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_fm24_final.xml")
-HIST     = os.path.join(BASE_DIR, "reference", "club_history", f"{TARGET}.json")
 OUT      = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_checklist.md")
 MULT     = 2**32 + 1
 LOW32    = 0xFFFFFFFF
 
 CDVI, CHST, PLHS, PCTI = "1130657385", "1667789684", "1349281907", "1348695145"
+CLHS = "1131178099"
 CLGL, CICL = "1131177836", "1128883052"
 NAME_PROPS = ("1348890209", "1349742177", "1348693601")
 CLUB_NAME_PROPS = ("1131307373", "1131638381")   # Cnam, Csnm
 FREE_AGENT = 1171
 
-# Competition names known per country (CLAUDE.md tables + ids learned in build_club_history.py).
+# Competition names known per country (CLAUDE.md tables).
 # "old" = 2001-era format competitions, probably inactive in FM24.
 COMP_NAMES = {
     "italy": {
@@ -90,9 +88,7 @@ def main():
     names = load_export()
     comp_name = COMP_NAMES.get(TARGET, {})
     club_name = {}
-    hist = json.load(open(HIST, encoding="utf-8")) if os.path.exists(HIST) else {"clubs": {}, "competitions": {}}
-    for eid, c in hist["clubs"].items():
-        club_name[int(eid)] = c["link"]
+    clhs_wiped = set()                        # club eids whose modern history the mod deletes
 
     div = {}                                  # club eid → 2001/02 competition
     chst_years = defaultdict(set)             # comp eid → years the mod deletes
@@ -107,6 +103,8 @@ def main():
             m = re.search(r'<record id="new_value">\s*<integer id="competition" value="(\d+)"', b)
             if m:
                 div[uid // MULT] = int(m.group(1))
+        elif prop == CLHS and 'lsop" value="2"' in b:
+            clhs_wiped.add(uid // MULT)
         elif prop == CHST and 'lsop" value="2"' in b:
             chst_years[uid // MULT].add(int(re.search(r'id="year" value="(\d+)"', b).group(1)))
         elif prop in (CLGL, CICL) and 'lsop" value="2"' in b:
@@ -171,16 +169,11 @@ def main():
     # ── 2. cosmetic ──────────────────────────────────────────────────────────
     L.append("\n## 2. Cosmético — exclusões à mão\n")
     L.append("### 2.1 Histórico de clubes: temporadas 2021–2023 (só existem no FM24)\n")
-    if hist["clubs"]:
-        L.append("| Clube (id) | Ano | Competição | Posição | Pontos |\n|---|---|---|---|---|")
-        for eid, c in sorted(hist["clubs"].items(), key=lambda x: x[1]["link"]):
-            for r in c["rows"]:
-                L.append(f"| {c['link']} ({eid}) | {r['year']} | {comp_name.get(r['comp'], r['comp'])} | "
-                         f"{r['posi']} | {r['poin']} |")
-        L.append("\nAlém disso podem sobrar linhas de 2002–2020 cujo conteúdo mudou no FM24 "
-                 "(ex.: Catania 2021).\n")
-    else:
-        L.append("_Rode `python build_club_history.py " + TARGET + "` para gerar a lista._\n")
+    L.append("O mod apaga o histórico moderno destes clubes, mas as temporadas **2021–2023** só existem no "
+             "FM24 e sobram. Apagar à mão no editor (Histórico do clube → anos 2021, 2022, 2023).\n")
+    if clhs_wiped:
+        L.append(", ".join(f"{cname(e)} ({e})" for e in sorted(clhs_wiped, key=lambda e: cname(e))) + "\n")
+    L.append("Além disso podem sobrar linhas de 2002–2020 cujo conteúdo mudou no FM24 (ex.: Catania 2021).\n")
 
     L.append("### 2.2 Histórico de competições\n")
     L.append("O mod exclui as temporadas abaixo; no FM24 podem sobrar **2021–2023** e anos cujo conteúdo o FM24 "
@@ -225,7 +218,7 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, "w", encoding="utf-8").write("\n".join(L) + "\n")
     print(f"-> {OUT}  ({sum(len(v) for v in by_club.values())} players, {len(legends)} legends/icons, "
-          f"{sum(len(c['rows']) for c in hist['clubs'].values())} club history rows)")
+          f"{len(clhs_wiped)} clubs with 2021–2023 history to delete)")
 
 
 if __name__ == "__main__":
