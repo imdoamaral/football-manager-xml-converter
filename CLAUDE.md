@@ -6,800 +6,139 @@ and convert them to the FM 2024 format.
 
 ## Project structure
 ```
-fm-retro/
-├── split_fm_xml.py       # Step 1: generates output/fm21/<country>.xml from the FM 2021 master
-├── convert_to_fm24.py    # Step 2: converts FM 2021 → FM 2024 (output/fm24/<country>_fm24_final.xml)
-├── output/
-│   ├── fm21/             # XMLs for the FM 2021 editor
-│   └── fm24/             # XMLs for the FM 2024 editor
-└── reference/            # Investigation and reference files (not used in production)
-    ├── fm2024_one_att_change.xml
-    ├── The 2007 08 DB.xml
+split_fm_xml.py          # Step 1: output/fm21/<country>.xml from the FM 2021 master
+convert_to_fm24.py       # Step 2: FM 2021 → FM 2024 (output/fm24/<country>_fm24_final.xml)
+build_club_history.py    # optional: reference/club_history/<country>.json (2021–2023 club/comp rows from Wikipedia)
+build_checklist.py       # output/fm24/<country>_checklist.md (what to check/delete by hand after import)
+output/fm21/, output/fm24/
+reference/
+  ids_confirmed.md       # all IDs confirmed in the FM21 editor + minimum ID standard — READ before generating a country
+  findings_2026-11.md    # evidence behind the conversion rules, import test results, dead ends
+  club_history/          # build_club_history.py output
+  staff_investigation.md # OBSOLETE conclusion (staff was missing ADDR records, not a mod limitation)
+anexos-claude/           # editor samples + FM21 exports (gitignored)
 ```
 
----
-
 ## Source file (read-only)
-- **Path**: `football-manager-xml-converter\The 2001 02 DB MASTER.xml`
-- **Size**: 483 MB · 13,102,216 lines · 1,141,867 records
-- **Format**: FM 2021 differential patch — contains only changes on top of the standard database,
-  not a full dump. The editor loads the standard database and applies the patch on top.
-- **NEVER modify this file.**
+- **Path**: `football-manager-xml-converter\The 2001 02 DB MASTER.xml` — 483 MB, 13,102,216 lines, 1,141,867 records.
+- FM 2021 **differential patch**: only changes on top of the standard database. **NEVER modify this file.**
+- Structure: line 1 `<record>`, lines 2–15 metadata, line 16 `<list id="db_changes">`, records in `\t\t<record>`,
+  closing `</list>` / `</record>` on the last two lines.
+
+## Critical rules
+- **NEVER guess IDs for competitions, nations, clubs, or any FM entity.** Ask the user to confirm in the FM 2021 editor.
+- Before generating (or regenerating) a nation, the user must confirm: nation ID, divisions 1–3, main national cup
+  (details and recommended extras in `reference/ids_confirmed.md`).
+- Competition IDs and nation IDs share the same integer namespace (e.g. 34 = Serie C1/A and Morocco). Competitions are
+  captured via `rtype=25`, nations via `rtype=9` — never add a shared ID to both sets.
 
 ---
 
 ## Step 1 — split_fm_xml.py (FM 2021)
+`python split_fm_xml.py <country>` → `output/fm21/<country>.xml`. Two streaming passes (never loads everything into RAM).
 
-Two streaming read passes (never loads everything into RAM).
+**Pass 1** builds lookup dicts: person uid → club Ttea (Pcti 1348695145), person uid → nationality (Pnti 1349416041),
+club Ttea → nation (Plhs 1349281907), club uid → nation (Cdvi 1130657385), club uid → competition history (Clhs 1131178099).
 
-```
-# To generate a country:
-# python split_fm_xml.py <country>
-# Output: output/fm21/<country>.xml
-```
+**CRITICAL — null-Pcti pattern**: some Pcti records have `<null id="new_value"/>` (contract deleted) and only ONE Ttea
+in the blob (the `odvl` one). `NEWVAL_TTEA_RE` and `ODVL_TTEA_RE` parse them separately so the odvl Ttea is not taken
+as the new club. Never use `TTEA_RE.findall(blob)` length to distinguish these cases.
 
-**Pass 1** builds lookup dicts in RAM: person uid → club Ttea (Pcti · 1348695145), person uid → nationality (Pnti · 1349416041), club Ttea → nation (Plhs · 1349281907), club uid → nation (Cdvi · 1130657385), club uid → competition history (Clhs · 1131178099).
-
-**CRITICAL — null-Pcti pattern**: some Pcti records have `<null id="new_value"/>` (contract deleted).
-These have only ONE Ttea in the blob (the `odvl` Ttea).
-`NEWVAL_TTEA_RE` and `ODVL_TTEA_RE` parse them separately to avoid the odvl Ttea
-being mistakenly assigned as the new club. Never use `TTEA_RE.findall(blob)` length
-to distinguish these cases.
-
-**Pass 2** copies only records whose `db_unique_id` belongs to a TARGET entity.
-Inclusion: persons with current/previous contract at a TARGET club; clubs in a TARGET division (synthetic Cdvi/Cldi for Fix-1 clubs); nationality fallback; award/history records linked to TARGET persons; competition entity records (`rtype=25`); nation financial records (`rtype=9`).
-
-### ID collision — competitions vs nations (confirmed)
-Competition IDs and nation IDs share the same integer namespace.
-Example: `34 * MULT` = both Serie C1/A (comp) and Morocco (nation).
-Competitions are captured via `rtype=25`, nations via `rtype=9` — never add a shared ID to both sets.
-**IMPORTANT**: competition entity records always use `rtype=25` (NOT `rtype=3`); nation financial records (NTRv, NWGv) use `rtype=9` only.
+**Pass 2** copies records whose `db_unique_id` belongs to a TARGET entity: persons with current/previous contract at a
+TARGET club; clubs in a TARGET division (synthetic Cdvi/Cldi for clubs without Cdvi — Fix 2); nationality fallback;
+competition entity records (`rtype=25`); nation financial records NTRv/NWGv (`rtype=9`); the ADDR (rtype=55) record
+of every target person/club.
 
 ---
 
 ## Step 2 — convert_to_fm24.py (FM 2024)
+`python convert_to_fm24.py <country>` → `output/fm24/<country>_fm24_final.xml`. Flag `--auto-deletes` (default OFF).
 
-Converts the XML generated by `split_fm_xml.py` into the format accepted by the FM 2024 editor.
-
-```
-# To convert a country:
-# python convert_to_fm24.py italy
-# python convert_to_fm24.py spain
-# Input:  output/fm21/<country>.xml
-# Output: output/fm24/<country>_fm24_final.xml
-```
-
-### Transformations applied
-| What changes | Detail |
+### Format rules (verified against editor samples — evidence in `reference/findings_2026-11.md`)
+| What | Rule |
 |---|---|
-| Header | FM 2021 format → FM 2024 (versions, fields, order) |
+| Header / footer | Copied from editor-saved FM24 files (old header caused the "base de dados antiga" warning) |
 | `version` per record | 2959/2961 → 3569 |
-| Entity references | `<integer id="Ttea" value="N"/>` → `<large … value="N×MULT"/>` + `<integer id="DBID" value="N"/>`; no DBID inside `olvl`/`odvl`; FM21 `<large>` refs (created entities) keep uid, DBID = low 32 bits. Fields: Ttea, Nnat, competition, city (verified), Cclu, Pers, lang, stad (unverified) |
-| Player history (Plhs) | `<boolean id="trib" value="false"/>` added after `onln` in `olvl` |
-| `is_client_field` | ADDR records keep it; elsewhere replaced by `<boolean id="odvl" value="false"/>` |
-| Problematic IDs | FM21 *base* persons (uid = id×MULT) in 2,000,040,000–2,000,070,000 remapped (see below); mod-created persons are not remapped |
+| Entity references | `<integer id="Ttea" value="N"/>` → `<large … value="N×MULT"/>` + `<integer id="DBID" value="N"/>` in new_value; inside `olvl`/`odvl` only the `<large>`, no DBID. FM21 `<large>` refs (created entities) keep uid, DBID = low 32 bits. Verified: Ttea, Nnat, competition, city; unverified: Cclu, Pers, lang, stad |
+| Plhs `olvl` | add `<boolean id="trib" value="false"/>` after `onln`; history years copied unchanged |
+| Clhs `year` | `<integer>` in FM24 (`<unsigned>` in FM21) |
+| `is_client_field` | kept on ADDR and legend/icon records; elsewhere replaced by `<boolean id="odvl" value="false"/>` |
+| Dates | +3 years on every `<date>` in person records (rtype=1), new value and olvl, not odvl, not 1900. olvl gets the shift only for patch-built rows (created persons, lists cleared earlier); base rows keep real dates |
 
-split_fm_xml.py copies the ADDR (rtype=55) record of every target person/club (added 2026-11-26).
+### Entity IDs
+- `db_unique_id = (hi << 32) | entity_id`. Base entities have hi == entity_id, i.e. `uid = id × (2^32+1)` (MULT);
+  created entities get a random `hi`. Entity ID = `uid & 0xFFFFFFFF`.
+- ADDR (creation) record, identical in FM21/FM24: outer `database_table_type=55`, outer `db_unique_id=4294967297`
+  (constant), `property=1094992978` ('ADDR'), nested `new_value` with `database_table_type=1` (person),
+  `<unsigned id="dcty">` (2 player, 1 non-player), `db_unique_id` of the person.
 
-### ID remapping — formula and context
-The retro 2001/02 database was built in FM 2021. Some players did not exist in the FM 2021
-base database and were created with new IDs in the range `2,000,040,000–2,000,070,000`.
-These IDs do not exist in the FM 2024 base database, which silently ignores them.
+### Persons — hybrid strategy
+1. **Mod-created persons** (ADDR in MASTER, 4,292, full data) → re-created with their FM21 uid.
+2. **FM21-base persons with non-DELE records** → "promoted": an ADDR is emitted before their first record (harmless
+   if the person exists in FM24 — De Rossi test; creates them if absent — Assunção). dcty 2 if they have
+   Plhs/PCAB/PPAB/PD* records, else 1. Persons with no name (neither in MASTER nor in the FM21 export) are skipped.
+   Missing Pcna / Pnti are filled from `anexos-claude/fm21_*.rtf` (FM21 in-game export with UID column; global except
+   the club the user manages there — Roma exported separately).
+3. **FM21-base persons in 2,000,040,000–2,000,070,000** (e.g. Totti): absent in FM24 under that id →
+   `player_id_fm24 = player_id_retro - 60238`, exceptions in `ID_OVERRIDE` (convert_to_fm24.py; `None` = keep retro id).
+   Mod-created persons are not remapped. Formula may produce a duplicate (retro player + FM24 retired version) — resolve
+   in the editor. **New country:** list base uids (`uid mod MULT == 0`, id in range), check each formula result in
+   the FM24 editor, add exceptions to `ID_OVERRIDE`.
 
-**Scope:** 237 unique IDs across all 18 fm21 XMLs fall in this range.
-Italy alone has 30. Other countries have not been individually verified yet — handled on demand.
-
-**ID encoding in the XML:**
-`db_unique_id = player_id * (2^32 + 1)`
-
-**Default formula:**
-`player_id_fm24 = player_id_retro - 60238`
-
-Derived from the Totti case (retro 2000066931 → FM 2024 2000006693).
-Works for most players whose mod author deliberately matched FM 2021 retro IDs to FM 2024 entities.
-
-**Exceptions (ID_OVERRIDE in convert_to_fm24.py) — Italy, verified 2026-05-23:**
-
-`None` = keep retro ID unchanged (FM24 entity exists at same ID, or player absent — no harm).
-
-| Retro ID | Behaviour | FM24 ID | Player | Notes |
-|---|---|---|---|---|
-| 2000045875 | keep retro | 2000045875 | Giuseppe Finocchiaro | FM24 has non-player at same ID |
-| 2000066464 | override | 2002041017 | Pierre Womé | retired person in FM24 |
-| 2000066648 | keep retro | — | Aldair | does not exist in FM24 |
-| 2000066836 | override | 48037335 | Lilian Thuram | non-player in FM24 under different ID |
-| 2000066933 | override | 2002041530 | Christian Vieri | retired person in FM24 |
-| 2000067028 | override | 2002041627 | Predrag Mijatovic | retired person in FM24 |
-| 2000067051 | override | 830573 | Mirko Vucinic | non-player in FM24 under different ID |
-| 2000067560 | override | 2002041538 | Roberto Baggio | retired person in FM24 |
-| 2000067572 | keep retro | — | Jason Mayélé | formula collides with Boersma, Danny in FM24 |
-| 2000067574 | keep retro | — | Vittorio Mero | formula collides with de Vries, Wim in FM24 |
-
-**Note:** formula may produce duplicate entities in FM 2024 (retro player alongside a retired/non-player version from the FM24 base). Expected — resolve manually in editor if needed.
-
-**When verifying a new country:** search the fm21 XML for `db_unique_id` values where `id mod (2^32+1) == 0` and `2,000,040,000 ≤ id/(2^32+1) ≤ 2,000,070,000`, check each formula result in FM24 editor, add exceptions to `ID_OVERRIDE` in convert_to_fm24.py.
+### Deletes and history
+`lsop`: 0 add row, 1 set column, 2 delete row (olvl must match the stored row EXACTLY), 3 clear list, 4 duplicate row.
+- Always on: the mod's own deletes (converted row by row); Plhs clear for FM21-base persons whose history the mod
+  builds from scratch (adds, no deletes — Totti-type); clear of Cfvp/Cdsp lists where the mod deletes entries.
+- Never clear Plhs of persons with deletes (wipes real pre-2001 career — Montella) nor Clhs (wipes club history).
+- **User decision: deletes of FM24-only content are done BY HAND in the editor.** `--auto-deletes` gates the
+  generated ones: club history 2021–2023, competition history 2021–2023, FM24-corrected chst variants, legend/icon
+  ratio/name variants. Focus is on what must be CREATED or ALTERED.
+- **User decision: keep FM24-only legends/icons** (clearing would remove classic legends the mod kept, e.g. Maradona).
 
 ---
 
-## Critical ID rule
-**NEVER guess IDs for competitions, nations, clubs, or any FM entity.**
-Always ask the user to confirm in the FM 2021 editor before adding to the script.
-
----
-
-## Minimum ID standard per nation (required before generating any new XML)
-
-Before generating the XML for a new nation — or regenerating an existing one —
-the user **must confirm in the FM 2021 editor** the IDs listed below.
-Claude Code must explicitly request these IDs if they are not yet in `COMP_NATION` / `NNAT_NATION`.
-
-### REQUIRED
-| Item | Reason |
-|---|---|
-| Nation ID (`NNAT_NATION`) | Nationality fallback for players without a mapped club |
-| Division 1 (top league) | Captures all elite clubs |
-| Division 2 | Captures professional second-tier clubs |
-| Division 3 | Captures relevant semi-professional clubs; without this, third-tier clubs are missed |
-| Main national cup | Captures players in cup history records |
-
-### RECOMMENDED
-| Item | Reason |
-|---|---|
-| Division 4 | Covers the full professional pyramid; common in European retro patches |
-| All variants/groups of level 3 | e.g. Serie C1/A, C1/B, C1/C — the database uses different IDs per group |
-| All variants/groups of level 4 | e.g. Segunda B1–B5, German regional divisions |
-| Super cup / secondary cup | Captures extra competition history records |
-
-### UNNECESSARY (unless there is a specific reason)
-- Division 5 and below — semi-professional/amateur, rarely present in the retro patch.
-  Including them increases the risk of capturing clubs with colliding IDs without practical benefit.
-
-### Pending IDs by nation
-| Country | What still needs confirmation in the editor |
-|---|---|
-| Greece | 3rd Division - North (level 3) — confirm whether it exists in the database |
-| Other countries | All IDs — no new nation should be generated without confirming the minimum required |
-
----
-
-## IDs confirmed in the FM 2021 editor
-
-### Nations (Nnat field / NNAT_NATION)
-| Nation | ID |
-|---|---|
-| Italy | 776 |
-| Spain | 796 |
-| England | 765 |
-| Scotland | 793 |
-| Portugal | 788 |
-| Netherlands | 784 |
-| Turkey | 799 |
-| Denmark | 764 |
-| Greece | 772 |
-| Brazil | 1651 |
-| Argentina | 1649 |
-| Chile | 1652 |
-| Colombia | 1653 |
-| Uruguay | 1657 |
-| Paraguay | 1655 |
-| Peru | 156 |
-| Bolivia | 1650 |
-| Ecuador | 1654 |
-| Venezuela | 1658 |
-| Mexico | 379 |
-| USA | 390 |
-| Costa Rica | 366 |
-| Honduras | 376 |
-| Panama | 382 |
-| Jamaica | 377 |
-| Haiti | 375 |
-| Trinidad and Tobago | 389 |
-| Canada | 364 |
-| Belgium | 757 | Switzerland | 798 | Austria | 755 |
-| Russia | 791 | Poland | 787 | Sweden | 797 |
-| Czech Republic | 763 | Slovakia | 794 | Hungary | 773 |
-| Romania | 790 | Bulgaria | 760 | Croatia | 761 |
-| Serbia | 802 | Slovenia | 795 | Bosnia | 759 |
-| Ukraine | 800 | Belarus | 758 | Moldova | 783 |
-| Ireland | 789 | Northern Ireland | 785 | Wales | 801 |
-| Norway | 786 | Finland | 768 | Iceland | 774 |
-| Faroe Islands | 767 | Albania | 752 | Kosovo | 217945 |
-| Montenegro | 62002127 | North Macedonia | 781 | Cyprus | 762 |
-| Malta | 782 | Gibraltar | 214394 | Crimea | 215446 |
-| Georgia | 770 | Armenia | 754 | Azerbaijan | 756 |
-| Kazakhstan | 119 | Estonia | 766 | Latvia | 777 |
-| Lithuania | 779 | Israel | 775 | Andorra | 753 |
-| Liechtenstein | 778 | Luxembourg | 780 | San Marino | 792 |
-| Others | **not confirmed** — ask the user |
-
-> **Recorded corrections:**
-> - ID 1655 was labelled "uruguay" — confirmed as Paraguay. Uruguay = 1657.
-> - ID 785 was labelled "norway" — confirmed as Northern Ireland. Norway = 786.
-> - ID 789 was labelled "scotland" — confirmed as Ireland. Scotland = 793.
-> - ID 781 was labelled "ireland" — confirmed as North Macedonia. Ireland = 789.
-
-### Competitions — Italy
-| Competition | ID |
-|---|---|
-| Serie A | 32 |
-| Serie B | 33 |
-| Serie C1/A | 34 |
-| Serie C1/B | 35 |
-| Serie C2/A | 36 |
-| Serie C2/B | 37 |
-| Serie C2/C | 38 |
-| Serie C1/C | 39 |
-| Serie C1 | 145429 |
-| Serie C2 | 145430 |
-| Coppa Italia | 1301412 |
-| Supercoppa Italiana | 1301414 |
-| Serie C/A (v1) | 23127172 |
-| Serie C/A (v2) | 43121712 |
-| Serie C/B (v1) | 43121713 |
-| Serie C/B (v2) | 43127173 |
-| Serie C | 43127171 |
-| Serie C/C | 43127174 |
-
-### Competitions — France
-| Competition | ID | Level |
-|---|---|---|
-| Ligue 1 | 16 | 1 |
-| Ligue 2 | 17 | 2 |
-| Championnat National (N1) | 18 | 3 |
-| National 2 - A | 19 | 4 |
-| National 2 (generic) | 145438 | 4 |
-| National 2 - B | 914522 | 4 |
-| National 2 - C | 914523 | 4 |
-| National 2 - D | 914524 | 4 |
-| Trophée des Champions | 109288 | cup |
-| Coupe de France | 1301407 | cup |
-| Coupe de la Ligue BKT | 1301408 | cup |
-
-### Competitions — Scotland
-| Competition | ID | Level |
-|---|---|---|
-| Scottish Premiership | 45 | 1 |
-| Scottish Championship | 46 | 2 |
-| Scottish League One | 47 | 3 |
-| Scottish League Two | 48 | 4 |
-| SPFL Trust Trophy | 120798 | cup |
-| Scottish Cup | 1301430 | cup |
-| Betfred Cup | 1301431 | cup |
-
-*Note: Scotland has no super cup in this database (confirmed in the editor).*
-
-### Competitions — Germany
-| Competition | ID |
-|---|---|
-| Bundesliga | 22 |
-| 2. Bundesliga | 23 |
-| Regionalliga North | 26 |
-| Regionalliga Southeast | 27 |
-| Regionalliga (generic) | 146957 |
-| 3. Liga | 35010926 |
-| DFB-Pokal | 1301410 |
-| Regionalliga Northeast | 91107110 |
-| Regionalliga Southwest | 91107111 |
-| DFL-Supercup | 92030194 |
-
-### Competitions — England
-| Competition | ID |
-|---|---|
-| Premier League | 11 |
-| Sky Bet Championship | 12 |
-| Sky Bet League One | 13 |
-| Sky Bet League Two | 14 |
-| Vanarama National League | 109201 |
-| FA Trophy | 109202 |
-| FA Cup | 1301426 |
-| Carabao Cup | 1301427 |
-| FA Community Shield | 1301428 |
-| Papa John's Trophy | 1301429 |
-
-### Competitions — Argentina
-| Competition | ID | Type |
-|---|---|---|
-| Primera División (generic) | 102421 | level 1 |
-| Primera División - Apertura | 74 | level 1 |
-| Primera División - Clausura | 75 | level 1 |
-| Segunda División | 102422 | level 2 |
-| Liga Metropolitana B | 108508 | level 3 |
-| Third Division (generic) | 108573 | level 3 |
-| Liga Interior A | 108509 | level 3/4 regional |
-| Liga Interior B | 14037261 | level 4 regional |
-| Copa Argentina | 14043892 | cup |
-| Copa de la Superliga | 223470 | cup |
-| Pre-Libertadores Argentina | 216347 | cup/qualifier |
-| Supercopa Argentina | 14063636 | cup |
-
-### Competitions — Brazil
-| Competition | ID | Type |
-|---|---|---|
-| Brasileirão Série A | 102423 | level 1 |
-| Brasileirão Série B | 107191 | level 2 |
-| Brasileirão Série C | 107192 | level 3 |
-| Brasileirão Série D | 19127222 | level 4 |
-| Copa do Brasil | 102427 | cup |
-| Supercopa do Brasil | 19106793 | cup |
-| Campeonato Paulista | 102426 | state |
-| Campeonato Carioca | 102424 | state |
-| Campeonato Mineiro | 309682 | state |
-| Campeonato Gaúcho | 302205 | state |
-| Campeonato Baiano | 309678 | state |
-| Campeonato Catarinense | 309688 | state |
-| Copa do Nordeste | 309697 | regional |
-
-*Note: remaining state championships (PE, CE, PR, GO, etc.) not confirmed — add on demand.*
-
-### Competitions — Greece
-| Competition | ID | Level |
-|---|---|---|
-| Super League Greece | 129650 | 1 |
-| Football League (2nd div) | 129651 | 2 |
-| Gamma Ethniki (generic) | 690094 | 3 |
-| Gamma Ethniki - South | 694365 | 3 |
-| Gamma Ethniki - North | **PENDING** | 3 — confirm whether it exists in the database |
-| Greek Cup | 129649 | cup |
-
-*Super cup and level 4 not confirmed — recommended, not required.*
-
-### Competitions — Denmark
-| Competition | ID | Level |
-|---|---|---|
-| SAS Ligaen | 6 | 1 |
-| 1. Division | 7 | 2 |
-| 2. Division | 8 | 3 |
-| 3rd Division | 2000016262 | 4 |
-| DBU Pokalen | 1301406 | cup |
-| Danish Super Cup | 920953 | cup — defunct in database (included for historical records) |
-
-### Competitions — Turkey
-| Competition | ID | Level |
-|---|---|---|
-| Süper Lig | 130286 | 1 |
-| PTT 1. League | 463479 | 2 |
-| Spor Toto 2. League (generic) | 463481 | 3 |
-| Spor Toto 2. League Group 1 | 463485 | 3 |
-| Spor Toto 2. League Group 2 | 463486 | 3 |
-| Ziraat Turkish Cup | 130284 | cup |
-| TFF Super Cup | 155007 | cup |
-
-*TFF 3. Lig (level 4) not confirmed — recommended, not required.*
-
-### Competitions — Netherlands
-| Competition | ID | Level |
-|---|---|---|
-| Eredivisie | 29 | 1 |
-| Keuken Kampioen Divisie | 30 | 2 |
-| Tweede Divisie | 37059991 | 3 |
-| Derde Divisie - Saturday | 37059992 | 4 |
-| Derde Divisie - Sunday | 37059993 | 4 |
-| KNVB Cup | 1301411 | cup |
-| Johan Cruyff Shield | 120861 | cup |
-
-### Competitions — Portugal
-| Competition | ID | Level |
-|---|---|---|
-| Primeira Liga | 60 | 1 |
-| Segunda Liga | 61 | 2 |
-| 3rd Division | 2000015975 | 3 |
-| Taça de Portugal | 1301421 | cup |
-| Taça da Liga | 55006606 | cup |
-| Supertaça Cândido de Oliveira | 11505 | cup |
-
-### Competitions — Spain
-| Competition | ID |
-|---|---|
-| Primera División | 67 |
-| Segunda División | 68 |
-| Segunda B1 | 69 |
-| Segunda B2 | 70 |
-| Segunda B3 | 71 |
-| Segunda B4 | 72 |
-| Segunda B (generic) | 121091 |
-| Copa del Rey | 1301422 |
-| Supercopa de España | 1301423 |
-| Segunda B5 | 20000032789 |
-| Second Division Pro | 20000048840 |
-| Second Division Pro A | 20000048844 |
-| Second Division Pro B | 20000048846 |
-
----
+## Per-country workflow (Italy is the reference, fully tested)
+1. User confirms the minimum IDs in the FM21 editor (`reference/ids_confirmed.md`).
+2. `python split_fm_xml.py <country>` → (optional `python build_club_history.py <country>`, needs Wikipedia table
+   pages in `LEAGUES`) → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
+3. User imports `<country>_fm24_final.xml` in FM24 (check the "Sucesso" column), checks 2–3 big squads, then works
+   through `output/fm24/<country>_checklist.md` (essential: competitions active; cosmetic: manual deletes).
+4. Editor samples only when something in the checklist fails.
 
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
 | Italy | ✅ regenerated (ADDR) | ✅ tested 2026-11-26 (squads, staff, histories) | 119,869 fm21 / ~122,800 fm24 | 605 mod-created + 1,056 promoted persons; checklist `output/fm24/italy_checklist.md` |
-| Spain | ✅ generated | ⏳ pending | 91,597 | generated before Fixes 1–5; needs regeneration |
-| England | ✅ generated | ⏳ pending | 144,808 | same — needs regeneration |
-| Germany | ✅ generated | ⏳ pending | 38,862 | same — needs regeneration |
-| Scotland | ✅ generated | ⏳ pending | 34,592 | League Two mapped since last gen; needs regeneration |
-| France | ✅ generated | ⏳ pending | 45,309 | National 2 fully mapped since last gen; needs regeneration |
+| Spain | ✅ generated | ⏳ pending | 91,597 | predates the current pipeline; regenerate |
+| England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
+| Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |
+| Scotland | ✅ generated | ⏳ pending | 34,592 | predates the current pipeline; League Two mapped since; regenerate |
+| France | ✅ generated | ⏳ pending | 45,309 | predates the current pipeline; National 2 fully mapped since; regenerate |
 | Other countries | ⏳ pending | ⏳ pending | — | — |
 
-### Italy v3 — confirmed in FM 2021 editor (2026-05-17)
-- ✅ Nation records working: Italy transfer values and wage values (NTRv, NWGv) now appear
-- ✅ Competition entity records captured (18 Italian comp UIDs, all rtype=25)
-- ⚠️ Competition "record" fields (best scorer, etc.) may show current-era players (e.g. Higuaín
-  in Serie A goals record). Root cause: the MASTER.xml doesn't always clear these reference fields
-  when updating competition data for the retro era. **This is a mod-level issue, not a script bug.**
-  The fields themselves appear empty (value=0, club=blank) but the player reference is retained
-  from the FM 2021 base. Can be cleared manually in the editor if needed.
-- ⚠️ **Staff issue**: coaching staff contracts absent from MASTER.xml — confirmed mod limitation. Workaround: assign managers manually. See `reference/staff_investigation.md`.
+## Next steps
+- [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
+- [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
+- [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
+      entity ids with uids, so these are never captured; capturing per country would duplicate list ops
+- [ ] Club affiliates (Cafl) and legend↔icon list switches — sample needed
+- [ ] Cups (Coppa Italia, Supercoppa…) competition history — finals, not tables (only if automated deletes return)
+- [ ] Foreign clubs that land in a country's file (e.g. Italy file has French/Greek/Spanish clubs) — review
+- [ ] Checklist: 51 Italian clubs still shown by id (not renamed by the mod) — names could come from an FM21 club export
+- [ ] Confirm "Serie C/A (v1) 23127172" (probably 43127172) in the editor
 
----
-
-## FM24 missing players — confirmed limitation (2026-05-23)
-
-After importing `italy_fm24_final.xml`, Roma's squad showed only 23 of 46 FM21 players. The missing players fall into three categories:
-
-**Category A — problematic-range player with ID_OVERRIDE=None (expected)**
-- Aldair (pid=2000066648): already blocked in ID_OVERRIDE; FM24 ignores the retro ID and no FM24 entity exists.
-
-**Category B — RESOLVED 2026-11-26:** the diagnosis below was wrong. These are mod-CREATED persons (ADDR records)
-whose creation record split_fm_xml.py never copied; fixed in split + convert. Original (incorrect) diagnosis:
-
-**Category B — normal-range entity_ids absent from FM24 base (~19 players)**
-Players such as Balbo, Candela, Casavola, Cassano, Cremaschini, Delvecchio, Ferronetti, Fuser, Guastella, Guigou, Lassissi, Meloni, Pelizzoli, S. Pepe, Scarlato, Tinazzi, Vitolo, Zebina, and others: their records ARE present in italy.xml with Pcti→Ttea=1100 (Roma), but FM24 silently ignores them because their entity_ids don't exist in the FM24 base database. Fix requires finding their FM24 entity_ids and extending convert_to_fm24.py with normal-range remapping (per-record computation: `new_uid = new_entity_id × MULT + (old_uid % MULT)`).
-
-**Category C — zero records in MASTER.xml (players already at Roma in FM21 base)**
-- Cerci, Panucci, Tommasi: the retro mod made no changes for them, so MASTER.xml has zero records. split_fm_xml.py cannot capture them (not in uid_ttea, not in uid_nnat). They are absent from italy.xml entirely — not an FM24 limitation but a source-data limitation.
-
-**Root cause**: FM24's differential patch mechanism can only modify entities that already exist in FM24's base database. Records for unknown entity_ids are silently dropped.
-
-**Investigated and ruled out (2026-05-24)**: direct `.fmf` manipulation is not feasible — see "`.fmf` binary format" note in Technical references. The `.fm` save-file path remains theoretically open but unexplored.
-
----
-
-## Resumed 2026-11 — new direction: create all persons with NEW IDs
-
-**Why:** almost every open problem (Category B/C missing players, ID_OVERRIDE exceptions,
-formula collisions, retired duplicates, staff) comes from patching persons as *diffs* on top of
-FM24 base entities. A known FM modder (Discord) does it differently:
-> "I have mine where all players and staff become new IDs. I've kept competitions, awards etc as their current IDs"
-
-So: every person is **created** in the FM24 patch (ADDR record + all properties) with a fresh ID;
-competitions, nations, awards, clubs keep their FM24 base IDs.
-
-**Creation record format (from github.com/awesomeaidan76/Retro-FM-Workbench-V0.2 — NOT verified for FM24):**
-```
-<record>
-  <integer id="database_table_type" value="55"/>
-  <unsigned id="property" value="1094992978"/>   <!-- FourCC 'ADDR' -->
-  <record id="new_value">
-    <integer id="database_table_type" value="1"/>  <!-- person (repo said 7 — wrong, see Findings 2026-11-26) -->
-    <integer id="dcty" value="0"/>
-    <large id="db_unique_id" value="..."/>
-  </record>
-</record>
-```
-That repo leaves FM24 property IDs / versions blank on purpose (defers to a tool called "FMME", URL unknown).
-No other public FM21→FM24 converter was found.
-
-**Hypothesis to check first:** MASTER.xml should contain ADDR (rtype=55) records for the persons the mod
-created (2,000,040,000–2,000,070,000 range). If FM24 "silently ignores" them, the cause may be that
-convert_to_fm24.py only swaps version numbers and does not adapt the creation record to FM24 format —
-in which case the `-60238` formula/ID_OVERRIDE was working around the wrong problem.
-
-**Hard part:** persons that already existed in the FM21 base have only diffs in MASTER.xml (no name/DOB/
-attributes). Creating them from scratch needs their full data from another source. Question pending to
-the modder: where does he get full person data and which tool generates the new IDs / ID start point?
-
-**Inputs requested from the user (folder `anexos-claude`, outside the repo):**
-1. MASTER.xml + existing `output/` files.
-2. Minimal XMLs from BOTH editors (FM21 and FM24): (a) one NEW player created from scratch with only
-   name, DOB, nationality, club contract and one attribute; (b) one NEW non-player (manager) with a
-   manager contract at a club. Diffing them gives the exact ADDR format and property IDs per version.
-
-**Next steps (in order):**
-1. ✅ Inspect samples from (2): extract ADDR format and FourCC property IDs for FM21 vs FM24.
-2. ✅ Count/inspect rtype=55 records in MASTER.xml; check whether retro-created persons have full data.
-3. ⏳ Test hypothesis above with a tiny FM24 patch (one created player) imported in the FM24 editor.
-   Test file: `anexos-claude/teste_candela_fm24.xml` (Vincent Candela, ADDR + 89 records; Plhs/Pfvc/Pdsc/PElg/Pcbi left out).
-   ✅ v4 confirmed in FM24 editor (2026-11-26): creation, name, DOB, nationality, contract, attributes, birth city,
-   favourite clubs and full history (seasons, club, division, apps, goals).
-4. ✅ (partial) split copies ADDR; convert applies all verified rules. Mod-created persons keep their FM21 uid
-   (works in the test). Italy regenerated; import test pending. Diff-only persons still patched as diffs.
-5. Open: diff-only FM21-base persons with no full data — the modder's answer can't be relied on; see
-   "Diff-only persons — alternatives" below.
-
-### Diff-only persons — alternatives (modder's answer not available)
-Full data is only needed for persons that do NOT exist in the FM24 base under the same uid. Normal-range SI IDs are
-stable across versions, and the old pipeline already showed diffs applying to such persons (23 Roma players appeared).
-So the plan is hybrid, not "new IDs for everyone":
-1. Mod-created persons (4,292) → re-created via ADDR (done).
-2. Diff-only persons present in FM24 base → keep patching as diffs (current behaviour).
-3. FM21-base persons in the 2,000,040,000+ range (741, e.g. Totti) → `-60238` formula / ID_OVERRIDE (current).
-4. Residual (absent from FM24 base + zero-record persons like Cerci/Panucci/Tommasi) → size unknown; measure
-   per club after importing. If needed, get full data from FM21 itself: load the retro DB in the FM21 game and export
-   players (in-game custom view + Print to text file, or a scouting tool CSV export), then build ADDR + property
-   records from that export.
-
-### Italy import test (2026-11-26, regenerated pipeline)
-Roma squad missing only: Aldair, Assunção, Cerci, Emanuele Mancini, Panucci, Tommasi (was 23 missing).
-- Assunção = Marcos Assunção, FM21 base eid 3301247, diff-only (Pcna "Assunção", Pcti→Roma) → first confirmed case
-  of the residual group (no FM24 entity with that id).
-- Emanuele Mancini: no name record in MASTER → diff-only or zero records; FM21 id needed to check.
-
-### Date shift (+19 years) — found 2026-11-26
-The mod shifts person dates +19 years so FM21's 2020 start date represents 2001: DOB of 5,873 base persons changed
-by exactly +19 years (Assunção 1976→1995; Candela created with DOB 1992, real 1973; contract end 2024 = real 2005).
-History years (Plhs) are NOT shifted (real seasons). FM24 starts in 2023 → without a further +3 shift everyone is
-3 years older and contracts 3 years shorter in FM24. **Decided and implemented 2026-11-26**: convert_to_fm24.py adds +3
-years to every `<date>` in person records (rtype=1) — new value and olvl, not odvl, not 1900. Candela: DOB 1995,
-contract end 2027, joined 2018. Import test pending.
-
-### Residual history rows after 2000 — found 2026-11-26
-User saw post-2000 seasons in Roma's club history and in players' history (e.g. Totti). Mechanism:
-- History rows are deleted with `lsop=2` ops whose `olvl` must match the stored row EXACTLY.
-- Roma (Clhs 1131178099, year = season END year): MASTER deletes the FM21 base rows 2002–2020 (19 ops). FM24's base has
-  rows up to 2023 → 2021–2023 are never deleted; whether 2002–2020 deletes match in FM24 is unknown (row format may differ).
-- Totti (FM21 base 2000066931, remapped to FM24 2000006693): FM21 entity had no history, so MASTER only ADDS rows
-  (1993–2000). FM24's entity has his full real career → all FM24 rows stay, retro rows are added on top.
-- Emanuele Mancini (830648, diff-only): MASTER deletes his FM21 rows 2001–2014; he is absent from FM24 anyway.
-Deleting FM24-only rows needs their exact FM24 content → samples requested from the FM24 editor.
-
-**FM24 samples (`xml_fm24_hist_roma.xml`, `xml_fm24_hist_derossi.xml`, 2026-11-26):**
-- Clhs rows: identical content to FM21 for 2002/2020, but `year` is `<integer>` in FM24 (`<unsigned>` in FM21).
-  Fixed in convert → Roma 2002/2020 deletes now byte-identical to the editor's. 2021–2023 exist only in FM24.
-- Plhs base rows in FM24 differ from FM21 (De Rossi Boca 2018: FM21 leaving 31/12/2019, FM24 1900; FM24 has a
-  1998 youth row FM21 lacks) and store REAL dates (no +19 shift) → FM21 row deletes can't be relied on.
-- `lsop` values: 0 add row, 1 set column, 2 delete row (olvl = full row), 3 **clear list** (no olvl; used 26,461×
-  in MASTER, 534× on Plhs), 4 duplicate row.
-**Implemented (revised after import test):** clear (`lsop=3`) only for FM21-base persons whose Plhs the mod builds
-from scratch (adds, no deletes — 22 in Italy, e.g. Totti ✅ correct history in FM24). Clearing persons with deletes
-was tried and reverted: it wiped the real pre-2001 career kept from the base (Montella, eid 12533, lost 1990–2000).
-Their deletes are converted row by row; rows whose FM24 content differs survive.
-**Import test findings (2026-11-26):** the FM24 editor lists every change with a "Sucesso" column (Sim/Não) — use it to
-see which changes failed. Partial-olvl delete (year only) → Sucesso: Não → olvl must match the full row.
-The old header (svvs 2400, empty orvs, verf 24.0.0, XSvC/EdBr/EdDt) caused the "base de dados antiga" warning; header
-and footer now copied from editor-saved FM24 files. olvl dates get the +3 shift only for patch-built rows (created
-persons, or lists cleared earlier in the patch); base rows keep real dates.
-**Clubs (Clhs):** cannot be cleared (would wipe real pre-2001 history). Rows 2021–2023 still remain.
-Partial-olvl delete failed. Hypothesis: FM24 rows = real final league tables (Roma 2023 row in the editor sample equals
-the real 2022/23 Serie A table exactly). Test pending: `anexos-claude/teste_roma_2021_2023_fm24.xml` (2021 and 2022
-built from Wikipedia tables, 2023 = editor sample as control). If Sucesso = Sim, build these deletes per club from
-public tables. Watch point deductions (Juventus 2022/23: 62 pts after −10).
-- ✅ Test `teste_roma_2021_2023_fm24.xml`: all 3 deletes Sucesso = Sim → FM24 club rows = real final tables.
-- **Implemented:** `build_club_history.py <country>` → `reference/club_history/<country>.json`. Clubs whose Clhs
-  the mod wipes are identified by their 2020 row (comp + position + points) in the real 2019/20 Wikipedia table,
-  followed by canonical Wikipedia article through 2020/21–2022/23 (Sports-table templates, points incl. deductions).
-  Group competition ids learned by majority vote of the mod's 2020 rows: Serie C Group A = 43127172,
-  B = 43127173, C = 43127174 (note: the Italy table above lists "Serie C/A (v1) 23127172" — probably a typo for
-  43127172). convert_to_fm24.py appends the deletes. Italy: 42 of 55 clubs, 120 rows; skipped: 10 foreign clubs,
-  2 without 2020 row, 1 Serie C 2019/20 club (season cut short, points differ). Import test pending.
-- Import test of club deletes: Juventus ✅ (−10 deduction: FM24 stores 62, i.e. points AFTER `adjust_points`), SPAL ✅.
-  Catania ❌ 2021 and 2023 remain: 2020/21 Wikipedia has `startpoints_CTN=-2` (59 pts) — FM24 may store 61;
-  2022/23 Catania played Serie D (refounded) — Serie D tables/ids not tracked. Waiting for the FM24 row values.
-- Club relations (Cfvp favourite persons, Cdsp disliked, Cafl affiliates; icons/legends): many Sucesso = Não, e.g.
-  Cristiano Ronaldo still Juventus favourite. Same mechanism as history: the mod deletes FM21 base entries row by row
-  (olvl = leve, Pers, perm, rrea, rnsp) and FM24's entries differ / are new.
-- FM24 samples `xml_fm24_hist_catania.xml` / `xml_fm24_relacoes_juve.xml`:
-  - Catania 2021 = our row except `maximum_number_teams` 19 (Trapani excluded mid-season not counted; Catania
-    2021/22, also excluded mid-season, IS counted) → builder now emits both counts when a group has a status-D team.
-  - Catania 2023 = Serie D Girone I, comp **1400408** (also Palermo's 2019/20 comp in MASTER). Only this Serie D
-    group is mapped; other groups lack evidence (majority vote got polluted by foreign clubs → not learned).
-  - Juventus favourite Ronaldo (eid 735216, leve 75) is NOT among the mod's 3 deletes (leve 5) → FM24-only entry.
-  - **Implemented:** Cfvp/Cdsp lists of clubs where the mod deletes entries are cleared (lsop=3, 35 lists in Italy),
-    entry deletes dropped. Legends (Clgl, by stage_name), icons (CIcl), affiliates (Cafl): not changed yet — sample needed.
-- Competition history (chst, rtype 25, e.g. Serie A uid 32×MULT): mod deletes 2002–2020 rows (pla1/pla2/pla3 = top 3,
-  chsy/chey, chtf, flags). FM24 has 2021–2023 too. Sample `xml_fm24_hist_seriea.xml`: 2002/2020 identical to the
-  mod's converted deletes; 2023 = Napoli/Lazio/Inter (real top 3). **Implemented:** build_club_history.py writes
-  `competitions` (top 3 per season, club eids from identified clubs + the mod's 2020 chst rows); convert uses the
-  mod's 2020 chst row as template (year, chsy/chey, pla1–3 replaced). All 3 Serie A rows byte-identical to the sample.
-  Italy: 5 rows (Serie A 2021–23, Serie B 2021, Serie C/B 2022); others skipped because some top-3 clubs have no known
-  FM id (Cremonese, Pisa, Frosinone, Südtirol, Catanzaro, Avellino, Virtus Entella) — ids requested from the user.
-  Cups (Coppa Italia, Supercoppa) not handled (finals, not tables).
-- Legends (Clgl) / icons (CIcl), sample `xml_fm24_icones_juve.xml`: same row format in FM21/FM24 (stage_name, ratio,
-  rrea, cnst, stid = person uid, unchanged). Juventus has no legend/icon ops in MASTER (mod kept them). The mod deletes
-  entries at other clubs with FM21 ratios (50–100 step 5); e.g. Pirlo = Reggina legend ratio 75 in MASTER, Juventus
-  icon ratio 90 in FM24 → ratio (and list) may differ in FM24 → deletes fail.
-  Sample `xml_fm24_icones_napoli.xml` (2026-11-26): Mertens Napoli icon = ratio 85 in MASTER, 90 in FM24, all else equal
-  (Napoli import: 4 icon deletes Não / 2 Sim, 1 legend Não). **Implemented:** each mod legend/icon delete is emitted
-  with all 11 ratios (50–100 step 5) in the same list — one matches, the rest show Sucesso = Não (630 extra records in
-  Italy). Legend/icon records keep `is_client_field` (as in the editor samples). List switches (legend↔icon) not handled.
-- Import test 2026-11-26: Serie C/C ✅ (last row 1978 — group did not exist in 2001), Serie C/B only 2023 left
-  (Entella). Left: Serie A 2005/2012/2016, Serie B 2020–2023, Napoli Hamsik legend, Zielinski icon.
-  Sample `xml_fm24_amostra_final.xml` explained all of them:
-  - FM24 fixed FM21 chst quirks: Serie A 2016 (FM21 chsy 2016/chtf 0/acro false), 2012 (yror 1), 2005 (pla1 empty →
-    FM24 Juventus 1139). **Implemented:** every mod chst delete also emitted as an FM24-corrected variant (chsy=year-1,
-    chtf=4, acro=true, yror=0) + `CHST_FIXES` for specific placings.
-  - Serie B: FM24 stores the promotion play-off winner `plwn` (Spezia 2020, Cagliari 2023; FM21 null).
-    Wikipedia status "O"+"P" = play-off winner ("O" alone = relegation play-out). **Implemented** for leagues in
-    `PLAYOFF_WINNER` (Serie B only), including regenerating the 2020 row.
-  - Hamsik: FM24 stage_name "Marek Hamšík" (FM21 "Marek Hamsik") → `LEGEND_NAME_FM24` variant.
-  - Zielinski: FM24-only icon. **User decision (option a): keep FM24-only legends/icons** — clearing the list would also
-    remove classic legends the mod kept (e.g. Maradona), which can't be recreated.
-  All editor samples so far are reproduced byte-identically in italy_fm24_final.xml (except Zielinski, by design).
-- Import test of the above: all OK (2026-11-26).
-- **User decision 2026-11-26: deletes of FM24-only content are done BY HAND in the editor** (deleting is quick;
-  creating/altering is the costly part). convert_to_fm24.py now has `AUTO_DELETES` (flag `--auto-deletes`, default OFF)
-  gating: club history 2021–2023, competition history 2021–2023, FM24-corrected chst variants, legend/icon ratio/name
-  variants. Still always on: the mod's own deletes (converted), Plhs clear for Totti-type persons, Cfvp/Cdsp clears
-  (35 records instead of 140 failing deletes). Focus from now on: what must be CREATED or ALTERED.
-- ✅ **Staff resolved**: Capello appears at Roma in FM24 (2026-11-26) — the "coaching staff missing" limitation was the
-  missing ADDR records, not the mod.
-- "Save as" in the FM24 editor (`anexos-claude/italy_fm24_resalvo.xml`) keeps ALL records, failed ones included; it only
-  adds `<unsigned id="id">` markers (nwvl/odvl) and drops some odvl → cannot be used to detect failures.
-- Italy: 2,091 persons with a 2001/02 contract — 596 ADDR-created, 1,495 FM21-base diff-only (only 43 have any name in
-  MASTER). Unknown how many of the 1,495 are absent from FM24 (Assunção, Mancini confirmed). Test of "promoting" a
-  base person to a created one: `anexos-claude/teste_assuncao_fm24.xml` (ADDR with his base uid 3301247×MULT + his
-  116 converted records; he has Pcna but no Pfna/Psna/Pnti in MASTER).
-  Result: created and mostly OK, but wrong nationality (default), no surname, no history (mod only deleted his
-  post-2001 rows; pre-2001 rows came from FM21 base, not in MASTER). The editor's entity list cannot be sorted/filtered
-  or copied → no way to list failures from the editor.
-- Next test: `anexos-claude/teste_derossi_addr_fm24.xml` = ADDR on a person that EXISTS in FM24 (De Rossi) + his 128
-  records. If the ADDR just fails harmlessly, every FM21-base diff-only person can be "promoted" automatically (existing
-  ones untouched, missing ones created). Data gaps (names, nationality, pre-2001 history) would need a one-time FM21
-  in-game export (player search, custom view with Unique ID column, Ctrl+P) — FM21 does offer a UID column (user).
-- ✅ De Rossi test: ADDR on an existing FM24 person is harmless (one De Rossi, full name, Italian, data intact; only
-  his 2018 Roma/Boca rows remain = mod deletes not matching FM24 → manual).
-- **Implemented 2026-11-26 — promotion of FM21-base persons:** convert_to_fm24.py emits an ADDR before the first record
-  of every FM21-base person with non-DELE records (uid remapped for the 2,000,040,000+ range). dcty 2 if the person has
-  Plhs/PCAB/PPAB/PD* records, else 1. Italy: 1,530 promoted (1,070 players, 460 non-players). Caveat: a missing player
-  whose MASTER records hold no history/ability would be created as non-player. Gaps of created-from-diff persons:
-  names, nationality, pre-2001 history → planned FM21 in-game export with UID. Cerci/Panucci/Tommasi (zero records)
-  still need that export.
-- ✅ Import test of promotion: Assunção, Mancini, Aldair appear at Roma. 3 nameless players appeared with nationality
-  England (default) — promoted persons with no name in MASTER; by FM24 age (27/14/28) probably eids 12237,
-  7984079 or 7984127, 11947 or 14925.
-- FM21 export test (`anexos-claude/fm21_jogadores.rtf`, `fm21_staff.rtf`): Ctrl+P text = pipe tables, 261/272 rows
-  (sample list, not full DB). Columns: IDU (= entity id), Nome (single field; players sometimes "Name - Italiano"),
-  Nac / 2ª Nac (3-letter codes: ITA, ESP, ENG…), Clube, Idade (no DOB column in this view). Plan: Nome → Pcna (common
-  name, no first/last split); Nac code → Nnat id learned from MASTER Pnti records of exported persons + confirmed list
-  (never guessed).
-- Full export (2026-11-26): 8,497 players (has "Data Nasc." column) + 7,105 staff (no DOB possible). Missing: the
-  user's own club in the game (Roma — own players/staff are excluded from the search) → Assunção, Mancini, Capello,
-  Cerci, Panucci and the 3 nameless are absent. Of Italy's promoted persons, 293 go to free agents (1171), mostly
-  non-players (modern people the mod sidelines) and are not in the export.
-- **Implemented:** convert reads `anexos-claude/fm21_jogadores.rtf` / `fm21_staff.rtf`. Promotion only for persons
-  with a name (MASTER Pfna/Psna/Pcna or export) — nameless ones are skipped (would be ghosts). For promoted persons
-  lacking them in MASTER: Pcna (common name) and Pnti (nationality) are added from the export. Nation codes:
-  `CONFIRMED_NATION_CODES` (from the confirmed list) + majority vote from the patch's Pnti records (all overlaps agree;
-  learned extras e.g. FRA 769, GER 771, MAR 34, AUS 1435). Italy: 1,031 promoted, 499 skipped, 986 names + 989
-  nationalities filled. `anexos-claude/` added to .gitignore.
-- Roma exports added (`fm21_jogadores_roma.rtf`, `fm21_staff_roma.rtf`); convert reads every `anexos-claude/fm21_*.rtf`.
-  **Correction of "Category C":** Cerci (7984079), Panucci (11947) and Tommasi (12237) are NOT zero-record persons —
-  they have diff records in MASTER but none with a name; they were the 3 nameless players at Roma. Now promoted with
-  name + nationality from the export. Italy: 1,056 promoted, 474 skipped, 1,011 names / 1,015 nationalities filled.
-  Note: the user's own manager in the FM21 game shows up in the staff export ("asd asd", 2000102304) — harmless, only
-  persons present in the patch are filled.
-- Competitions: the mod changes NO structure of Italian competitions (only history + Serie A records). 2001/02 runs on
-  FM21's modern structure (Serie A 20, Serie C groups A/B/C). Essential check in FM24 = competitions where the patch
-  places clubs (Cdvi) are active — Italy: 32, 33, 43127172/3/4, Serie D groups 14004xx, old-format 34 and 38, plus
-  unknown ids 43064519/30/32/34/41/42, 43104667, 2000029415. User: names of unknown ids not needed; per-country
-  checklist report postponed.
-- Club ids confirmed by user (FM21 editor): Cremonese 1125, Pisa 2215, Frosinone 2199, Südtirol 829172,
-  Catanzaro 1119, Avellino 1108; Virtus Entella does not exist in FM21 → `KNOWN_CLUBS` in build_club_history.py.
-  Competition history now 11 rows (only Serie C/B 2022/23 skipped: Entella in top 3).
-- Montella after revert: career back, but FM24 rows 2006 (Ttea 654) and 2007 (Ttea 1167) survive — their FM24 content
-  differs from FM21 (expected residue of row-by-row deletes).
-
-### Other findings 2026-11-26
-- `Pers` references hold entity IDs, but split_fm_xml.py's `PERS_RE` check compares them with uids → award/history
-  records linked to target persons are effectively never captured. NOT fixed yet on purpose: those award lists
-  (rtype 0, e.g. uid 439830421016582) contain persons of every country, so capturing them per country would import the
-  same list ops several times when multiple country files are loaded. Needs a dedicated "shared records" file.
-- Rare reference fields not converted (unverified): stgn, dref, contents, regi (rtype 9 nation records).
-
-### Findings 2026-11-26 (steps 1–2)
-**Minimal XMLs (`anexos-claude/xml_minimo_fm21.xml` / `_fm24.xml`):**
-- ADDR format is identical in FM21 and FM24: outer `database_table_type=55`, outer `db_unique_id=4294967297`
-  (constant), `property=ADDR`, nested `new_value` = `database_table_type=1` (person — NOT 7), `<unsigned id="dcty">`
-  (2 = player, 1 = non-player, 3 seen twice in MASTER), `db_unique_id` of the new person. Keeps
-  `is_client_field=true` in FM24 (no odvl) — convert_to_fm24.py must NOT replace it on ADDR records.
-- **db_unique_id is not always `id × MULT`**: it is `(hi << 32) | entity_id`. Base entities have hi == entity_id
-  (hence `× (2^32+1)`); created entities get a random `hi`. Entity ID = `uid & 0xFFFFFFFF`.
-  Next free person IDs: FM21 2000067647/48, FM24 2002042189/90.
-- **Entity references changed format in FM24** (biggest difference):
-  FM21 `<integer id="Ttea" value="1100"/>` → FM24 `<large id="Ttea" value="1100×MULT"/>` + `<integer id="DBID" value="1100"/>`
-  inside `new_value`; inside `odvl` only the `<large>` (no DBID). Same for Nnat. convert_to_fm24.py does not do this today.
-  Other reference fields (competition, Cclu, Pers, city, stad, lang…) presumably follow the same rule — unverified.
-- Record/header version is **3569** (convert_to_fm24.py writes 3567). FM24 footer: `EDvb`, `EDfb`, version 3569,
-  rule_group_version 1536, orvs/svvs 2430.
-- Same property FourCCs in both versions: Pfna 1348890209, Psna 1349742177, Pdob 1348759394, Pnti 1349416041,
-  Pcti 1348695145, PDtc 1346663523, DELE 1145392197.
-
-**Player history (Plhs 1349281907) — from `xml_minimo_fm2x_v2.xml`, rules reproduce the FM24 sample exactly:**
-- History is a list of row operations, not rows: `lsop=0` adds an empty row, `lsop=4` duplicates one,
-  `lsop=1` sets one column (`<unsigned id="id">` = FourCC `year`/`clid`/`divi`/`apps`/`gols`, new value in `value`).
-  `olvl` = the row's CURRENT state — the editor finds the row by matching it, so it must match FM24's stored row exactly.
-- FM24 conversion: (1) inside `olvl`/`odvl` refs are `<large>` only, no DBID (DBID only in the new value);
-  (2) add `<boolean id="trib" value="false"/>` after `onln` in `olvl`;
-  (3) years are copied unchanged. (The FM24 v2 sample shows 2000 vs 2001 in FM21 only because 2000 was typed in
-  FM24 by mistake; a −1 shift was tried in v3 and made every season display one year too high.)
-- Getting (1)/(2) wrong makes row matching fail: v2 test showed every season as 1990, blank clubs/divisions, no apps/goals.
-- `<unsigned id="id" value="nwvl"/odvl">` tags appear in v2 samples of both versions inside new_value/odvl — optional
-  (v1 test worked without them).
-- Test status: v1 (no history) ✅ Candela at Roma; v2 ❌ history broken; v3 ✅ history complete but years +1
-  (wrong shift); v4 (`teste_candela_fm24_v4.xml`, no shift) ⏳.
-- Also ✅ in FM24 (v2/v3): birth city (Pcbi `city` → large+DBID) and favourite/disliked clubs (Pfvc/Pdsc).
-
-**MASTER.xml:**
-- 4,297 ADDR records: 4,292 persons (3,993 players dcty=2, 297 non-players dcty=1, 2 dcty=3), 3 clubs/comps (rtype 3),
-  2 rtype 21. Created person entity IDs 2000066267–2000071939, all with random hi.
-- Created persons carry **full data** (Pfna/Psna ~100%, Pcti 99%, Pdob 98%, attributes PCAB/PPAB/PD** 50–88%).
-- **Root cause of "Category B" and the staff issue:** split_fm_xml.py never copies ADDR records (outer uid 4294967297
-  is not a target) — so the property records of created persons arrive with no creation record and the editor drops
-  them. All 18 missing Roma players (Balbo, Candela, Cassano, Zebina…) and Capello, Sensi, Galbiati, Negrisolo are
-  ADDR-created persons. This likely affects the FM21 output too.
-- Diff-only persons (exist in FM21 base, no ADDR): 35,999 (741 with entity ≥ 2e9, e.g. Totti, Batistuta, Aldair) —
-  these are the "hard part" (no full data in MASTER).
-- 400,771 persons are only `DELE` (deleted modern persons; `<boolean new_value=true>` + is_client_field).
-
----
-
-> **2026-11-26: probably NOT a mod limitation.** Capello, Sensi, Galbiati and Negrisolo are ADDR-created persons
-> with Pcti→Roma in MASTER.xml; they were dropped for the same reason as Category B. Confirm after importing the
-> regenerated italy_fm24_final.xml.
-
-## Coaching staff — confirmed mod limitation (2026-05-17)
-Contracts absent from MASTER.xml — not in the mod's `.fmf`. Nothing to fix in the script.
-Workaround: assign managers manually in the FM editor after importing.
-Known Italian manager IDs: Capello = 2000068860 (Roma), Lippi = 2000068809 (Juventus).
-Full diagnostic details in `reference/staff_investigation.md`.
-
----
-
-## Technical references
-
-### `.fmf` binary format — investigated (2026-05-24)
-`The 2001 02 DB v5.fmf` (13 MB) is the same content as `MASTER.xml` (483 MB), compressed.
-The format is a proprietary Sports Interactive binary, version-specific and undocumented publicly.
-- Entropy ~6.6 bits/byte; no recognisable compression magic (not zlib/LZ4/zstd/raw deflate).
-- No readable strings in the first 4 KB — data is compressed or encoded throughout.
-- **FM Resource Archiver** (official SI tool) opens only *graphics* `.fmf` files, not database patches.
-- No open-source community tool can parse database `.fmf` files.
-- FM editors are version-locked: FM 2021 `.fmf` cannot be loaded by the FM 2024 editor.
-- **Conclusion**: programmatic manipulation of `.fmf` files is not feasible. The XML workflow is the only viable approach and is the community standard.
-
-- **FREE_AGENT_TTEA**: `1171` — virtual free-agents team; ignore in club lookups
-- **Barcelona**: Ttea=1708 → competition=67 (confirmed reference)
-- **Real Madrid**: Ttea=1736 → competition=67
-- **Arsenal**: db_unique_id=2585570312794
-- **AS Roma**: entity_id=1100 (confirmed via Totti pid=2000066931 and Batistuta pid=2000066588, both Pcti→Ttea=1100)
-
-### Source file structure
-```
-Line 1:        <record>
-Lines 2–15:    patch metadata (version, date, etc.)
-Line 16:       \t<list id="db_changes">
-Lines 17–13,102,214:  records (each in \t\t<record>)
-Line 13,102,215: \t</list>
-Line 13,102,216: </record>
-```
-
-### Relevant database_table_types
+## Relevant database_table_types
 | Type | Meaning |
 |---|---|
 | 0 | Award history |
 | 1 | Persons (players, managers, staff) |
 | 3 | Clubs and competitions |
-| 9 | Financial |
+| 9 | Financial (nation NTRv/NWGv) |
 | 21 | Boolean flags |
-| 25 | Competition history records |
-| 55 | Entity creation container — `property=1094992978` = FourCC `ADDR` ("add record"); nested `new_value` holds the new entity (`database_table_type=1` for persons, `dcty` 2=player/1=non-player, `db_unique_id`). Verified in FM21 and FM24 — see "Findings 2026-11-26" |
+| 25 | Competition entity / history records |
+| 55 | Entity creation container (ADDR) |
 
----
-
-## Next steps (updated 2026-11-26)
-**Per-country workflow (Italy is the reference, fully tested):**
-1. User confirms the minimum IDs (nation + divisions 1–3 + main cup) in the FM21 editor.
-2. `python split_fm_xml.py <country>` → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`
-   (optional: `python build_club_history.py <country>` first, to list 2021–2023 club rows in the checklist;
-   needs Wikipedia table pages configured in `LEAGUES`).
-3. User imports `<country>_fm24_final.xml` in FM24, checks 2–3 big squads, then works through
-   `output/fm24/<country>_checklist.md` (essential: competitions active; cosmetic: manual deletes).
-4. Editor samples only when something in the checklist fails.
-The FM21 export (`anexos-claude/fm21_*.rtf`) is global: it covers every country loaded in the FM21 game, except the
-club the user manages there (Roma — exported separately).
-
-- [x] Italy: pipeline complete and tested (squads, staff, histories, dates, promotion + export fill)
-- [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France (old outputs predate all fixes)
-- [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
-- [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` bug in split_fm_xml.py compares
-      entity ids with uids, so these are never captured; capturing per country would duplicate list ops
-- [ ] Cups (Coppa Italia, Supercoppa…) competition history — finals, not tables (only if automated deletes return)
-- [ ] Foreign clubs that land in a country's file (e.g. Italy file has French/Greek/Spanish clubs) — review
-- [ ] Checklist: 51 Italian clubs still shown by id (not renamed by the mod) — names could come from an FM21 club export
-- [ ] **Future**: `.fm` save-file manipulation (`.fmf` ruled out)
+## Known limitations
+- `.fmf` manipulation ruled out (proprietary binary); `.fm` save-file path unexplored.
+- Competition "record" fields (best scorer…) may show current-era players — mod-level, clear by hand.
+- Rows whose FM24 content differs from FM21 survive the mod's deletes (e.g. Montella 2006/2007) — delete by hand.
