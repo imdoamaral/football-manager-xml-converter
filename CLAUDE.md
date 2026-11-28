@@ -8,13 +8,11 @@ and convert them to the FM 2024 format.
 ```
 split_fm_xml.py          # Step 1: output/fm21/<country>.xml from the FM 2021 master
 convert_to_fm24.py       # Step 2: FM 2021 → FM 2024 (output/fm24/<country>_fm24_final.xml)
-build_club_history.py    # optional: reference/club_history/<country>.json (2021–2023 club/comp rows from Wikipedia)
 build_checklist.py       # output/fm24/<country>_checklist.md (what to check/delete by hand after import)
 output/fm21/, output/fm24/
 reference/
   ids_confirmed.md       # all IDs confirmed in the FM21 editor + minimum ID standard — READ before generating a country
   findings_2026-11.md    # evidence behind the conversion rules, import test results, dead ends
-  club_history/          # build_club_history.py output
   rosters/               # <country>.json: FM21/FM24 club lists per division (sortitoutsi), used by convert_to_fm24.py
   staff_investigation.md # OBSOLETE conclusion (staff was missing ADDR records, not a mod limitation)
 anexos-claude/           # editor samples + FM21 exports (gitignored)
@@ -109,16 +107,17 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
   builds from scratch (adds, no deletes — Totti-type); clear of Cfvp/Cdsp lists where the mod deletes entries.
 - Never clear Plhs of persons with deletes (wipes real pre-2001 career — Montella) nor Clhs (wipes club history).
 - **User decision: deletes of FM24-only content are done BY HAND in the editor.** `--auto-deletes` gates the
-  generated ones: club history 2021–2023, competition history 2021–2023, FM24-corrected chst variants, legend/icon
-  ratio/name variants. Focus is on what must be CREATED or ALTERED.
+  generated ones: FM24-corrected chst variants, legend/icon ratio/name variants. Club/competition history rows
+  2021–2023 (FM24-only) are always manual: their generator read Wikipedia tables and was removed 2026-11-28 (user
+  goal: minimum external sources; the checklist lists the clubs from the MASTER's Clhs deletes). Focus is on what
+  must be CREATED or ALTERED.
 - **User decision: keep FM24-only legends/icons** (clearing would remove classic legends the mod kept, e.g. Maradona).
 
 ---
 
 ## Per-country workflow (Italy is the reference, fully tested)
 1. User confirms the minimum IDs in the FM21 editor (`reference/ids_confirmed.md`).
-2. `python split_fm_xml.py <country>` → (optional `python build_club_history.py <country>`, needs Wikipedia table
-   pages in `LEAGUES`) → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
+2. `python split_fm_xml.py <country>` → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
 3. User imports `<country>_fm24_final.xml` in FM24 (check the "Sucesso" column), checks 2–3 big squads, then works
    through `output/fm24/<country>_checklist.md` (essential: competitions active; cosmetic: manual deletes).
 4. Editor samples only when something in the checklist fails.
@@ -135,6 +134,23 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 | Other countries | ⏳ pending | ⏳ pending | — | — |
 
 ## Next steps
+- [ ] **PENDING (blocks persons) — one complete, documented extraction of FM21 person data.** User decision
+      2026-11-28: no patching person data together from partial sources (in-game RTF, Genie Scout CSVs, sortitoutsi)
+      without full field-level detail; wait for a single complete source (the modder's tool or equivalent). Needed per
+      person, keyed by FM21 Unique ID: Pfna/Psna/Pfln/Pcna, DOB, nationalities, CA/PA, all technical/mental/physical/GK
+      attributes, hidden attributes, personality, feet, height/weight, position ratings, reputation, contract; staff:
+      coaching/knowledge attributes. If the source assigns new IDs, it must give the old→new ID mapping.
+      Partial sources checked (were in anexos-claude/; removed by the user 2026-11-28 — the converter now fills no
+      names/nationalities from exports, so the "-" names below are gone too):
+      - `fm21_jogadores.rtf` (in-game export) is BROKEN: 8,486 of 8,497 rows have Nome "- -", Clube "-", no
+        position (only the first 11 rows complete); IDU/nation/DOB are fine. **Known bug:** `load_export()` accepts
+        "- -" as a name → current Italy XML has 1,910 name records "-" (955 persons). Not fixed yet (waits for the
+        complete source); fix = reject names without letters + warn on exports with many placeholders.
+      - `players_list.csv` (Genie Scout, cp1252, `;`): 15,631 players, name ("Surname, First" or common name),
+        nation (pt names, 1:1 with RTF codes), DOB (matches RTF 100%), club, contract, wage. No attributes.
+      - `staff_list.csv` (Genie Scout): 44,750 staff, IDs with thousand dots, name/nation/job/age/club. No DOB, no
+        attributes. Both CSVs give names for 6,514 club ids (231 of 334 Italian roster clubs).
+      - Italy: 474 base persons without any name source today; 287 of them are persons the mod deletes (DELE).
 - [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares

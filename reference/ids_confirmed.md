@@ -113,7 +113,7 @@ from the patch's Pnti records (learned extras e.g. FRA 769, GER 771, MAR 34, AUS
 | Virtus Entella | does not exist in FM21 |
 | Free agents (virtual team) | 1171 (`FREE_AGENT_TTEA`) — ignore in club lookups |
 
-The Italian ones are in `KNOWN_CLUBS` in build_club_history.py.
+Full Italian club lists per division: `reference/rosters/italy.json`.
 
 ---
 
@@ -139,8 +139,8 @@ The Italian ones are in `KNOWN_CLUBS` in build_club_history.py.
 | Serie C | 43127171 |
 | Serie C/C | 43127174 |
 
-Learned from the mod's 2020 rows (majority vote, build_club_history.py): Serie C Group A = 43127172, B = 43127173,
-C = 43127174; Serie D Girone I = 1400408 (only Serie D group mapped).
+Serie C Group A = 43127172, B = 43127173, C = 43127174 (confirmed in the editors); Serie D groups 1400400–1400408
+(rosters in `reference/rosters/italy.json`).
 
 ## Competitions — France
 | Competition | ID | Level |

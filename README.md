@@ -13,7 +13,6 @@ This is not a plug-and-play tool — it is a **reference implementation**. The s
 | `split_fm_xml.py <country>` | Streams the FM 2021 master patch and writes `output/fm21/<country>.xml` with the records of that country's persons, clubs and competitions (including `ADDR` creation records). |
 | `convert_to_fm24.py <country>` | Converts it to `output/fm24/<country>_fm24_final.xml` for the FM 2024 editor (record format, references, history, dates, person creation — see below). `--auto-deletes` also deletes FM24-only history/legend rows (off by default). |
 | `build_checklist.py <country>` | Writes `output/fm24/<country>_checklist.md`: what to check and what to delete by hand in the FM 2024 editor after importing. |
-| `build_club_history.py <country>` | Optional. Builds the FM24-only club/competition history rows (seasons 2020/21–2022/23) from real league tables on Wikipedia → `reference/club_history/<country>.json`; used by the checklist and by `--auto-deletes`. |
 
 ## Workflow per country
 
