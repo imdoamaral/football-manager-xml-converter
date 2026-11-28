@@ -15,6 +15,7 @@ reference/
   ids_confirmed.md       # all IDs confirmed in the FM21 editor + minimum ID standard — READ before generating a country
   findings_2026-11.md    # evidence behind the conversion rules, import test results, dead ends
   club_history/          # build_club_history.py output
+  rosters/               # <country>.json: FM21/FM24 club lists per division (sortitoutsi), used by convert_to_fm24.py
   staff_investigation.md # OBSOLETE conclusion (staff was missing ADDR records, not a mod limitation)
 anexos-claude/           # editor samples + FM21 exports (gitignored)
 ```
@@ -45,7 +46,8 @@ in the blob (the `odvl` one). `NEWVAL_TTEA_RE` and `ODVL_TTEA_RE` parse them sep
 as the new club. Never use `TTEA_RE.findall(blob)` length to distinguish these cases.
 
 **Pass 2** copies records whose `db_unique_id` belongs to a TARGET entity: persons with current/previous contract at a
-TARGET club; clubs in a TARGET division (synthetic Cdvi/Cldi for clubs without Cdvi — Fix 2); nationality fallback;
+TARGET club; clubs in a TARGET division or in the FM21 league rosters (`reference/rosters/`, catches clubs the mod only
+makes extinct — Cext); NO synthetic records (the old synthetic Cdvi from the last Clhs row invented divisions); nationality fallback;
 competition entity records (`rtype=25`); nation financial records NTRv/NWGv (`rtype=9`); the ADDR (rtype=55) record
 of every target person/club.
 
@@ -62,7 +64,7 @@ of every target person/club.
 | Entity references | `<integer id="Ttea" value="N"/>` → `<large … value="N×MULT"/>` + `<integer id="DBID" value="N"/>` in new_value; inside `olvl`/`odvl` only the `<large>`, no DBID. FM21 `<large>` refs (created entities) keep uid, DBID = low 32 bits. Verified: Ttea, Nnat, competition, city; unverified: Cclu, Pers, lang, stad |
 | Plhs `olvl` | add `<boolean id="trib" value="false"/>` after `onln`; history years copied unchanged |
 | Clhs `year` | `<integer>` in FM24 (`<unsigned>` in FM21) |
-| `is_client_field` | kept on ADDR and legend/icon records; elsewhere replaced by `<boolean id="odvl" value="false"/>` |
+| `is_client_field` | kept on ADDR and legend/icon records; elsewhere replaced by `<boolean id="odvl" value="false"/>`, or just dropped when the record already has an `odvl` (Cext, Cnam… — a second odvl broke them) |
 | Dates | +3 years on every `<date>` in person records (rtype=1), new value and olvl, not odvl, not 1900. olvl gets the shift only for patch-built rows (created persons, lists cleared earlier); base rows keep real dates |
 
 ### Entity IDs
@@ -74,16 +76,32 @@ of every target person/club.
 
 ### Persons — hybrid strategy
 1. **Mod-created persons** (ADDR in MASTER, 4,292, full data) → re-created with their FM21 uid.
-2. **FM21-base persons with non-DELE records** → "promoted": an ADDR is emitted before their first record (harmless
-   if the person exists in FM24 — De Rossi test; creates them if absent — Assunção). dcty 2 if they have
+2. **FM21-base persons with non-DELE records** → "promoted": an ADDR is emitted before their first record (creates
+   them if absent — Assunção). **KNOWN PROBLEM:** for persons that already exist in FM24 the editor merge (Empty
+   Database + country .fmf, the modders' standard) rejects identity fields — names, birth date, nationality — whatever
+   the odvl, so the mod's age shift is lost. Fix planned: re-create them with NEW IDs (needs FM21-base data the mod
+   did not change: attributes, personality — waiting for an export tool). Evidence in `reference/findings_2026-11.md`. dcty 2 if they have
    Plhs/PCAB/PPAB/PD* records, else 1. Persons with no name (neither in MASTER nor in the FM21 export) are skipped.
-   Missing Pcna / Pnti are filled from `anexos-claude/fm21_*.rtf` (FM21 in-game export with UID column; global except
+   Missing names / Pnti are filled from `anexos-claude/fm21_*.rtf` (as Pfna+Psna, Pcna only for single names, and Pnti
+   with odvl — the format of the mod's created persons; Pcna alone left persons nameless in FM24) (FM21 in-game export with UID column; global except
    the club the user manages there — Roma exported separately).
 3. **FM21-base persons in 2,000,040,000–2,000,070,000** (e.g. Totti): absent in FM24 under that id →
    `player_id_fm24 = player_id_retro - 60238`, exceptions in `ID_OVERRIDE` (convert_to_fm24.py; `None` = keep retro id).
    Mod-created persons are not remapped. Formula may produce a duplicate (retro player + FM24 retired version) — resolve
    in the editor. **New country:** list base uids (`uid mod MULT == 0`, id in range), check each formula result in
    the FM24 editor, add exceptions to `ID_OVERRIDE`.
+
+### League rosters (division reconciliation)
+The mod writes Cdvi only for clubs whose division differs from the FM21 base (2020/21). Untouched clubs stay where
+the FM24 base (2023/24) puts them → wrong league sizes ("Requer 20 equipas para a Serie B, foram encontradas 21").
+`reference/rosters/<country>.json` holds each club's division in FM21 and FM24 (sortitoutsi.net "Teams in FM2x"
+lists + club-page "Division" field, read through the user's Chrome; direct HTTP gets 403). convert_to_fm24.py sets
+every club not touched by the mod back to its FM21 division (null = none) when it differs and either side is a
+tracked division. Reserve/B teams are not in those lists. sortitoutsi club/competition ids = FM ids (checked).
+Reserve teams are added by hand from the editors. Where FM24's division sizes differ from the mod's (FM21 rules), the
+json's `adjustments` hold user decisions (rule: fill with the best-placed club of the division below in 2000/01; same
+level → move by geography). The converter prints the expected size of every tracked division: check it against the
+FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is expensive for the user.
 
 ### Deletes and history
 `lsop`: 0 add row, 1 set column, 2 delete row (olvl must match the stored row EXACTLY), 3 clear list, 4 duplicate row.
@@ -108,7 +126,7 @@ of every target person/club.
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
-| Italy | ✅ regenerated (ADDR) | ✅ tested 2026-11-26 (squads, staff, histories) | 119,869 fm21 / ~122,800 fm24 | 605 mod-created + 1,056 promoted persons; checklist `output/fm24/italy_checklist.md` |
+| Italy | ✅ regenerated (ADDR) | ⚠ loads in game 2026-11-28 (leagues OK); base persons lose names/DOB after the merge | 119,869 fm21 / ~122,800 fm24 | 605 mod-created + 1,056 promoted persons; checklist `output/fm24/italy_checklist.md` |
 | Spain | ✅ generated | ⏳ pending | 91,597 | predates the current pipeline; regenerate |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |

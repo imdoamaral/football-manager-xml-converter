@@ -108,7 +108,10 @@ DATE_SHIFT_YEARS = 3
 def shift_dates(txt):
     def f(m):
         y = int(m.group(2))
-        if y == 1900:
+        # odvl = the base value the change starts from: never shifted. A scalar odvl
+        # (<date id="odvl" …/>) sits outside any <record id="odvl"> and was shifted by mistake
+        # (Samuel's birth date odvl 1978 → 1981; the FM24 merge rejects a mismatching odvl)
+        if y == 1900 or 'id="odvl"' in m.group(1):
             return m.group(0)
         stats["dates"] += 1
         return f"{m.group(1)}{y + DATE_SHIFT_YEARS}{m.group(3)}"
@@ -331,8 +334,13 @@ def convert(blob):
         tail = shift_dates(tail[:i]) + tail[i:]   # olvl shifted only for patch-built rows; odvl kept
 
     blob = head + tail
-    if IS_CLIENT in blob and prop not in LEGEND_PROPS:
-        blob = blob.replace(IS_CLIENT, ODVL_FALSE)   # legend/icon records keep it (FM24 editor samples)
+    if IS_CLIENT in blob and prop not in LEGEND_PROPS:   # legend/icon records keep it (FM24 editor samples)
+        if re.search(r'<\w+ id="odvl"', blob):
+            # the record already carries its old value (e.g. Cext odvl=true, Cnam odvl="old name"):
+            # a second odvl=false broke it (revived clubs stayed extinct → Serie C groups short)
+            blob = re.sub(r'\n\t*' + re.escape(IS_CLIENT), "", blob)
+        else:
+            blob = blob.replace(IS_CLIENT, ODVL_FALSE)
 
     if AUTO_DELETES and prop == CHST_PROP and lsop == "2":
         v = chst_fm24_variant(blob, src_uid)
@@ -461,6 +469,98 @@ def club_history_deletes():
     return out
 
 
+CDVI_PROP = "1130657385"   # FourCC 'Cdvi' — club division
+CEXT_PROP = "1130723444"   # FourCC 'Cext' — club is extinct
+
+
+def division_reconciliation(path):
+    """Cdvi records that make FM24's league rosters match FM21 + mod.
+
+    The mod only writes Cdvi for clubs whose division differs from the FM21 base (2020/21);
+    clubs it leaves alone stay where the FM24 base (2023/24) puts them, so FM24 divisions end
+    up with too many/too few clubs ("Requer 20 equipas para a Serie B, foram encontradas 21").
+    reference/rosters/<country>.json (sortitoutsi club lists, FM21 and FM24) gives each club's
+    division in both bases; every club NOT touched by the mod whose FM21 and FM24 divisions
+    differ, and one of them is a tracked division, is set back to its FM21 division
+    (null = no division, the mod's own pattern). odvl = its FM24 division."""
+    import json
+    rpath = os.path.join(BASE_DIR, "reference", "rosters", f"{TARGET}.json")
+    if not os.path.exists(rpath):
+        print(f"(no {rpath} — FM24 league rosters not reconciled)")
+        return [], {}
+    R = json.load(open(rpath, encoding="utf-8"))
+    tracked = set(R["fm21"])
+
+    def divisions(ver):
+        d = {int(c): comp for comp, clubs in R[ver].items() for c in clubs}
+        for c, comp in R.get(f"{ver}_other", {}).items():
+            d.setdefault(int(c), str(comp) if comp else None)
+        return d
+    d21, d24 = divisions("fm21"), divisions("fm24")
+    # user decisions where FM24's division sizes differ from the mod's (see "_adjustments" in the json):
+    # treated as the club's target division, on top of FM21 + mod
+    adjust = {int(c): str(a["comp"]) for c, a in R.get("adjustments", {}).items()}
+    d21.update(adjust)
+
+    mod, extinct = {}, {}                       # entity id → last Cdvi (None = null) / last Cext
+    for blob in stream_records(path):
+        if 'database_table_type" value="3"' not in blob:
+            continue
+        if f'property" value="{CDVI_PROP}"' in blob:
+            eid = int(UID_LINE_RE.search(blob).group(2)) & 0xFFFFFFFF
+            m = re.search(r'<record id="new_value">\s*<(?:integer|large) id="competition" value="(\d+)"', blob)
+            mod[eid] = None if m is None else str(int(m.group(1)) & 0xFFFFFFFF)
+        elif f'property" value="{CEXT_PROP}"' in blob:
+            eid = int(UID_LINE_RE.search(blob).group(2)) & 0xFFFFFFFF
+            extinct[eid] = '<boolean id="new_value" value="true"/>' in blob
+
+    def comp_xml(tag, comp, ind):
+        if comp is None:
+            return [f'{ind}<null id="{tag}"/>']
+        dbid = [f'{ind}\t<integer id="DBID" value="{comp}"/>'] if tag == "new_value" else []
+        return [f'{ind}<record id="{tag}">',
+                f'{ind}\t<large id="competition" value="{int(comp) * MULT}"/>', *dbid,
+                f'{ind}</record>']
+
+    out, unknown = [], []
+    for c in sorted(set(d21) | set(d24)):
+        if c in mod and c not in adjust:
+            continue
+        if extinct.get(c):
+            # the mod makes it extinct: leave its division alone. A Cdvi written after the Cext
+            # puts it back in the league count (FM24 editor: Entella in Serie B, Imolese in Serie C
+            # Girone B → 21 each), while an extinct club whose division is untouched is not counted
+            # (Giana Erminio, base Girone A)
+            continue
+        if c not in d21 or c not in d24:        # division unknown in one base → cannot decide
+            if (d21.get(c) in tracked) or (d24.get(c) in tracked):
+                unknown.append(c)
+            continue
+        t, n = d21[c], d24[c]
+        if t == n or not (t in tracked or n in tracked):
+            continue
+        out.append("\n".join([
+            "\t\t<record>",
+            '\t\t\t<integer id="database_table_type" value="3"/>',
+            f'\t\t\t<large id="db_unique_id" value="{c * MULT}"/>',
+            f'\t\t\t<unsigned id="property" value="{CDVI_PROP}"/>',
+            *comp_xml("new_value", t, "\t\t\t"),
+            f'\t\t\t<integer id="version" value="{FM24_VERSION}"/>',
+            f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+            *comp_xml("odvl", n, "\t\t\t"),
+            "\t\t</record>",
+        ]))
+
+    # expected FM24 roster sizes after the patch: clubs the mod makes extinct (Cext) leave their
+    # division; reserve/B teams are not in the source lists
+    final = {**d24, **{c: d21[c] for c in d21 if c not in mod and c in d24}, **mod}
+    sizes = {comp: sum(1 for c, v in final.items() if v == comp and not extinct.get(c))
+             for comp in sorted(tracked)}
+    if unknown:
+        print(f"WARNING: division unknown in one base for {len(unknown)} clubs: {unknown}")
+    return out, sizes
+
+
 CHST_PROP = "1667789684"   # competition history (rtype 25)
 
 
@@ -549,6 +649,8 @@ def plan_promotions(path):
 # in anexos-claude/. Columns used: IDU (entity id), Nome, Nac (3-letter code).
 NAME_PROPS = {"1348890209", "1349742177", "1348693601"}   # Pfna, Psna, Pcna
 PCNA_PROP  = "1348693601"
+PFNA_PROP  = "1348890209"
+PSNA_PROP  = "1349742177"
 PNTI_PROP  = "1349416041"
 # All fm21_*.rtf files: full player/staff searches + the user's own club (squad/staff screens),
 # which the searches exclude.
@@ -617,28 +719,45 @@ CONFIRMED_NATION_CODES = {
 
 
 def fill_records(uid):
-    """FM21-format Pcna / Pnti records from the export for a promoted person lacking them."""
+    """FM21-format name / nationality records from the export for a promoted person lacking them.
+
+    Same format as the mod's own created persons, which show up correctly in FM24 (e.g. Lassissi):
+    first name (Pfna) + second name (Psna), and Pnti with an odvl. A common name (Pcna) alone and
+    a Pnti without odvl left FM24 persons nameless and with the default nationality (Roma test
+    2026-11-28: Samuel, Montella, Aquilani... no name, Samuel ITA)."""
     row = EXPORT.get(str(uid // MULT))
     if not row:
         return []
+
+    def rec(prop, value_lines, odvl_lines):
+        return "\n".join([
+            "		<record>", '			<integer id="database_table_type" value="1"/>',
+            f'			<large id="db_unique_id" value="{uid}"/>', f'			<unsigned id="property" value="{prop}"/>',
+            *value_lines, '			<integer id="version" value="2961"/>',
+            f'			<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+            *odvl_lines, "		</record>"])
+
     out = []
     if uid not in HAS_NAME:
-        name = row["name"].replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
-        out.append("\n".join([
-            "\t\t<record>", '\t\t\t<integer id="database_table_type" value="1"/>',
-            f'\t\t\t<large id="db_unique_id" value="{uid}"/>', f'\t\t\t<unsigned id="property" value="{PCNA_PROP}"/>',
-            f'\t\t\t<string id="new_value" value="{name}"/>', '\t\t\t<integer id="version" value="2961"/>',
-            f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
-            '\t\t\t<string id="odvl" value=""/>', '\t\t\t<boolean id="is_language_field" value="true"/>', "\t\t</record>"]))
+        name = row["name"].replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").strip()
+        first, _, second = name.partition(" ")
+        if not second:                       # single name (e.g. "Lima"): second name + common name
+            first, second = "", name
+        lang = ['			<string id="odvl" value=""/>', '			<boolean id="is_language_field" value="true"/>']
+        if first:
+            out.append(rec(PFNA_PROP, [f'			<string id="new_value" value="{first}"/>'], lang))
+        out.append(rec(PSNA_PROP, [f'			<string id="new_value" value="{second}"/>'], lang))
+        if not first:
+            out.append(rec(PCNA_PROP, [f'			<string id="new_value" value="{second}"/>'], lang))
         stats["filled_names"] += 1
     nnat = NAT_CODES.get(row["nac"])
     if uid not in HAS_NAT and nnat:
-        out.append("\n".join([
-            "\t\t<record>", '\t\t\t<integer id="database_table_type" value="1"/>',
-            f'\t\t\t<large id="db_unique_id" value="{uid}"/>', f'\t\t\t<unsigned id="property" value="{PNTI_PROP}"/>',
-            '\t\t\t<record id="new_value">', f'\t\t\t\t<integer id="Nnat" value="{nnat}"/>', '\t\t\t</record>',
-            '\t\t\t<integer id="version" value="2961"/>',
-            f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>', "\t\t</record>"]))
+        out.append(rec(PNTI_PROP,
+                       ['			<record id="new_value">', f'				<integer id="Nnat" value="{nnat}"/>',
+                        '			</record>'],
+                       # odvl as in the mod's created persons (FM21's default nation for a new person)
+                       ['			<record id="odvl">', '				<integer id="Nnat" value="765"/>',
+                        '			</record>']))
         stats["filled_nations"] += 1
     elif uid not in HAS_NAT:
         stats["nation_code_unknown"] += 1
@@ -699,6 +818,10 @@ with open(OUTPUT_PATH, "w", encoding="utf-8") as fout:
     for rec in comp_deletes:
         fout.write(rec + "\n")
     records_written += len(comp_deletes)
+    division_fixes, division_sizes = division_reconciliation(INPUT_PATH)
+    for rec in division_fixes:
+        fout.write(rec + "\n")
+    records_written += len(division_fixes)
     fout.write(FM24_FOOTER)
 
 print(f"Input  : {INPUT_PATH}")
@@ -718,5 +841,7 @@ print(f"FM21 export: {len(EXPORT):,} persons, {len(NAT_CODES)} nation codes lear
 print(f"Competition history: {len(comp_deletes):,} rows 2021–2023 deleted")
 print(f"Legends/icons: {stats['legend_variants']:,} extra ratio variants of the mod's deletes")
 print(f"Competition history: {stats['chst_variants']:,} FM24-corrected variants of the mod's deletes")
+print(f"Divisions: {len(division_fixes):,} Cdvi set back to the FM21 base division | expected clubs: "
+      + ", ".join(f"{k} {v}" for k, v in division_sizes.items()))
 print(f"Club relations: {stats['club_clears']:,} favourite/disliked lists cleared, "
       f"{stats['club_deletes_dropped']:,} entry deletes dropped")

@@ -602,21 +602,19 @@ for ttea_str, nat in ttea_nation.items():
         club_uid_nation[ttea_uid] = nat
 target_club_uids = frozenset(u for u, nat in club_uid_nation.items() if nat in TARGET_NATIONS)
 
-# Fix 2 — build synthetic Cdvi/Cldi records for clubs that have no Cdvi
-# in the patch but DO have Clhs entries, so FM 2024 places them in the
-# correct 2001/02 division instead of the current (2023-24) one.
-ttea_only_uids = target_club_uids - cdvi_club_uids
-synthetic_cdvi = {}   # uid → (curr_comp, cldi_comp)
-for uid in ttea_only_uids:
-    entries = club_clhs_entries.get(uid, {})
-    valid = {y: c for y, c in entries.items() if y <= SEASON_END_YEAR}
-    if not valid:
-        continue
-    best_year = max(valid)
-    curr_comp = valid[best_year]
-    prev_valid = {y: c for y, c in valid.items() if y < best_year}
-    cldi_comp = prev_valid[max(prev_valid)] if prev_valid else curr_comp
-    synthetic_cdvi[uid] = (curr_comp, cldi_comp)
+# Fix 2 — clubs in the FM21 base league rosters of this country (reference/rosters/<country>.json,
+# sortitoutsi). Clubs the mod touches only with records like Cext (extinct) are neither in a
+# Cdvi nor referenced by a Ttea, and would be missed (e.g. Giana Erminio, extinct by the mod,
+# stayed active in FM24's Serie C). The old Fix 2 (synthetic Cdvi/Cldi from the club's last
+# Clhs row) was dropped: it invented divisions the mod never sets (Lucchese/Livorno/Monza → 34,
+# Foggia → 38, all extinct competitions). convert_to_fm24.py reconciles divisions instead.
+_rosters = os.path.join(BASE_DIR, "reference", "rosters", f"{TARGET}.json")
+roster_club_uids = frozenset()
+if os.path.exists(_rosters):
+    import json
+    roster_club_uids = frozenset(str(c * MULT) for clubs in json.load(open(_rosters))["fm21"].values()
+                                 for c in clubs)
+    target_club_uids = target_club_uids | roster_club_uids
 
 # Competition entity UIDs — only captured for rtype=25 (avoids collision with nation IDs
 # that share the same integer, e.g. comp 34=Serie C1/A and nation 34=Morocco).
@@ -640,7 +638,7 @@ for nat, cnt in nat_counts.most_common(15):
 print(f"\nPersons        : {len(target_person_uids):,}  (incl. {len(departure_uids):,} departure records)")
 print(f"Clubs (cdvi)   : {len(cdvi_club_uids):,}")
 print(f"Clubs (+ttea)  : {len(target_club_uids):,}  (+{len(target_club_uids) - len(cdvi_club_uids):,} via Ttea)")
-print(f"Synthetic cdvi : {len(synthetic_cdvi):,}  clubs need synthetic Cdvi/Cldi")
+print(f"Clubs (roster) : {len(roster_club_uids):,}  (FM21 league rosters, reference/rosters/)")
 print(f"Comp UIDs      : {len(target_comp_uids):,}  (competition entity records, rtype=25)")
 print(f"Nation UIDs    : {len(target_nation_uids):,}  (nation financial records, rtype=9 only)", flush=True)
 
@@ -649,39 +647,6 @@ print(f"Nation UIDs    : {len(target_nation_uids):,}  (nation financial records,
 # ═══════════════════════════════════════════════════════════════════
 os.makedirs(output_dir, exist_ok=True)
 out_path = os.path.join(output_dir, f"{TARGET}.xml")
-
-
-def _synth_record(uid, prop_id, new_value_lines):
-    parts = [
-        "\t\t<record>",
-        '\t\t\t<integer id="database_table_type" value="3"/>',
-        f'\t\t\t<large id="db_unique_id" value="{uid}"/>',
-        f'\t\t\t<unsigned id="property" value="{prop_id}"/>',
-    ]
-    parts.extend(new_value_lines)
-    parts += [
-        '\t\t\t<integer id="version" value="2959"/>',
-        f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
-        '\t\t\t<boolean id="is_client_field" value="true"/>',
-        "\t\t</record>",
-    ]
-    return "\n".join(parts)
-
-
-def _synth_cdvi(uid, comp_id):
-    return _synth_record(uid, CDVI_PROP, [
-        '\t\t\t<record id="new_value">',
-        f'\t\t\t\t<integer id="competition" value="{comp_id}"/>',
-        '\t\t\t</record>',
-    ])
-
-
-def _synth_cldi(uid, comp_id):
-    return _synth_record(uid, CLDI_PROP, [
-        '\t\t\t<record id="new_value">',
-        f'\t\t\t\t<integer id="competition" value="{comp_id}"/>',
-        '\t\t\t</record>',
-    ])
 
 
 def is_target(rtype, prop, uid, blob):
@@ -744,12 +709,6 @@ with open(out_path, "w", encoding="utf-8") as out:
             pct = done * 100 / TOTAL_EST
             print(f"  {done:>9,} ({pct:.0f}%) | written={written:,}  skipped={skipped:,}",
                   flush=True)
-
-    # ── Synthetic division records (Fix 2) ───────────────────────
-    for uid, (curr_comp, cldi_comp) in sorted(synthetic_cdvi.items()):
-        out.write(_synth_cdvi(uid, curr_comp) + "\n")
-        out.write(_synth_cldi(uid, cldi_comp) + "\n")
-        written += 2
 
     # ── Footer ───────────────────────────────────────────────────
     out.write("\t</list>\n</record>\n")

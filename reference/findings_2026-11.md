@@ -128,3 +128,53 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   compression magic, no readable strings). FM Resource Archiver opens only graphics `.fmf`; no community tool parses
   database `.fmf`; FM editors are version-locked. The XML workflow is the only viable approach.
 - `.fm` save-file manipulation: theoretically open, unexplored.
+
+## League rosters (2026-11-28)
+- Italy load error in FM24: "Requer 20 equipas para a Serie B, foram encontradas 21" (Girone A 21, Girone B 24).
+- Cause: clubs the mod never moves keep their FM24 2023/24 division. Serie B: mod's 19 + Catanzaro (1119) +
+  Lecco (2205) = 21, exactly the game's count. Girone A: 12 + 8 untouched + Atalanta U23 = 21 (matches).
+  Girone B: prediction 26 + B team vs 24 reported — not explained.
+- sortitoutsi.net (FM21/FM24 competition and club pages) club and competition ids match FM ids (Palermo 2194,
+  Como 1123, Ternana 2227, Serie B 33, Serie C groups 43127172/3/4). The Italy nation page lists every competition
+  id (Serie D groups 1400400–1400408, Eccellenze 430645xx…).
+- FM21 + mod (sortitoutsi FM21 lists) gives Serie B 20 (incl. Virtus Entella, untouched FM21 Serie B club) but
+  Serie C Girone A 18 / B 22 / C 20 — the reconciliation reproduces this; group balance still open.
+- 2nd load test (after reconciliation): Serie B OK; Girone A 19, B 21, C 18. Missing clubs were clubs the mod revives
+  with Cext=false (extinct in the base: Giulianova 1133, Lodigiani 43079153, Rondinella 701264, Biellese 707637, Alzano
+  1103). Cause: is_client_field → odvl=false was added to records that already had an odvl (57 records: 30 Cnam,
+  13 Cext, 6 Csnm, 4 Csxn, 2 crep, Snam, TCnn) → duplicate odvl. Fixed: dropped instead when odvl exists.
+- 3rd test: same numbers → the duplicate odvl was not the cause (fix kept: format now matches editor samples).
+  Ground truth from the FM21 editor (MASTER loaded), Serie C groups in 2001/02: A 20 (incl. Juve U23 43457016),
+  B 20, C 19. Real causes: (1) split_fm_xml.py's synthetic Cdvi (Fix 2, from the last Clhs row) sent Lucchese 1144,
+  Livorno 2206, Monza 1149 to 34 and Foggia 1131 to 38 (extinct comps) — not in the mod; removed. (2) The mod makes
+  clubs extinct (Cext=true: Giana Erminio 7983711, 6100024, Olbia 2212, 43006436, Feralpisalò 43058693); the first two
+  were never captured (no Cdvi/Ttea) → now captured via the FM21 rosters. FM21 roster + mod Cdvi − Cext reproduces the
+  editor's three lists club by club (only diff: Juve U23, reserve teams are not in sortitoutsi lists).
+- Reserve teams: 43457016 = "Zebre U23" in FM21 (Girone A with the mod), "Juventus F.C. Next Gen" in FM24 (division not
+  shown on sortitoutsi). Atalanta U23 (FM24 Girone A) id not found on sortitoutsi.
+- FM24 editor (base DB): Serie C group lists = sortitoutsi lists + reserve teams (Atalanta U23 2000277208 in A,
+  Juventus Next Gen 43457016 in B). FM24 rules: Serie C groups 20; Serie D A 20, B 20, C 18, I 18 (FM21: B 18, C 20).
+  The mod has Serie C Girone C with 19 (confirmed in the FM21 editor). Adjustments decided by the user: Savoia →
+  Serie C/C, Palmese → Serie D/G, Caldiero Terme + Ambrosiana → Serie D/B. Expected sizes now match every rule.
+- 4th test (2026-11-28): game starts. Roma: 9 of 27 players nameless (Antonioli, Cejas, Samuel, Siviglia, Cufré, Bovo,
+  Aquilani, Lima, Montella) and Samuel shown as ITA — all FM21-base persons whose name/nationality come from the FM21
+  export fill (Pcna only, Pnti without odvl). The mod's created persons (Pfna+Psna, Pnti with odvl) were fine. Fill
+  switched to that format — to verify in the editor. Also: B-team Cdvi is ignored by FM24 (Juve U23 stayed in Girone B,
+  Atalanta U23 in A); Giulianova 1133 does not exist in FM24 (successor 43315321 does); extinct-by-mod clubs must not
+  get a Cdvi after their Cext (Entella/Imolese were counted again).
+- MERGE (Empty Database 24.3.0.fmf + italy_to_merge.fmf, the modders' standard): import and the saved .fmf show no
+  errors; the merge re-applies every change and rejects person changes whose odvl does not match the base value
+  (Samuel without ADDR: names odvl "" vs "Walter", Pnti odvl England vs Argentina, Pdob odvl 1981 → Não; Ptyp, caps
+  with matching odvl → Sim). Clubs pass because most Cdvi chains start from an odvl equal to FM24's value.
+- BUG fixed 2026-11-28: scalar date odvl (<date id="odvl"/>) was shifted +3 years (Samuel 1978 → 1981, ~4,400 dates):
+  shift_dates now skips id="odvl". Diagnostic file anexos-claude/teste_merge_odvl_fm24.xml (import → save → merge):
+  Samuel fixed odvl, no ADDR; Antonioli all odvl removed; Cejas odvl → null; Montella fixed odvl + ADDR.
+- Save-reading tools: fm-open-scout (FM24/26/27) fails on FM21 ("Unknown frame descriptor"); fmsave is FM26/27 only.
+  The FM21 .fm is an fmf. container with ~3,300 zstd + ~1,400 zlib frames (decompressible; layout unknown). Genie
+  Scout 21 CSV: IDs, names, DOB (with the mod's shift), contracts — no attributes; nation/division columns broken.
+- MERGE diagnostic result (teste_merge_odvl_fm24.xml): Samuel (correct odvl), Antonioli (no odvl), Cejas (null odvl):
+  birth date → Não in all three; Ptyp, club, contract, squad numbers, nationality info → Sim. Montella (ADDR): names
+  and nation → Não. CONCLUSION: the merge never changes identity fields (names, DOB, nationality) of a person that
+  already exists in FM24, whatever the odvl, and ADDR does not re-create it. The mod's age shift needs a new DOB →
+  persons that exist in FM24 must be re-created with NEW IDs (the modder's approach). Data gaps for that: FM21-base
+  values the mod did not change (attributes complete for 59% of base players, personality 40%).
