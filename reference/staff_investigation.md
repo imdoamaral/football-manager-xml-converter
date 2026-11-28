@@ -1,5 +1,9 @@
 # Coaching Staff Investigation — Confirmed Mod Limitation (2026-05-17)
 
+> **OBSOLETE (2026-11-26):** the conclusion below is wrong. Capello, Sensi, Galbiati and Negrisolo are mod-created
+> persons (ADDR records) that split_fm_xml.py did not copy. With ADDR copied, Capello appears at Roma in FM24.
+> See `reference/findings_2026-11.md`. Kept only as history.
+
 ## Context — how MASTER.xml was generated
 MASTER.xml is not hand-written by the mod author. The user loaded the mod's `.fmf` file in
 the FM 2021 editor and exported the differential patch as XML. Therefore MASTER.xml faithfully
