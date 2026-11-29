@@ -289,3 +289,17 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   (apps, goals) pairs near a person reference anywhere in game_db or the other inner files, not as national-team rows
   in pl_hist, not next to person references inside the nation records (~22.9–24.2 MB, which do list person indexes).
   Open; possibly not stored at game start or kept in an unrecognised encoding.
+
+## FM21 save v5 (`The 2001 02 DB v5.fm`, 2026-11-29)
+- 510,702 person records (v4: 240,302). Italy XML: 2,130 of 2,135 persons found. v5 fixes the v4 names (Candela,
+  Trapattoni, Kutuzov); validation numbers vs the MASTER unchanged — the earlier "v4 differences" were mostly the
+  name-id bug. Record type 16 = persons the mod deletes (Italy: 287/287 have DELE); type 5 = 26-byte stubs with no
+  data (Italy: 15 — Sacchi, Arena, Mondonico, Simoni, Cagni, Grabbi + 9 base persons; the six named ones are
+  mod-created, full data in the patch).
+- HISTORY LINK SOLVED: pl_hist_ls entry = `[u32 n rows][n × u32]` (first value = block start). Blocks are in
+  person-index order, one per flagged person (bit 3 of the record's second-to-last byte) EXCEPT flagged persons with
+  an empty history (6,775 flagged, 6,251 blocks; e.g. Kaluzny, André Luiz Moreira) — nothing in the record tells them
+  apart. fm21_save_reader.align_history aligns persons and blocks by dynamic programming (block's last season at the
+  contract team +3, team overlap with heritage/favourite clubs +2, first season ≥ real birth year + 13, real birth
+  year = save DOB − 19). Result: 533/533 anchors right (503 with team evidence, 30 by order only); 5,112/6,251
+  blocks have team evidence. Totti = block 4748 (Roma 1993–2000, apps/goals), Montella = block 905.
