@@ -439,6 +439,97 @@ def read_patch_persons(xml_path):
     return vals, created
 
 
+MOD_AGE_SHIFT = 19  # the mod's DOBs are real DOB + 19 years; history years are real
+
+
+def read_history(save_path):
+    """Blocks of pl_hist_dt.cmt (36-byte rows), in pl_hist_ls.dat order."""
+    files, d = read_container(save_path)
+    ls, dt = extract(d, files["pl_hist_ls.dat"]), extract(d, files["pl_hist_dt.cmt"])
+    starts, k = [], 16
+    for _ in range(struct.unpack_from("<I", ls, 12)[0]):
+        n = struct.unpack_from("<I", ls, k)[0]
+        starts.append(struct.unpack_from("<I", ls, k + 4)[0])
+        k += 4 + 4 * n
+    blocks = []
+    for i, a in enumerate(starts):
+        e = starts[i + 1] if i + 1 < len(starts) else len(dt) - 8
+        rows = []
+        for p in range(a + 8, e + 8 - 35, 36):
+            rows.append({"year": struct.unpack_from("<H", dt, p)[0], "flag": dt[p + 4], "apps": dt[p + 5],
+                         "goals": dt[p + 6], "cash": struct.unpack_from("<i", dt, p + 7)[0],
+                         "Ttea": struct.unpack_from("<I", dt, p + 11)[0],
+                         "competition": struct.unpack_from("<i", dt, p + 19)[0]})
+        blocks.append(rows)
+    return blocks
+
+
+def align_history(b, records, blocks, names, tables):
+    """Blocks follow person-index order, one per person whose record flags 'has history' (bit 3 of the
+    second-to-last byte) - but flagged persons with an empty history get no block. Align by dynamic
+    programming: a block fits a person when its last season is at the contract team, its teams overlap the
+    person's heritage/favourite clubs, and its first season fits the (real) age. Returns {uid: (block, evidence)}."""
+    order = sorted(records, key=lambda u: struct.unpack_from("<I", b, records[u][1])[0])
+    flagged = [u for u in order if b[records[u][1] - 2] >> 3 & 1]
+    info = []
+    for u in flagged:
+        o = decode(b[records[u][0]:records[u][1]], names, tables)
+        clubs = {x["target"] for x in o.get("relations", []) if x["list"] in ("Phgc", "Pfvc")}
+        team = (o.get("contract") or {}).get("Ttea")
+        info.append((int(o["Pdob"][:4]) - MOD_AGE_SHIFT if o.get("Pdob") else None, team, clubs | {team}))
+
+    def score(i, j):
+        dob, team, clubs = info[i]
+        rows = blocks[j]
+        if not rows:
+            return 0.0
+        y1 = max(x["year"] for x in rows)
+        s = 0.0
+        if dob:
+            s += -6.0 if min(x["year"] for x in rows) < dob + 13 else 0.5
+        if team and team in {x["Ttea"] for x in rows if x["year"] == y1}:
+            s += 3.0
+        if {x["Ttea"] for x in rows} & clubs:
+            s += 2.0
+        return s
+
+    n_p, n_b = len(flagged), len(blocks)
+    skips = n_p - n_b
+    if skips < 0:
+        return {}
+    neg = float("-inf")
+    prev = [neg] * (skips + 1)
+    prev[0] = 0.0
+    back = []
+    for i in range(1, n_p + 1):
+        cur, bk = [neg] * (skips + 1), bytearray(skips + 1)
+        for dd in range(skips + 1):
+            j = i - dd
+            if j < 0 or j > n_b:
+                continue
+            if dd and prev[dd - 1] > cur[dd]:
+                cur[dd], bk[dd] = prev[dd - 1], 1          # person i has an empty history
+            if j and prev[dd] > neg:
+                v = prev[dd] + score(i - 1, j - 1)
+                if v > cur[dd]:
+                    cur[dd], bk[dd] = v, 2                 # person i owns block j
+        back.append(bk)
+        prev = cur
+    out, i, dd = {}, n_p, skips
+    while i > 0:
+        step = back[i - 1][dd]
+        if step == 2:
+            j = i - dd - 1
+            sc = score(i - 1, j)
+            out[flagged[i - 1]] = (j, "team" if sc >= 2.5 else "order only")
+        elif step == 1:
+            dd -= 1
+        else:
+            break
+        i -= 1
+    return out
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
@@ -502,6 +593,16 @@ def main():
             continue
         s, e = records[u]
         out[str(u)] = decode(b[s:e], names, tables)
+
+    print("aligning player history blocks...")
+    blocks = read_history(save_path)
+    hist = align_history(b, records, blocks, names, tables)
+    print("history blocks:", len(blocks), "| assigned:", len(hist),
+          "| with team evidence:", sum(1 for _, ev in hist.values() if ev == "team"))
+    for u, o in out.items():
+        if int(u) in hist:
+            j, ev = hist[int(u)]
+            o["history"] = {"evidence": ev, "rows": blocks[j]}
     path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_persons.json")
     json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print(f"written {path}: {len(out)} persons, {missing} not in the save")

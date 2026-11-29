@@ -141,9 +141,10 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       height/weight, preferred moves, relations (favourite/disliked clubs and persons, heritage nations/clubs), all
       player attributes incl. goalkeeping (CA-weighted ones stored 5×editor+d; use save ÷ 5, accepted by the user),
       contract (club, dates, wage, squad number; ~94%), languages (93%), staff attributes (CA-shifted ones only ~70%
-      exact). Open: history (rows decoded, person→block link not found), international caps/goals (not found anywhere),
-      staff job preferences (PP*). Needs a save made with mod v5 (current one is v4, ~3% of mod persons differ).
-      Record types 16/5/7 are stubs = persons the mod deletes.
+      exact), club history (pl_hist, aligned to persons: 533/533 anchors; save v5).
+      Open: international caps/goals (not found anywhere),
+      staff job preferences (PP*). Use `anexos-claude/The 2001 02 DB v5.fm` (mod v5, matches the MASTER).
+      Record type 16 = persons the mod deletes; type 5 = stubs without data (Italy: 15, six of them mod-created).
 - [ ] (superseded by the line above) one complete, documented extraction of FM21 person data. User decision
       2026-11-28: no patching person data together from partial sources (in-game RTF, Genie Scout CSVs, sortitoutsi)
       without full field-level detail; wait for a single complete source (the modder's tool or equivalent). Needed per
