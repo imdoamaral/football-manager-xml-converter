@@ -89,6 +89,25 @@ def find_contract(r):
     return None
 
 
+def find_languages(r, limit):
+    """Last [FF FF FF FF 00][u8 n][n x (u32 language index, u8 proficiency)] before the name ids."""
+    found = None
+    for q in range(0, limit - 6):
+        if r[q:q + 5] == bytes([255, 255, 255, 255, 0]) and 1 <= r[q + 5] <= 8:
+            out = []
+            for j in range(r[q + 5]):
+                p = q + 6 + 5 * j
+                if p + 5 > limit:
+                    break
+                li, prof = struct.unpack_from("<I", r, p)[0], r[p + 4]
+                if li >= 400 or prof > 20:
+                    break
+                out.append((li, prof))
+            else:
+                found = out
+    return found
+
+
 # relations list after the personality: (reference kind, subtype) -> patch property
 RELATIONS = {
     (1, 3): "Pfvc", (1, 4): "Pdsc", (1, 72): "Phgc",   # clubs: favourite, disliked, heritage/home-grown
@@ -353,6 +372,9 @@ def decode(r, names, tables):
                         "level": r[q + 8], "extra": r[q + 9]})
         out["relations"] = rel
         names_at = p - len(full.encode("utf-8")) - 16
+        langs = find_languages(r, names_at)
+        if langs:
+            out["languages"] = [{"lang": tables["language"].get(i, i + 1), "proficiency": pr} for i, pr in langs]
         if r[0] == 2 and names_at >= 8:
             word = int.from_bytes(r[names_at - 8:names_at], "little")
             out["preferred_moves"] = [PREFERRED_MOVES[k] if k < len(PREFERRED_MOVES) and PREFERRED_MOVES[k]
@@ -465,7 +487,9 @@ def main():
             c = find_contract(b[records[u][0]:records[u][1]])
             if c:
                 team_pairs.append((c["team_index"], vals[u]["Pcti"]))
-    tables = {"nation": table_from_pairs(b, nat_pairs), "city": table_from_pairs(b, city_pairs),
+    lang_anchor = b.find(struct.pack("<III", 7, 8, 8))  # language table; index = id - 1 where checked
+    tables = {"language": walk_index_table(b, lang_anchor) if lang_anchor >= 0 else {},
+              "nation": table_from_pairs(b, nat_pairs), "city": table_from_pairs(b, city_pairs),
               "team": table_from_pairs(b, team_pairs),
               "club": table_from_pairs(b, club_pairs),
               "person": {struct.unpack_from("<I", b, e)[0]: uid for uid, (s, e) in records.items()}}
