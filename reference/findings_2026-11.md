@@ -127,6 +127,14 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
 - **`.fmf` manipulation** (2026-05-24): proprietary, version-specific SI binary (entropy ~6.6 bits/byte, no known
   compression magic, no readable strings). FM Resource Archiver opens only graphics `.fmf`; no community tool parses
   database `.fmf`; FM editors are version-locked. The XML workflow is the only viable approach.
+  **Re-analysis 2026-11-29 (`The 2001 02 DB v5.fmf`, 13,114,314 B):** the container IS parseable; the contents are
+  encrypted. Layout: `02 01 "afe."` chunk (data from 0x1a to 0xc81b1a) + trailing `02 01 "fmf."` chunk = u32 len +
+  zstd frame holding the file table (folder "The 2001 02 DB MASTER"; `.dbc` 13,099,315 B, `data update.jpg` 14,542 B,
+  `_data/details.aom` 133 B; per file: offset, stored size, original size, timestamps). Each stored file = original + 40:
+  `u32 16, u32 16` + two 16-byte fields (IV + tag/MAC, by the sizes) + ciphertext of exactly the plaintext length
+  (stream/AEAD mode, no padding). Entropy 8.00 bits/byte, no repeated 16-byte blocks; the jpg does not start with FFD8
+  → encrypted, not just compressed. Reading it needs the key from the FM21 binary — not pursued. FM21 `.fm` saves
+  (`fmf.` container, zstd/zlib, no `afe.` layer) are not encrypted.
 - `.fm` save-file manipulation: theoretically open, unexplored.
 
 ## League rosters (2026-11-28)
@@ -178,3 +186,98 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   already exists in FM24, whatever the odvl, and ADDR does not re-create it. The mod's age shift needs a new DOB →
   persons that exist in FM24 must be re-created with NEW IDs (the modder's approach). Data gaps for that: FM21-base
   values the mod did not change (attributes complete for 59% of base players, personality 40%).
+
+## FM21 save format (`The 2001 02 DB v4.fm`, 2026-11-29)
+- Container (no encryption): `02 01 "fmf." 08 00 00` + u32 total + header; data from 0x1a = chunks `[u32 len][zstd frame]`
+  (3,233 frames, 128 KiB each decompressed). Trailer `02 01 "fmf."` + u32 len + zstd = file table: u32-prefixed title
+  ("The 2001 02 DB v4"), then a recursive dir: u32 file count, per file name + ext (u32-prefixed strings), u64 offset
+  (from 0x1a), u64 stored size, u64 original size, 2×u64 timestamps; u32 subdir count, per subdir name + dir. 1,120 files
+  (root + `rgman/comp_*.dat`), 288 MB decompressed, sizes verified. Inner files start with `03 01 "dat."`/`"tmc."` + u16
+  version 0x0b91 = 2961 (FM21 db version). Game date in the save: 2020 (day 0x1ac3 → July, i.e. a fresh start); save 21.4.
+- `person_db_changes.cmt` (84 MB) = the mod's db_changes in binary (fourcc reversed: `ytrp`, `srev`, `inud`…) — same content
+  as the MASTER XML, nothing new.
+- `game_db.dat` (134 MB) = the full live database (base + mod). Name tables as `[u32 len][string][u32 name id]`.
+- Player records (~0x7600000–0x7f00000): each record ENDS with a trailer `[date u16 day|flags, u16 year][u32 flags]
+  [u32 sequential index][u64 db_unique_id]`; the bytes after a uid belong to the NEXT person (checked 470/472). Relative to
+  the record start (type byte 2 = player; 1 = non-player has other layout): +1..+6 three u16 reputations, +7 u16 CA,
+  +9 u16 PA, +28..+40 position ratings 1-20 (Pdls 28, Pdce 29, Pdrs 30, Pdmc 31, Pmls 32, Pmce 33, Pmrs 34, Paml 35,
+  Pamc 36, Pamr 37, Pace 38, Pwbr 40), +114 PnrI, +119 weight, +121 height. Non-CA attributes exact ×5 (1-100 scale; first labelled "physical" by mistake):
+  PDfl 67 (also PDlf 65, PDri 66 partly), PDdt 82, PDbr 84, PDcy 85, PDag 86, PDim 88, PDij 89, PDvt 90, PDnf 91,
+  PDde 92, PDld 81. Technical/mental at +41..+80 (PDcr 41, PDdr 42, PDfn 43, PDhd 44, PDls 45, PDmr 46, PDmv 47, PDps 48,
+  PDpn 49, PDtk 50, PDvs 51, PDpt 61, PDft 63, PDtc 64, PDcs 68, PDtm 69, PDwr 70, PDlt 71, PDac 75, PDfk 76, PDst 77,
+  PDsm 78, PDpc 79, PDjm 80, PDbl 83, PDal 87, PDcp 93, PDcc 94) follow `save = 5 × editor + d`: ONE additive shift d
+  per player for all CA-weighted attributes (technical, mental AND physical: PDac, PDal, PDsm, PDst, PDpc, PDjm, PDbl);
+  the "exact ×5" group above is the non-CA attributes (hidden + flair/determination/bravery/aggression/leadership-type
+  codes), not "physical" (276 players: median residual 0, ~92% of values
+  exact, part of the rest clamped at 1/100). d ranges −31..+14; only 13/276 have d = 0. The game sets d at start so the
+  attributes fit the fixed CA. Editor values are NOT recoverable: d mod 5 is visible (editor ×5 ≡ 0), but the
+  multiple-of-5 part is a uniform 1-20 shift that nothing in the save pins down (only bounds from 1 ≤ editor ≤ 20). Personality (Pamb, Ppro, Ploy…) not in this record —
+  probably the person table (~0x2d00000, entries `[u32 idx][u64 uid]…`). Scripts were in the session scratchpad.
+- Validation 2026-11-29 (Totti 2000066931, FM21 editor with the retro DB): Passing 20, Finishing 16, Heading 13,
+  Marking 6, Pace 15 vs save 89/69/54/19/64 → all five give d = −11 (save = 5×editor − 11). Labels PDps, PDfn, PDhd,
+  PDmr, PDpc confirmed. Totti record (ends with his uid): CA 185, PA 196, height 180, weight 78. In game the editor
+  values show 2.2 lower (Passing 17.8). d = −11 was the lowest shift that keeps every attribute ≤ 20 (Passing 20 at the
+  ceiling) — bounds can pin d only when the editor has a 20 or a 1.
+- Person identity (same record as the player data, located from the DOB; validated on 605 mod-created persons, save v4
+  vs MASTER v5): `[u32 first-name id][u32 surname id][u32 common-name id or FFFFFFFF][u32 len + full name (Pfln)]
+  [u16 day-of-year 1-based][u16 year]` then +4 FF, +5 Peth, +6 Phcl, +8 Pskt, +9 u32 nation INDEX, +13..+20 personality
+  (Pada, Pamb, Ploy, Ppre, Ppro, Pspo, Ptem, Pcvy), then a list of 12-byte entries (languages/nations, not mapped yet).
+  Hits: DOB 580/580, nation 596/599, surname 590/600, first name 585/600, personality 97–99% (Pcvy/Pada "0" in the
+  MASTER = value generated by the game at start). Mismatches are v4→v5 changes (Candela "Marcos"→"Vincent", Kutuzov
+  spelling, Trapattoni named "Tiago Cardoso dos Santos" in v4, ~10 persons carrying the previous id's name). 5 records
+  are 5-byte stubs (type 5). Totti: Francesco Totti, 1995-09-27, nation 776, personality 16/20/18/18/18/14/10/10.
+- Name tables in game_db.dat: entries `[u32 len][utf-8][u32 id]`; first names at 88,054,456 (213,920), surnames at
+  91,372,957 (458,452), common names at 98,718,897 (77,355, ids up to 240,453).
+- Nation table: records start `[u32 index][u32 id][u32 id]`, ids ascending; index 0–234 (Italy = 150 → 776), from
+  ~23.05 MB. References in person records are table INDEXES, not FM ids (same expected for city, club).
+- More fields (2026-11-29): DOB+21 u32 = city-of-birth INDEX (city table at ~0.23–2.5 MB, 53,148 entries, 421/422);
+  feet PDlf +65 / PDri +66 exact ×5 (the MASTER writes "022", "22", "222", "0222" for 20 — leading/repeated digits are an
+  export quirk; "012" = 12); reputations ×50 u16: player home +1, current +3, world +5; staff (type 1) Nhmr +3, Ncrr +5,
+  Nwrr +7, Ncra +9, Npta +11; staff attributes NDat 19, NDbs 20, NDdi 22, NDld 23, NDin 25, NDpt 28, NDpr 29, NDrs 30,
+  NDwy 31 raw 1-20; NDja 47, NDjp 48, NDmm 49, NDmo 50, NDtk 52, NDth 57 follow the CA shift (42 staff only — verify).
+  Team reference: team-table index at record end −5 or start +22 for ~75%; layout varies → not used. Nation table is
+  irregular (some records lack the [i][id][id] head): fm21_save_reader.py falls back to a longest increasing chain.
+- `fm21_save_reader.py italy` on save v4: 240,302 person records; Italy XML 2,135 persons → 1,972 found (163 absent:
+  persons the v4 lacks/deletes), 189 without identity (mostly rtype byte 16 — another layout, open). Validation vs XML
+  (605 mod-created): CA 492/493, PA 475/478, height 400/400, DOB 579/584, surname 589/604, first 584/604, nation
+  593/603, city 421/422, personality 92–100%.
+- FIX 2026-11-29: name-table entries are `[u32 id][u32 len][text]` (id BEFORE the text). Reading the id after the text
+  shifted every id by one; mod-created names hid it (their names sit in duplicate pairs). Now Montella (12533), Samuel,
+  Aquilani, Totti decode correctly; created persons 599/604 on first/surname.
+- Record "type" byte (first byte): 2 player (15,573), 1 non-player (44,516), 4/6/8/18 other full layouts; 16 (160,268),
+  5 (15,501) and 7 are 12–26-byte stubs = persons the mod deletes (Italy: 174 of 188 stubs have DELE). The save keeps
+  full records for ~65k persons.
+- History: `pl_hist_dt.cmt` (tmc container, data from offset 8) = rows of 36 bytes: u16 year ×2, u8 flag, u8 apps,
+  u8 goals, i32 cash(?), u32 team id ×2, u32 competition id ×2, u8, 2 dates (u16 day, u16 year). Only years ≤ 2001
+  (the mod's world). `pl_hist_ls.dat`: u32 count (6,049) then per person `[u32 n][n × u32]`, first value = block start
+  in dt; blocks are contiguous and in person-index order. Montella = block 857 (Empoli 1989 → Roma 2000, 13 rows).
+  Link person → block: bit 3 of the record's second-to-last byte flags "has history" (explains 530/536 anchor
+  intervals), but ~485 flagged persons have no block (cumulative drift) — link NOT solved yet. Totti has no block in
+  v4 (his history is built by the mod in v5).
+- Preferred moves: u64 bitfield right BEFORE the first-name id (8 bytes before the name ids). Bits 0–51 mapped to the
+  patch's PM* codes by correlation over 1,070 players (MCC 0.93–1.00, except PMML 0.87 with 3 cases; popcount equals
+  the number of PM codes for 1,042/1,070); order in fm21_save_reader.PREFERRED_MOVES; bits 48–50 and >51 rare/unknown.
+  Totti: 12 moves, Montella: 5.
+- Goalkeeper attributes (485 players): CA-shifted PDhn 52, PDae 53, PDca 54, PDcm 55, PDkc 56, PDth 57, PDoo 60,
+  PDrf 62 (93–100%); non-CA ×5 PDec 72, PDro 73, PDtp 74 (100%).
+- Relations list (DOB+25 u8 flag, DOB+26 u8 count, then 12-byte entries `[u32 ref][2 bytes][u8 kind][u8 subtype]
+  [u8 level][u8 extra][..]`; kind 1 = club-table index, 2 = nation index, 3 = person index (= trailer index),
+  4 = team index): (1,3) Pfvc favourite club, (1,4) Pdsc disliked club, (1,72) Phgc, (2,70) Phgn heritage nation
+  (level = hgty), (2,9) PNRs, (3,1) Pfvp, (3,2) Pdsp; (2,14), (4,25), (0,64) not identified. Matches vs the MASTER:
+  Pfvc 969/978, Pdsc 246/249, Phgc 3387/3441, Phgn 4748/5170, PNRs 675/770, Pfvp 238/257, Pdsp 22/23. Totti: favourite
+  clubs Roma + 1736, dislikes Lazio (1140), heritage club Roma, heritage nation Italy. Club table (index → club id)
+  anchored on persons with a single favourite club.
+- More player fields: Pgoa (goalkeeper position rating) +26, PkCA +116, PkPA +117 (98%), Phln DOB+7 (97%).
+- NOT in the person record: international caps/goals (Piap, Pigl, Puia, Puig), squad number, wage/contract, languages
+  (PElg) — elsewhere in the save, open.
+- Staff (type 1, 294 staff with ND* values in the full MASTER): raw 1-20 (exact, ~95–100%) NDat 19, NDbs 20, NDdi 22,
+  NDld 23, NDin 25, NDpt 28, NDpr 29, NDrs 30, NDwy 31, NDbp 33, NDmg 34, NDdp 38, NDfm 39, NDfx 40, NDto 43, NDwd 44;
+  CA-shifted (5×editor+d, 63–80% exact — staff CA balance, verify) NDde 32, NDja 47, NDjp 48, NDmm 49, NDmo 50,
+  NDtk 52, NDth 57; ×5 exact NDph 51; goalkeeping coaching at 46/60/61 (NDgd/NDgh/NDgs — always equal in the sample,
+  order unknown). PP* (PPmn, PPco, PPam, PPsc, PPdf, PPgk, PPhy…) = job preferences of non-players (players: 0);
+  not at a fixed offset (probably a list) — open. PPAR: negative values (−6…−95), meaning unknown.
+- Contract (inside the person record, before the identity block): `[end date = Pcex][start date = Pcjd][u8 type]
+  [9 flag bytes][date +18 (≈Pcsd)][squad number +25][date or null +37][u32 ? +41][u32 team index +45][u32 wage +49]
+  [01 0b 00 +53]`. Italy: contract found with the right team for 1,436/1,535 players with a patch contract; Pcex
+  610/615, Pcjd 643/652, wage 773/776, squad number 92%. Dates are in the FM21 game calendar (2020 = 2001/02), like
+  the patch. Team table anchored on contract team pairs.

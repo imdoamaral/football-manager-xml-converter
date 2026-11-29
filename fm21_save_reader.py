@@ -1,0 +1,507 @@
+"""
+fm21_save_reader.py
+Read person data (FM21 base + mod) from an FM 2021 save game (.fm).
+
+Usage:
+    python fm21_save_reader.py <save.fm> <country>
+        reads the persons of output/fm21/<country>.xml from the save,
+        writes output/fm21/<country>_save_persons.json and prints a validation
+        against the values the XML (MASTER patch) sets for mod-created persons.
+
+Requires: pip install zstandard
+Format notes and evidence: reference/findings_2026-11.md ("FM21 save format").
+
+Key facts:
+- The save is a container of zstd chunks; game_db.dat (~134 MB) is the live database.
+- A person record ENDS with [u32 sequential index][u64 db_unique_id]; the bytes after
+  that trailer belong to the next person.
+- References inside records (nation, city, team) are table INDEXES; each entity table
+  starts its records with [u32 index][u32 id][u32 id].
+- CA-weighted attributes are stored as 5 x editor + d (one shift d per person, set by the
+  game so the attributes fit the fixed CA); values are reported as stored (1-100) and /5.
+"""
+
+import json
+import os
+import re
+import struct
+import sys
+import datetime
+from collections import Counter, defaultdict
+
+try:
+    import zstandard
+except ImportError:
+    sys.exit("zstandard missing: pip install zstandard")
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+NONE32 = 0xFFFFFFFF
+
+# ── Player record (type 2), offsets from the record start ─────────
+POSITIONS = {  # 1-20
+    "Pdls": 28, "Pdce": 29, "Pdrs": 30, "Pdmc": 31, "Pmls": 32, "Pmce": 33, "Pmrs": 34,
+    "Paml": 35, "Pamc": 36, "Pamr": 37, "Pace": 38, "Pwbl": 39, "Pwbr": 40,
+}
+SHIFTED = {  # CA-weighted, stored 5 x editor + d
+    "PDcr": 41, "PDdr": 42, "PDfn": 43, "PDhd": 44, "PDls": 45, "PDmr": 46, "PDmv": 47,
+    "PDps": 48, "PDpn": 49, "PDtk": 50, "PDvs": 51, "PDan": 58, "PDdc": 59, "PDpt": 61,
+    "PDft": 63, "PDtc": 64, "PDcs": 68, "PDtm": 69, "PDwr": 70, "PDlt": 71, "PDac": 75,
+    "PDfk": 76, "PDst": 77, "PDsm": 78, "PDpc": 79, "PDjm": 80, "PDbl": 83, "PDal": 87,
+    "PDcp": 93, "PDcc": 94,
+    # goalkeeping
+    "PDhn": 52, "PDae": 53, "PDca": 54, "PDcm": 55, "PDkc": 56, "PDth": 57, "PDoo": 60, "PDrf": 62,
+}
+NON_CA = {  # stored 5 x editor (or 1-100 directly for some FM21-base persons)
+    "PDlf": 65, "PDri": 66, "PDfl": 67, "PDld": 81, "PDdt": 82, "PDbr": 84, "PDcy": 85,
+    "PDag": 86, "PDim": 88, "PDij": 89, "PDvt": 90, "PDnf": 91, "PDde": 92,
+    "PDec": 72, "PDro": 73, "PDtp": 74,  # goalkeeper tendencies
+}
+PERSONALITY = ["Pada", "Pamb", "Ploy", "Ppre", "Ppro", "Pspo", "Ptem", "Pcvy"]  # DOB + 13..20
+# staff (record type 1), offsets from the record start
+STAFF_RAW = {  # stored 1-20 as is
+    "NDat": 19, "NDbs": 20, "NDdi": 22, "NDld": 23, "NDin": 25, "NDpt": 28, "NDpr": 29, "NDrs": 30,
+    "NDwy": 31, "NDbp": 33, "NDmg": 34, "NDdp": 38, "NDfm": 39, "NDfx": 40, "NDto": 43, "NDwd": 44,
+}
+STAFF_SHIFTED = {  # 5 x editor + d (staff CA balance; 63-80% exact on 300 staff - verify)
+    "NDde": 32, "NDja": 47, "NDjp": 48, "NDmm": 49, "NDmo": 50, "NDtk": 52, "NDth": 57,
+}
+STAFF_X5 = {"NDph": 51, "NDgk_46": 46, "NDgk_60": 60, "NDgk_61": 61}  # 46/60/61 = NDgd/NDgh/NDgs, order unknown
+
+
+def to_date(day, year):
+    return (datetime.date(year, 1, 1) + datetime.timedelta(days=day - 1)).isoformat()
+
+
+def find_contract(r):
+    """Contract block: [end date][start date][u8 type][9 flag bytes][date +18][squad number +25]...[date +37]
+    [u32 ? +41][u32 team index +45][u32 wage +49][01 0b 00 +53]."""
+    def isdate(k):
+        d, y = struct.unpack_from("<HH", r, k)
+        return 1 <= d <= 366 and 1990 <= y <= 2050
+    for k in range(0, len(r) - 56):
+        if isdate(k) and isdate(k + 4) and r[k + 53:k + 56] == b"\x01\x0b\x00" and (isdate(k + 37) or r[k + 37:k + 41] == b"\x01\x00l\x07"):
+            return dict(Pcex=to_date(*struct.unpack_from("<HH", r, k)),
+                        Pcjd=to_date(*struct.unpack_from("<HH", r, k + 4)),
+                        date_18=to_date(*struct.unpack_from("<HH", r, k + 18)) if isdate(k + 18) else None,
+                        contract_type=r[k + 8], Psnu=r[k + 25],
+                        team_index=struct.unpack_from("<I", r, k + 45)[0],
+                        Pcwg=struct.unpack_from("<I", r, k + 49)[0])
+    return None
+
+
+# relations list after the personality: (reference kind, subtype) -> patch property
+RELATIONS = {
+    (1, 3): "Pfvc", (1, 4): "Pdsc", (1, 72): "Phgc",   # clubs: favourite, disliked, heritage/home-grown
+    (2, 70): "Phgn", (2, 9): "PNRs", (2, 14): "nation_sub14",  # nations
+    (3, 1): "Pfvp", (3, 2): "Pdsp",                    # persons: favourite, disliked
+}
+# preferred moves: u64 bitfield right before the first-name id (bit -> patch property)
+PREFERRED_MOVES = [
+    "PMrl", "PMrr", "PMrc", "PMoa", "PMmc", "PMgf", "PMss", "PMkb", "PMsl", "PMsp", "PMps", "PMcb",
+    "PMrk", "PMot", "PMoo", "PMmt", "PMWu", "PMao", "PMbg", "PMcd", "PM12", "PMlk", "PMdi", "PMok",
+    "PMlp", "PMnt", "PMst", "PMpo", "PMMR", "PMML", "PMdb", "PMaa", "PMpw", "PMsb", "PMaw", "PMtt",
+    "PMlr", "PMdt", "PMnd", "PMci", "PMhl", "PMGc", "PMft", "PMrp", "PMb2", "PMfp", "PMBM", "PMof",
+    None, None, None, "PMro",  # bits 48-50: rare codes (PMcl, PMcr, PMsq, PMlf, PMbp?) not seen yet
+]
+
+
+# ── Container ─────────────────────────────────────────────────────
+def read_container(path):
+    """Return {inner path: (offset, stored, original)} and the raw bytes."""
+    d = open(path, "rb").read()
+    if d[2:6] != b"fmf.":
+        sys.exit("not an FM save container (expected 'fmf.')")
+    trailer = d.rfind(b"\x02\x01fmf.")
+    z = d.find(b"\x28\xb5\x2f\xfd", trailer)
+    toc = zstandard.ZstdDecompressor().decompressobj().decompress(d[z:])
+    files = {}
+
+    def rs(i):
+        n = struct.unpack_from("<I", toc, i)[0]
+        return toc[i + 4:i + 4 + n].decode("latin1"), i + 4 + n
+
+    def pdir(i, prefix):
+        n = struct.unpack_from("<I", toc, i)[0]; i += 4
+        for _ in range(n):
+            name, i = rs(i); ext, i = rs(i)
+            off, stored, orig = struct.unpack_from("<QQQ", toc, i); i += 40
+            files[prefix + name + ext] = (off, stored, orig)
+        m = struct.unpack_from("<I", toc, i)[0]; i += 4
+        for _ in range(m):
+            name, i = rs(i); i = pdir(i, prefix + name + "/")
+        return i
+
+    _, i = rs(0)
+    pdir(i, "")
+    return files, d
+
+
+def extract(d, entry, base=0x1A):
+    off, stored, orig = entry
+    p, end, out = base + off, base + off + stored, bytearray()
+    while p < end:
+        n = struct.unpack_from("<I", d, p)[0]
+        out += zstandard.ZstdDecompressor().decompressobj().decompress(d[p + 4:p + 4 + n])
+        p += 4 + n
+    if len(out) != orig:
+        sys.exit("size mismatch while extracting")
+    return bytes(out)
+
+
+def load_game_db(save_path):
+    cache = os.path.join(BASE_DIR, "output", "fm21", "save_cache",
+                         os.path.basename(save_path) + ".game_db.dat")
+    if os.path.exists(cache) and os.path.getmtime(cache) >= os.path.getmtime(save_path):
+        return open(cache, "rb").read()
+    files, d = read_container(save_path)
+    b = extract(d, files["game_db.dat"])
+    os.makedirs(os.path.dirname(cache), exist_ok=True)
+    open(cache, "wb").write(b)
+    return b
+
+
+# ── Tables ────────────────────────────────────────────────────────
+NAME_START_RE = re.compile(  # [u32 id 0][u32 len][text][u32 id 1][u32 len][text]: a table head
+    rb"\x00\x00\x00\x00[\x01-?]\x00\x00\x00[^\x00]{1,63}\x01\x00\x00\x00[\x01-?]\x00\x00\x00", re.S)
+
+
+def read_name_table(b, k):
+    """Name table entries are [u32 id][u32 len][utf-8 text]; ids ascending from 0."""
+    d, last = {}, -1
+    while k + 8 <= len(b):
+        i, n = struct.unpack_from("<II", b, k)
+        if i <= last or not 1 <= n <= 300 or k + 8 + n > len(b):
+            break
+        d[i] = b[k + 8:k + 8 + n].decode("utf-8", "replace")
+        last, k = i, k + 8 + n
+    return d
+
+
+def find_name_tables(b):
+    """First names, surnames, common names: the three largest tables, in file order."""
+    tables = []
+    for m in NAME_START_RE.finditer(b):
+        n = struct.unpack_from("<I", b, m.start() + 4)[0]
+        if b[m.start() + 8 + n:m.start() + 12 + n] != b"\x01\x00\x00\x00":
+            continue
+        t = read_name_table(b, m.start())
+        if len(t) > 20000:
+            tables.append((m.start(), t))
+    tables = sorted(sorted(tables, key=lambda x: -len(x[1]))[:3])
+    if len(tables) < 3:
+        sys.exit("name tables not found")
+    return [t for _, t in tables]
+
+
+def walk_index_table(b, anchor, maxgap=3_000_000):
+    """Entity table records start [u32 index][u32 id][u32 id], ids ascending."""
+    idx0, id0, _ = struct.unpack_from("<III", b, anchor)
+
+    def step(idx, pos, fwd, last):
+        pat, k = struct.pack("<I", idx), pos
+        while True:
+            k = b.find(pat, k + 1, pos + maxgap) if fwd else b.rfind(pat, max(0, pos - maxgap), k)
+            if k < 0:
+                return None
+            x, y = struct.unpack_from("<II", b, k + 4)
+            if x == y and x and (x > last if fwd else x < last):
+                return k, x
+
+    table = {idx0: id0}
+    for fwd in (False, True):
+        p, i, last = anchor, idx0, id0
+        while i > 0 or fwd:
+            r = None
+            for skip in range(1, 4):  # a few records have another layout: skip up to 2 indexes
+                j = i + (skip if fwd else -skip)
+                if j < 0:
+                    break
+                r = step(j, p, fwd, last)
+                if r:
+                    break
+            if not r:
+                break
+            p, last = r
+            i = j
+            table[i] = last
+    return table
+
+
+def chain_index_table(b, anchor, span=1_500_000, max_index=5000):
+    """Fallback for tables whose records are far apart or irregular (nations): longest chain of
+    [index][id][id] candidates with position, index and id all increasing around the anchor."""
+    lo, hi = max(0, anchor - span), min(len(b) - 12, anchor + span)
+    cand = []
+    for k in range(lo, hi):
+        i = struct.unpack_from("<I", b, k)[0]
+        if i < max_index:
+            x, y = struct.unpack_from("<II", b, k + 4)
+            if x == y and 0 < x < 100_000_000:
+                cand.append((k, i, x))
+    best, prev = [1] * len(cand), [-1] * len(cand)
+    for a in range(len(cand)):
+        for c in range(max(0, a - 400), a):
+            if cand[c][1] < cand[a][1] and cand[c][2] < cand[a][2] and best[c] + 1 > best[a]:
+                best[a], prev[a] = best[c] + 1, c
+    a = max(range(len(cand)), key=best.__getitem__) if cand else -1
+    table = {}
+    while a >= 0:
+        table[cand[a][1]] = cand[a][2]
+        a = prev[a]
+    return table
+
+
+def table_from_pairs(b, pairs):
+    """pairs: [(index, id)] seen in person records + XML. Anchor on the most common pair."""
+    for (ix, eid), _ in Counter(pairs).most_common(20):
+        k = b.find(struct.pack("<III", ix, eid, eid))
+        if k >= 0:
+            t = walk_index_table(b, k)
+            if sum(1 for i, e in set(pairs) if t.get(i) == e) < 0.9 * len(set(pairs)):
+                t = chain_index_table(b, k)
+            if sum(1 for i, e in set(pairs) if t.get(i) == e) >= 0.9 * len(set(pairs)):
+                return t
+    return {}
+
+
+# ── Person records ────────────────────────────────────────────────
+def uid_shape(lo, hi):
+    return hi == lo or lo >= 2_000_000_000
+
+
+def walk_person_records(b, anchor_uid):
+    """Return {uid: (start, end)} for every person record, walking the trailers."""
+    def step(idx, pos, fwd):
+        pat, k = struct.pack("<I", idx), pos
+        while True:
+            k = b.find(pat, k + 1, pos + 30000) if fwd else b.rfind(pat, max(0, pos - 30000), k)
+            if k < 0:
+                return None
+            if uid_shape(*struct.unpack_from("<II", b, k + 4)):
+                return k
+
+    p = b.find(struct.pack("<Q", anchor_uid))
+    while p >= 0:  # the anchor must be a trailer: the next index follows within one record
+        idx = struct.unpack_from("<I", b, p - 4)[0]
+        if step(idx + 1, p - 4, True) is not None and step(idx - 1, p - 4, False) is not None:
+            break
+        p = b.find(struct.pack("<Q", anchor_uid), p + 1)
+    if p < 0:
+        sys.exit("anchor person not found")
+    trailers = {idx: p - 4}
+
+    for fwd in (False, True):
+        i, pos = idx, p - 4
+        while fwd or i > 0:
+            k = step(i + (1 if fwd else -1), pos, fwd)
+            if k is None:
+                break
+            i += 1 if fwd else -1
+            trailers[i] = pos = k
+    out = {}
+    for i in sorted(trailers):
+        if i - 1 in trailers:
+            start, end = trailers[i - 1] + 12, trailers[i]
+            out[struct.unpack_from("<Q", b, end + 4)[0]] = (start, end)
+    return out
+
+
+def locate_identity(r, F, SU, C):
+    """Position of the DOB, validated by the name ids and full-name length before it."""
+    for p in range(len(r) - 21, 16, -1):
+        day, year = struct.unpack_from("<HH", r, p)
+        if not (1 <= day <= 366 and 1850 <= year <= 2015):
+            continue
+        for L in range(0, 160):
+            if p - L - 16 < 0:
+                break
+            if struct.unpack_from("<I", r, p - L - 4)[0] != L:
+                continue
+            f, s, c = struct.unpack_from("<III", r, p - L - 16)
+            if (f in F or f == NONE32) and s in SU and (c in C or c == NONE32) and (f != NONE32 or c != NONE32):
+                return p, f, s, c, r[p - L:p].decode("utf-8", "replace")
+    return None
+
+
+def decode(r, names, tables):
+    F, SU, C = names
+    out = {"rtype": r[0]}
+    ident = locate_identity(r, F, SU, C)
+    if ident:
+        p, f, s, c, full = ident
+        day, year = struct.unpack_from("<HH", r, p)
+        out.update(
+            Pfna=F.get(f), Psna=SU[s], Pcna=C.get(c), Pfln=full or None,
+            Pdob=(datetime.date(year, 1, 1) + datetime.timedelta(days=day - 1)).isoformat(),
+            Peth=r[p + 5], Phcl=r[p + 6], Pskt=r[p + 8],
+            Pnti_index=struct.unpack_from("<I", r, p + 9)[0],
+            Pcbi_index=struct.unpack_from("<I", r, p + 21)[0],
+            personality=dict(zip(PERSONALITY, r[p + 13:p + 21])),
+        )
+        out["Pnti"] = tables["nation"].get(out["Pnti_index"])
+        out["Pcbi"] = tables["city"].get(out["Pcbi_index"])
+        out["Phln"] = r[p + 7]
+        rel = []
+        for j in range(r[p + 26]):
+            q = p + 27 + 12 * j
+            if q + 12 > len(r):
+                break
+            ref, kind, sub = struct.unpack_from("<I", r, q)[0], r[q + 6], r[q + 7]
+            target = {1: tables["club"].get(ref), 2: tables["nation"].get(ref),
+                      3: tables["person"].get(ref)}.get(kind, ref)
+            rel.append({"list": RELATIONS.get((kind, sub), f"kind{kind}_sub{sub}"), "target": target,
+                        "level": r[q + 8], "extra": r[q + 9]})
+        out["relations"] = rel
+        names_at = p - len(full.encode("utf-8")) - 16
+        if r[0] == 2 and names_at >= 8:
+            word = int.from_bytes(r[names_at - 8:names_at], "little")
+            out["preferred_moves"] = [PREFERRED_MOVES[k] if k < len(PREFERRED_MOVES) and PREFERRED_MOVES[k]
+                                      else f"bit{k}" for k in range(64) if word >> k & 1]
+    if r[0] == 2 and len(r) > 125:
+        out.update(
+            PHRP=struct.unpack_from("<H", r, 1)[0] / 50, PCRP=struct.unpack_from("<H", r, 3)[0] / 50,
+            PWRP=struct.unpack_from("<H", r, 5)[0] / 50,
+            PCAB=struct.unpack_from("<h", r, 7)[0], PPAB=struct.unpack_from("<h", r, 9)[0],
+            Pwes=r[119], Phes=r[121], Pgoa=r[26], PkCA=r[116], PkPA=r[117],
+            positions={k: r[o] for k, o in POSITIONS.items()},
+            attributes_ca_shifted_1_100={k: r[o] for k, o in SHIFTED.items()},
+            attributes_non_ca_1_100={k: r[o] for k, o in NON_CA.items()},
+        )
+        contract = find_contract(r)
+        if contract:
+            contract["Ttea"] = tables["team"].get(contract["team_index"])
+            out["contract"] = contract
+    elif r[0] == 1 and len(r) > 12:
+        out.update(
+            Nhmr=struct.unpack_from("<H", r, 3)[0] / 50, Ncrr=struct.unpack_from("<H", r, 5)[0] / 50,
+            Nwrr=struct.unpack_from("<H", r, 7)[0] / 50, Ncra=r[9], Npta=r[11],
+        )
+        if len(r) > 62:
+            out["staff_raw_1_20"] = {k: r[o] for k, o in STAFF_RAW.items()}
+            out["staff_ca_shifted_1_100"] = {k: r[o] for k, o in STAFF_SHIFTED.items()}
+            out["staff_non_ca_1_100"] = {k: r[o] for k, o in STAFF_X5.items()}
+    return out
+
+
+# ── XML (patch) values, for table anchors and validation ──────────
+def read_patch_persons(xml_path):
+    rec_re = re.compile(r"\t\t<record>\n(.*?)\n\t\t</record>", re.S)
+    vals, created = defaultdict(dict), set()
+    txt = open(xml_path, encoding="utf-8").read()
+    for r in rec_re.findall(txt):
+        m = re.search(r'<unsigned id="property" value="(\d+)"/>', r)
+        if not m:
+            continue
+        fc = int(m.group(1)).to_bytes(4, "big").decode("latin1")
+        if fc == "ADDR":
+            u = re.search(r'<record id="new_value">.*?db_unique_id" value="(\d+)"', r, re.S)
+            if u and 'value="1"' in r:
+                created.add(int(u.group(1)))
+            continue
+        if '<integer id="database_table_type" value="1"/>' not in r:
+            continue
+        uid = int(re.search(r'<large id="db_unique_id" value="(\d+)"/>', r).group(1))
+        vals[uid].setdefault("_seen", True)
+        nv = re.search(r'<(?:integer|string) id="new_value" value="([^"]*)"', r)
+        if nv:
+            vals[uid][fc] = nv.group(1)
+        d = re.search(r'<date id="new_value" day="(\d+)" month="(\d+)" year="(\d+)"', r)
+        if d:
+            vals[uid][fc] = datetime.date(int(d[3]), int(d[2]), int(d[1])).isoformat()
+        inner = re.search(r'<record id="new_value">\s*<integer id="(Nnat|city|Ttea)" value="(\d+)"', r)
+        club = re.search(r'<record id="value">\s*<integer id="Cclu" value="(\d+)"', r)
+        if club and fc in ("Pfvc", "Pdsc"):
+            vals[uid].setdefault("_clubs_" + fc, []).append(int(club.group(1)))
+        if inner:
+            vals[uid][fc] = int(inner.group(2))
+    return vals, created
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    save_path, country = sys.argv[1], sys.argv[2].lower()
+    xml_path = os.path.join(BASE_DIR, "output", "fm21", f"{country}.xml")
+    print("reading", xml_path)
+    vals, created = read_patch_persons(xml_path)
+    print("persons in XML:", len(vals), "| mod-created:", len(created))
+
+    b = load_game_db(save_path)
+    names = find_name_tables(b)
+    print("name tables:", [len(t) for t in names])
+    anchor = next(u for u in sorted(created) if u in vals)
+    records = walk_person_records(b, anchor)
+    print("person records in save:", len(records))
+
+    # entity tables, anchored on (index in record, id in XML) pairs of created persons
+    nat_pairs, city_pairs = [], []
+    for u in created:
+        if u not in records or u not in vals:
+            continue
+        s, e = records[u]
+        ident = locate_identity(b[s:e], *names)
+        if not ident:
+            continue
+        p, r = ident[0], b[s:e]
+        if isinstance(vals[u].get("Pnti"), int):
+            nat_pairs.append((struct.unpack_from("<I", r, p + 9)[0], vals[u]["Pnti"]))
+        if isinstance(vals[u].get("Pcbi"), int):
+            city_pairs.append((struct.unpack_from("<I", r, p + 21)[0], vals[u]["Pcbi"]))
+    club_pairs = []  # persons with exactly one favourite club in both the patch and the save
+    for u in created:
+        if u in records and len(vals.get(u, {}).get("_clubs_Pfvc", [])) == 1:
+            r = b[records[u][0]:records[u][1]]
+            ident = locate_identity(r, *names)
+            if not ident:
+                continue
+            p = ident[0]
+            refs = [struct.unpack_from("<I", r, p + 27 + 12 * j)[0] for j in range(r[p + 26])
+                    if p + 39 + 12 * j <= len(r) and r[p + 33 + 12 * j] == 1 and r[p + 34 + 12 * j] == 3]
+            if len(refs) == 1:
+                club_pairs.append((refs[0], vals[u]["_clubs_Pfvc"][0]))
+    team_pairs = []
+    for u in created:
+        if u in records and isinstance(vals.get(u, {}).get("Pcti"), int):
+            c = find_contract(b[records[u][0]:records[u][1]])
+            if c:
+                team_pairs.append((c["team_index"], vals[u]["Pcti"]))
+    tables = {"nation": table_from_pairs(b, nat_pairs), "city": table_from_pairs(b, city_pairs),
+              "team": table_from_pairs(b, team_pairs),
+              "club": table_from_pairs(b, club_pairs),
+              "person": {struct.unpack_from("<I", b, e)[0]: uid for uid, (s, e) in records.items()}}
+    print("tables:", {k: len(v) for k, v in tables.items()})
+
+    out, missing = {}, 0
+    for u in vals:
+        if u not in records:
+            missing += 1
+            continue
+        s, e = records[u]
+        out[str(u)] = decode(b[s:e], names, tables)
+    path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_persons.json")
+    json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    print(f"written {path}: {len(out)} persons, {missing} not in the save")
+
+    # validation against the patch values of mod-created persons
+    stat = Counter()
+    for u in created:
+        o, v = out.get(str(u)), vals.get(u, {})
+        if not o:
+            continue
+        checks = [("Psna", o.get("Psna")), ("Pfna", o.get("Pfna")), ("Pdob", o.get("Pdob")),
+                  ("Pnti", o.get("Pnti")), ("Pcbi", o.get("Pcbi")),
+                  ("PCAB", o.get("PCAB")), ("PPAB", o.get("PPAB")), ("Phes", o.get("Phes"))]
+        checks += [(k, x) for k, x in o.get("personality", {}).items() if k != "Pcvy"]
+        for k, got in checks:
+            if k in v:
+                want = v[k]
+                ok = str(want) == str(got) or (isinstance(got, int) and str(want).lstrip("0") == str(got))
+                stat[k, ok] += 1
+    print("validation (mod-created persons, save vs XML):")
+    for k in sorted({k for k, _ in stat}):
+        t, f = stat[k, True], stat[k, False]
+        print(f"  {k}: {t}/{t + f}")
+
+
+if __name__ == "__main__":
+    main()

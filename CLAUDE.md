@@ -9,6 +9,7 @@ and convert them to the FM 2024 format.
 split_fm_xml.py          # Step 1: output/fm21/<country>.xml from the FM 2021 master
 convert_to_fm24.py       # Step 2: FM 2021 → FM 2024 (output/fm24/<country>_fm24_final.xml)
 build_checklist.py       # output/fm24/<country>_checklist.md (what to check/delete by hand after import)
+fm21_save_reader.py      # person data (base + mod) from an FM21 save .fm → output/fm21/<country>_save_persons.json
 output/fm21/, output/fm24/
 reference/
   ids_confirmed.md       # all IDs confirmed in the FM21 editor + minimum ID standard — READ before generating a country
@@ -134,7 +135,16 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 | Other countries | ⏳ pending | ⏳ pending | — | — |
 
 ## Next steps
-- [ ] **PENDING (blocks persons) — one complete, documented extraction of FM21 person data.** User decision
+- [ ] **Person data source = the FM21 save (user decision 2026-11-29)** — `fm21_save_reader.py`, format in
+      `reference/findings_2026-11.md` ("FM21 save format").
+      Done: names, DOB, nationality, city of birth, personality, ethnicity/hair/skin, reputations, CA/PA, positions,
+      height/weight, preferred moves, relations (favourite/disliked clubs and persons, heritage nations/clubs), all
+      player attributes incl. goalkeeping (CA-weighted ones stored 5×editor+d; use save ÷ 5, accepted by the user),
+      contract (club, dates, wage, squad number; ~94%), staff attributes (CA-shifted ones only ~70% exact).
+      Open: history (rows decoded, person→block link not found), languages and caps (outside the person record),
+      staff job preferences (PP*). Needs a save made with mod v5 (current one is v4, ~3% of mod persons differ).
+      Record types 16/5/7 are stubs = persons the mod deletes.
+- [ ] (superseded by the line above) one complete, documented extraction of FM21 person data. User decision
       2026-11-28: no patching person data together from partial sources (in-game RTF, Genie Scout CSVs, sortitoutsi)
       without full field-level detail; wait for a single complete source (the modder's tool or equivalent). Needed per
       person, keyed by FM21 Unique ID: Pfna/Psna/Pfln/Pcna, DOB, nationalities, CA/PA, all technical/mental/physical/GK
