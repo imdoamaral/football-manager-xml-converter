@@ -281,3 +281,11 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   [01 0b 00 +53]`. Italy: contract found with the right team for 1,436/1,535 players with a patch contract; Pcex
   610/615, Pcjd 643/652, wage 773/776, squad number 92%. Dates are in the FM21 game calendar (2020 = 2001/02), like
   the patch. Team table anchored on contract team pairs.
+- Languages (PElg): last `[FF FF FF FF 00][u8 n][n × (u32 language index, u8 proficiency)]` before the name ids
+  (right after the contract block when there is one). Language table `[index][id][id]` at ~22.99 MB (index = id − 1
+  where checked). All patch languages found for 783/838 persons. n = 0 for most base persons (only the native
+  language, implied by the nationality — e.g. Totti, Montella).
+- International caps/goals (Piap, Pigl, Puia, Puig): NOT found — not in the person record (any anchor), not as
+  (apps, goals) pairs near a person reference anywhere in game_db or the other inner files, not as national-team rows
+  in pl_hist, not next to person references inside the nation records (~22.9–24.2 MB, which do list person indexes).
+  Open; possibly not stored at game start or kept in an unrecognised encoding.
