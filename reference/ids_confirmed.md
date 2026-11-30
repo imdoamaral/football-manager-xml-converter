@@ -46,7 +46,7 @@ ALL countries: each country continues after the last id the previous one used (r
 
 | Country | First id | Last id |
 |---|---|---|
-| Italy (test: Totti, Montella) | 2002042191 | 2002042192 |
+| Italy (test: Totti, Montella, Zaccheroni) | 2002042191 | 2002042193 |
 
 ## Nations (Nnat field / NNAT_NATION)
 | Nation | ID |

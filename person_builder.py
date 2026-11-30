@@ -126,8 +126,110 @@ class Builder:
         # year is what makes the row unique while the next blank row is added
 
 
+    # list rows (relations, languages): add a blank row, then set each non-default column; every set
+    # names the row by its full current state (olvl). Column schemas and blank-row defaults copied from
+    # the mod's records (first set after an add): (column id, olvl tag, kind, default)
+    LISTS = {
+        "Pfvc": [("leve", "leve", "int", 100), ("club", "club", "Cclu", None), ("rrea", "rrea", "int", 1)],
+        "Pdsc": [("leve", "leve", "int", 100), ("club", "club", "Cclu", None)],
+        "Pfvp": [("leve", "leve", "int", 100), ("pers", "pers", "Pers", None), ("perm", "perm", "bool", False),
+                 ("rrea", "rrea", "int", 1)],
+        "Pdsp": [("leve", "leve", "int", 100), ("pers", "pers", "Pers", None), ("perm", "perm", "bool", False)],
+        "Phgc": [("hgty", "hgty", "int", 1), ("club", "club", "Cclu", None)],
+        "Phgn": [("hgty", "hgty", "int", 1), ("nati", "nation", "Nnat", None)],
+        "PElg": [("lang", "lang", "lang", None), ("prof", "prof", "int", 10), ("csln", "csln", "bool", False),
+                 ("proe", "proe", "int", 2)],
+    }
+
+    @staticmethod
+    def _cell(tag, kind, v, value=False):
+        """One column as XML lines: in olvl (tag = column name) or as the set value (tag 'value')."""
+        if kind == "int":
+            return [f'<integer id="{tag}" value="{v}"/>']
+        if kind == "bool":
+            return [f'<boolean id="{tag}" value="{str(v).lower()}"/>']
+        if v is None:
+            return [f'<null id="{tag}"/>']
+        if kind == "Pers" and v % MULT:  # created person: full uid, like the mod
+            inner = f'<large id="Pers" value="{v}"/>'
+        elif kind == "Pers":  # base person (uid = id x MULT): entity id
+            inner = f'<integer id="Pers" value="{v // MULT}"/>'
+        else:
+            inner = f'<integer id="{kind}" value="{v}"/>'
+        return [f'<record id="{tag}">', "	" + inner, "</record>"]
+
+    def list_row(self, prop, values):
+        schema = self.LISTS[prop]
+        state = {col: default for col, _, _, default in schema}
+        self.rec(prop, ['<record id="new_value">', '	<integer id="lsop" value="0"/>', '</record>'])
+        # reference column first (as the mod does), then the other non-default columns
+        order = [c for c in schema if c[2] not in ("int", "bool")] + [c for c in schema if c[2] in ("int", "bool")]
+        for col, tag, kind, default in order:
+            v = values.get(col, default)
+            if v == default:
+                continue
+            olvl = ['<record id="olvl">'] + ["	" + x for c, t, k, _ in schema for x in self._cell(t, k, state[c])]                 + ['</record>']
+            self.rec(prop, ['<record id="new_value">', f'	<unsigned id="id" value="{fourcc(col)}"/>']
+                     + ["	" + x for x in self._cell("value", kind, v)] + ['	<integer id="lsop" value="1"/>']
+                     + ["	" + x for x in olvl] + ['</record>'])
+            state[col] = v
+
+
+MULT = 2 ** 32 + 1
+REL_COLUMN = {"Pfvc": "club", "Pdsc": "club", "Phgc": "club", "Phgn": "nati", "Pfvp": "pers", "Pdsp": "pers"}
+
+
+def relation_rows(p):
+    """Save relations as list rows. Entry layout (12 bytes): [u32 ref][u8 reason = rrea][u8 ?][u8 kind]
+    [u8 subtype][u8 level = leve/hgty][u8 extra][u8 ?][ff]. Extra 255 = rows the game generated at start
+    (trained-in levels 2-6), skipped; extra 79 on persons = 'permanent'. Checked on the 605 mod-created
+    Italian persons: targets, leve, hgty, rrea and perm all as in the patch."""
+    out = []
+    for x in p.get("relations") or []:
+        prop = x["list"]
+        if prop not in REL_COLUMN or x["extra"] == 255 or x["target"] is None:
+            continue
+        row = {REL_COLUMN[prop]: x["target"]}
+        if prop in ("Phgc", "Phgn"):
+            row["hgty"] = x["level"]
+        else:
+            row["leve"] = x["level"]
+        if prop in ("Pfvc", "Pfvp"):
+            reason = int(x["raw"][8:10], 16)
+            if reason:
+                row["rrea"] = reason
+        if prop in ("Pfvp", "Pdsp"):
+            row["perm"] = x["extra"] == 79
+        out.append((prop, row))
+    return out
+
+
 def to20(v):
     return max(1, min(20, round(v / 5)))
+
+
+def build_staff(b, p):
+    """Non-player data. Checked against the patch values of Italian staff (fm21_save_reader validation):
+    reputations / CA / PA ~95%, raw 1-20 attributes ~95%, NDph exact; the CA-balanced attributes
+    (NDde, NDja, NDjp, NDmm, NDmo, NDtk, NDth) only ~50% exact (the game rescales them, often +-1) - the
+    patch overlay restores the ones the mod sets. Goalkeeping coaching (offsets 46/60/61) is written only
+    when the three are equal, since which offset is NDgd/NDgh/NDgs is unknown."""
+    for prop in ("Nhmr", "Ncrr", "Nwrr", "Ncra", "Npta"):
+        if p.get(prop) is not None:
+            b.rec(prop, [f'<integer id="new_value" value="{round(p[prop])}"/>'])
+    raw = p.get("staff_raw_1_20") or {}
+    scale100 = any(v > 20 for v in raw.values())  # some records hold 1-100 values
+    vals = {k: (to20(v) if scale100 else max(1, v)) for k, v in raw.items()}
+    vals.update({k: to20(v) for k, v in (p.get("staff_ca_shifted_1_100") or {}).items()})
+    x5 = dict(p.get("staff_non_ca_1_100") or {})
+    if "NDph" in x5:
+        vals["NDph"] = to20(x5["NDph"])
+    gk = {x5.get(k) for k in ("NDgk_46", "NDgk_60", "NDgk_61")}
+    if len(gk) == 1 and None not in gk:
+        g = to20(gk.pop())
+        vals.update(NDgd=g, NDgh=g, NDgs=g)
+    for prop, v in vals.items():
+        b.rec(prop, [f'<integer id="new_value" value="{v}"/>'])
 
 
 def build_person(uid, p):
@@ -158,15 +260,23 @@ def build_person(uid, p):
             b.integer(prop, p[prop], odvl)
     for prop, v in (p.get("personality") or {}).items():
         b.integer(prop, v, 10)
+    for prop, row in relation_rows(p):
+        b.list_row(prop, row)
+    for x in p.get("languages") or []:
+        b.list_row("PElg", {"lang": x["lang"], "prof": x["proficiency"]})
     if not is_player:
+        build_staff(b, p)
         return b.out
-    for prop in ("Phes", "Pwes", "PCAB", "PPAB", "Pgoa"):
+    for prop in ("Phes", "Pwes", "PCAB", "PPAB"):
         if p.get(prop) is not None:
             b.integer(prop, p[prop])
     for prop in ("PCRP", "PHRP", "PWRP"):
         if p.get(prop) is not None:
             b.integer(prop, round(p[prop]))
-    for prop, v in (p.get("positions") or {}).items():
+    positions = dict(p.get("positions") or {})
+    if p.get("Pgoa") is not None:
+        positions["Pgoa"] = p["Pgoa"]  # goalkeeper rating follows the same rule (user test 2026-11-30)
+    for prop, v in positions.items():
         b.integer(prop, 0 if v == 1 else v)  # the save stores an empty rating (editor 0) as 1 (Totti, FM21 editor)
     for prop, v in (p.get("international") or {}).items():
         if v:
