@@ -72,6 +72,21 @@ def to_date(day, year):
     return (datetime.date(year, 1, 1) + datetime.timedelta(days=day - 1)).isoformat()
 
 
+def find_caps(r):
+    """International data block: [u32 ?][u8 caps][u8 goals][u8 U21 apps][u8 U21 goals][date][date][u16][u32]
+    [05 00 01]. Italy v5: 288/288 Piap, 148/148 Pigl, 48/48 Puia, 29/29 Puig exact where found (1,499 of 1,579
+    players; the other 80 have no 05 00 01 marker). Totti: 24/5/8/4 as in the FM21 editor."""
+    def isdate(k):
+        d, y = struct.unpack_from("<HH", r, k)
+        return 1 <= d <= 366 and 1900 <= y < 2100
+    hits = [o for o in range(4, len(r) - 21)
+            if r[o + 18:o + 21] == bytes([5, 0, 1]) and isdate(o + 4) and isdate(o + 8)]
+    if len(hits) != 1:
+        return None
+    o = hits[0]
+    return dict(Piap=r[o], Pigl=r[o + 1], Puia=r[o + 2], Puig=r[o + 3])
+
+
 def find_contract(r):
     """Contract block: [end date][start date][u8 type][9 flag bytes][date +18][squad number +25]...[date +37]
     [u32 ? +41][u32 team index +45][u32 wage +49][01 0b 00 +53]."""
@@ -393,6 +408,9 @@ def decode(r, names, tables):
         if contract:
             contract["Ttea"] = tables["team"].get(contract["team_index"])
             out["contract"] = contract
+        caps = find_caps(r)
+        if caps:
+            out["international"] = caps
     elif r[0] == 1 and len(r) > 12:
         out.update(
             Nhmr=struct.unpack_from("<H", r, 3)[0] / 50, Ncrr=struct.unpack_from("<H", r, 5)[0] / 50,
@@ -609,7 +627,7 @@ def main():
 
     # validation against the patch values of mod-created persons
     stat = Counter()
-    for u in created:
+    for u in vals:  # every person the mod touches (caps are set on base persons too)
         o, v = out.get(str(u)), vals.get(u, {})
         if not o:
             continue
@@ -617,12 +635,13 @@ def main():
                   ("Pnti", o.get("Pnti")), ("Pcbi", o.get("Pcbi")),
                   ("PCAB", o.get("PCAB")), ("PPAB", o.get("PPAB")), ("Phes", o.get("Phes"))]
         checks += [(k, x) for k, x in o.get("personality", {}).items() if k != "Pcvy"]
+        checks += list((o.get("international") or {}).items())
         for k, got in checks:
             if k in v:
                 want = v[k]
                 ok = str(want) == str(got) or (isinstance(got, int) and str(want).lstrip("0") == str(got))
                 stat[k, ok] += 1
-    print("validation (mod-created persons, save vs XML):")
+    print("validation (persons in the patch, save vs XML new values):")
     for k in sorted({k for k, _ in stat}):
         t, f = stat[k, True], stat[k, False]
         print(f"  {k}: {t}/{t + f}")

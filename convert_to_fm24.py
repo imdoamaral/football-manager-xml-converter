@@ -261,10 +261,18 @@ CLEAR_UIDS = set()     # filled before the main pass
 cleared    = set()     # (uid, prop) lists cleared so far (by the mod or by us) → rows are patch-built
 
 
+# Properties never written to FM24. Phln (hair length): FM21 and FM24 number the options differently
+# (FM21 3 = long, 4/5 = bald; FM24 1 = short) and the user chose to leave it "unknown" for everyone
+# (2026-11-30) - a created person without a Phln record shows "Desconhecido".
+DROP_PROPS = {str(int.from_bytes(b"Phln", "big"))}
+
+
 def convert(blob):
     """Return the converted record(s) as text, or None to drop the record."""
     pm = PROP_RE.search(blob)
     prop = pm.group(1) if pm else None
+    if prop in DROP_PROPS:
+        return None
     um = UID_LINE_RE.search(blob)
     src_uid = int(um.group(2)) if um else None
     lsop = lsop_of(blob)
