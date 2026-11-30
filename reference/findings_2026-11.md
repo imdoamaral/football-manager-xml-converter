@@ -370,3 +370,14 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   tactical-style attributes the mod never sets (raw offsets 21, 24, 26, 27, 35-37 - property codes unknown).
 - Trained-in rows the game generated (extra 255) are now kept for Phgc/Phgn (user wants them for Totti and others);
   their hgty values 3/5/6 still need an editor check.
+- Re-import 2026-11-30: Totti's game-generated trained-in rows show in FM24 as Italy "3 anos entre os 0 e os 23",
+  "4 anos entre os 0 e os 19", "3 Anos Entre os 15 e os 21"; Roma "3 anos entre os 15 e os 21 (ignorando os...)",
+  "3 Anos Entre os 15 e os 21" (hgty 1 = 15-21; 3/5/6 = the others, exact pairing not checked).
+- Zaccheroni in the FM21 EDITOR (database values): Ataque 19, Jogo Directo 12, Disciplina 16, Intensidade de
+  Pressão 13, Aposta Jovens 20, Determinação 14, Fluidity 15, Hardness of training 10, Squad rotation 10,
+  Avaliação 14, Avaliação de Potencial 13, Gestão de Recursos Humanos 16, Motivação 17, Tácticas 19; EVERY other
+  staff attribute is 0 (unset) - coaching attacking/defending/fitness/mental/technical/tactical, GK coaching,
+  Negócios, Paciência, Mind Games, Depth, Tempo, Width... The save holds a value for all of them: **the game
+  generates unset staff attributes at start** (like the trained-in rows). The DB-set ones in the save: raw exact;
+  CA-balanced ones off by up to +1 (NDde 15/14, NDja 15/14, NDjp 14/13; NDmm/NDmo/NDtk exact). A database-0 attribute
+  cannot be told apart from a generated one in the save, so coaching attacking etc. cannot be located through him.
