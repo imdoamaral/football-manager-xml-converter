@@ -76,6 +76,14 @@ of every target person/club.
   `<unsigned id="dcty">` (2 player, 1 non-player), `db_unique_id` of the person.
 
 ### Persons — hybrid strategy
+0. **FM21-base persons alive in the FM21 save (record type 1/2)** → RE-CREATED under NEW ids (since 2026-11-30,
+   `plan_rebuild` / `rebuild_records` in convert_to_fm24.py; Italy 1,227 persons, ids 2002042191–2002043417, map in
+   `output/fm24/<country>_new_ids.csv`). Data = person_builder.py from `output/fm21/<country>_save_persons.json`
+   (run `fm21_save_reader.py` first) + the mod's scalar records the builder does not write (PPAR, Ppsq…) + mod list
+   rows missing from the save (Giannini) + other lists' adds/sets (PNRs). Every Pers reference to them → new uid,
+   except in deletes / odvl (FM24 content = old person). `NEW_ID_BASE[country]` must be a range confirmed free in
+   the FM24 editor, not overlapping other countries. A DELE record does NOT mean deleted (Totti has one); the save
+   type decides (16 = deleted). Items 2–3 below now apply only to the few base persons not in the save.
 1. **Mod-created persons** (ADDR in MASTER, 4,292, full data) → re-created with their FM21 uid.
 2. **FM21-base persons with non-DELE records** → "promoted": an ADDR is emitted before their first record (creates
    them if absent — Assunção). **KNOWN PROBLEM:** for persons that already exist in FM24 the editor merge (Empty
@@ -128,7 +136,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
-| Italy | ✅ regenerated (ADDR) | ⚠ loads in game 2026-11-28 (leagues OK); base persons lose names/DOB after the merge | 119,869 fm21 / ~122,800 fm24 | 605 mod-created + 1,056 promoted persons; checklist `output/fm24/italy_checklist.md` |
+| Italy | ✅ regenerated (ADDR) | ⏳ regenerated 2026-11-30 with 1,227 base persons re-created under new ids — full import test pending | 119,869 fm21 / ~224,000 fm24 | 605 mod-created + 1,227 re-created persons; checklist `output/fm24/italy_checklist.md` |
 | Spain | ✅ generated | ⏳ pending | 91,597 | predates the current pipeline; regenerate |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |
@@ -158,15 +166,13 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
          needed to place NDca/NDdf/NDmn/NDtc (coaching attacking/defending/mental/tactical). Totti's favourite
          person Giannini comes from the patch (see the list-merge rule in findings, "User test 2026-11-30").
          Rebuild with `--uids 8590222060456155507,53828825133301,86809879006964`.
-      3. Integrate into convert_to_fm24.py for ALL Italian base persons (~1,050): build from the save under new ids,
-         then apply that person's own patch records remapped to the new uid (covers PPAR, Ppsq, PnrI, caps the save
-         lacks…; lists: save rows + patch rows whose target is missing, never replay list ops),
-         remap every Pers reference to them, drop the ADDR promotion / 60238 remap for them. Then a full Italy
-         import + merge + game test by the user.
+      3. DONE 2026-11-30: convert_to_fm24.py re-creates all 1,227 Italian base persons alive in the save (see
+         "Persons — hybrid strategy" item 0). NEXT: full Italy import + merge + game test by the user (check Totti:
+         nationality info, Giannini favourite; Montella; a staff member; squads of 2-3 big clubs; old-id duplicates).
       4. Optional save-diff test (user edits distinctive values in the FM21 editor, starts a game, saves; diff vs v5)
-         for what is still not located: nationality info ("Declarado para o país" + declared nation), preferred number
-         (Ppsq; Totti = 10), Totti's favourite persons (FM21 editor shows some; none in the save relations — ask the
-         user who), staff job preferences (PP*), goalkeeper-coaching attribute order.
+         for what is still not located: preferred number (Ppsq; comes from the patch where the mod sets it), staff job
+         preferences (PP*), coaching attacking/defending/mental/tactical offsets (mostly game-generated anyway:
+         user chose to keep generated staff attributes, 2026-11-30).
       Unknowns that can wait: contract flag bytes / u32 at +41 / date_18, history cash and byte +27, PPM bits 48–50,
       u32 before the caps block, large unmapped record regions. Type-5 stubs (Italy: 9 base persons) have no data.
 - [ ] (superseded by the line above) one complete, documented extraction of FM21 person data. User decision
