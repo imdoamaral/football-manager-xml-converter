@@ -179,15 +179,23 @@ MULT = 2 ** 32 + 1
 REL_COLUMN = {"Pfvc": "club", "Pdsc": "club", "Phgc": "club", "Phgn": "nati", "Pfvp": "pers", "Pdsp": "pers"}
 
 
+# "trained in club/nation" rows the FM21 game generated at start (extra 255; Totti: Roma 1/5, Italy 1/3/6) are
+# kept too, at the user's request (2026-11-30), so players like Totti show them in FM24; FM21 base rows have
+# extra 0 (Montella: Empoli, Italy)
+TRAINED_IN_GENERATED = {"Phgc", "Phgn"}
+
+
 def relation_rows(p):
     """Save relations as list rows. Entry layout (12 bytes): [u32 ref][u8 reason = rrea][u8 ?][u8 kind]
     [u8 subtype][u8 level = leve/hgty][u8 extra][u8 ?][ff]. Extra 255 = rows the game generated at start
-    (trained-in levels 2-6), skipped; extra 79 on persons = 'permanent'. Checked on the 605 mod-created
-    Italian persons: targets, leve, hgty, rrea and perm all as in the patch."""
+    (trained-in levels 1-6), skipped except for trained-in lists; extra 79 on persons = 'permanent'.
+    Checked on the 605 mod-created Italian persons: targets, leve, hgty, rrea and perm all as in the patch."""
     out = []
     for x in p.get("relations") or []:
         prop = x["list"]
-        if prop not in REL_COLUMN or x["extra"] == 255 or x["target"] is None:
+        if prop not in REL_COLUMN or x["target"] is None:
+            continue
+        if x["extra"] == 255 and prop not in TRAINED_IN_GENERATED:
             continue
         row = {REL_COLUMN[prop]: x["target"]}
         if prop in ("Phgc", "Phgn"):
@@ -211,9 +219,9 @@ def to20(v):
 def build_staff(b, p):
     """Non-player data. Checked against the patch values of Italian staff (fm21_save_reader validation):
     reputations / CA / PA ~95%, raw 1-20 attributes ~95%, NDph exact; the CA-balanced attributes
-    (NDde, NDja, NDjp, NDmm, NDmo, NDtk, NDth) only ~50% exact (the game rescales them, often +-1) - the
-    patch overlay restores the ones the mod sets. Goalkeeping coaching (offsets 46/60/61) is written only
-    when the three are equal, since which offset is NDgd/NDgh/NDgs is unknown."""
+    (NDde, NDja, NDjp, NDmm, NDmo, NDtk, NDth, NDfi, NDda) only ~50% exact (the game rescales them, often
+    +-1) - the patch overlay restores the ones the mod sets. Coaching attacking/defending/mental/tactical
+    (NDca/NDdf/NDmn/NDtc) and the tactical-style attributes are not located yet."""
     for prop in ("Nhmr", "Ncrr", "Nwrr", "Ncra", "Npta"):
         if p.get(prop) is not None:
             b.rec(prop, [f'<integer id="new_value" value="{round(p[prop])}"/>'])
@@ -221,13 +229,7 @@ def build_staff(b, p):
     scale100 = any(v > 20 for v in raw.values())  # some records hold 1-100 values
     vals = {k: (to20(v) if scale100 else max(1, v)) for k, v in raw.items()}
     vals.update({k: to20(v) for k, v in (p.get("staff_ca_shifted_1_100") or {}).items()})
-    x5 = dict(p.get("staff_non_ca_1_100") or {})
-    if "NDph" in x5:
-        vals["NDph"] = to20(x5["NDph"])
-    gk = {x5.get(k) for k in ("NDgk_46", "NDgk_60", "NDgk_61")}
-    if len(gk) == 1 and None not in gk:
-        g = to20(gk.pop())
-        vals.update(NDgd=g, NDgh=g, NDgs=g)
+    vals.update({k: to20(v) for k, v in (p.get("staff_non_ca_1_100") or {}).items()})
     for prop, v in vals.items():
         b.rec(prop, [f'<integer id="new_value" value="{v}"/>'])
 
@@ -267,8 +269,8 @@ def build_person(uid, p):
     if not is_player:
         build_staff(b, p)
         return b.out
-    for prop in ("Phes", "Pwes", "PCAB", "PPAB"):
-        if p.get(prop) is not None:
+    for prop in ("Phes", "Pwes", "PCAB", "PPAB", "PnrI"):  # PnrI = nationality info (83 = declared for nation)
+        if p.get(prop) is not None and not (prop == "PnrI" and p[prop] == 0):
             b.integer(prop, p[prop])
     for prop in ("PCRP", "PHRP", "PWRP"):
         if p.get(prop) is not None:

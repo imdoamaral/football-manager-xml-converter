@@ -60,12 +60,15 @@ PERSONALITY = ["Pada", "Pamb", "Ploy", "Ppre", "Ppro", "Pspo", "Ptem", "Pcvy"]  
 # staff (record type 1), offsets from the record start
 STAFF_RAW = {  # stored 1-20 as is
     "NDat": 19, "NDbs": 20, "NDdi": 22, "NDld": 23, "NDin": 25, "NDpt": 28, "NDpr": 29, "NDrs": 30,
-    "NDwy": 31, "NDbp": 33, "NDmg": 34, "NDdp": 38, "NDfm": 39, "NDfx": 40, "NDto": 43, "NDwd": 44,
+    "NDwy": 31, "NDbp": 33, "NDmg": 34, "NDdp": 38, "NDfm": 39, "NDfx": 40, "NDht": 41, "NDsr": 42,
+    "NDto": 43, "NDwd": 44,
 }
 STAFF_SHIFTED = {  # 5 x editor + d (staff CA balance; 63-80% exact on 300 staff - verify)
     "NDde": 32, "NDja": 47, "NDjp": 48, "NDmm": 49, "NDmo": 50, "NDtk": 52, "NDth": 57,
+    "NDfi": 55, "NDda": 59,  # 3/3 each in the full MASTER
 }
-STAFF_X5 = {"NDph": 51, "NDgk_46": 46, "NDgk_60": 60, "NDgk_61": 61}  # 46/60/61 = NDgd/NDgh/NDgs, order unknown
+# x5 exact; goalkeeping order from MASTER staff whose three values differ (NDgd 2/2 at 61, NDgh at 60)
+STAFF_X5 = {"NDph": 51, "NDgs": 46, "NDgh": 60, "NDgd": 61}
 
 
 def to_date(day, year):
@@ -399,7 +402,7 @@ def decode(r, names, tables):
             PHRP=struct.unpack_from("<H", r, 1)[0] / 50, PCRP=struct.unpack_from("<H", r, 3)[0] / 50,
             PWRP=struct.unpack_from("<H", r, 5)[0] / 50,
             PCAB=struct.unpack_from("<h", r, 7)[0], PPAB=struct.unpack_from("<h", r, 9)[0],
-            Pwes=r[119], Phes=r[121], Pgoa=r[26], PkCA=r[116], PkPA=r[117],
+            Pwes=r[119], Phes=r[121], Pgoa=r[26], PkCA=r[116], PkPA=r[117], PnrI=r[114],
             positions={k: r[o] for k, o in POSITIONS.items()},
             attributes_ca_shifted_1_100={k: r[o] for k, o in SHIFTED.items()},
             attributes_non_ca_1_100={k: r[o] for k, o in NON_CA.items()},
@@ -633,7 +636,8 @@ def main():
             continue
         checks = [("Psna", o.get("Psna")), ("Pfna", o.get("Pfna")), ("Pdob", o.get("Pdob")),
                   ("Pnti", o.get("Pnti")), ("Pcbi", o.get("Pcbi")),
-                  ("PCAB", o.get("PCAB")), ("PPAB", o.get("PPAB")), ("Phes", o.get("Phes"))]
+                  ("PCAB", o.get("PCAB")), ("PPAB", o.get("PPAB")), ("Phes", o.get("Phes")),
+                  ("PnrI", o.get("PnrI"))]
         checks += [(k, x) for k, x in o.get("personality", {}).items() if k != "Pcvy"]
         checks += list((o.get("international") or {}).items())
         for k, got in checks:
