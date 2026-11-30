@@ -303,3 +303,32 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   contract team +3, team overlap with heritage/favourite clubs +2, first season ≥ real birth year + 13, real birth
   year = save DOB − 19). Result: 533/533 anchors right (503 with team evidence, 30 by order only); 5,112/6,251
   blocks have team evidence. Totti = block 4748 (Roma 1993–2000, apps/goals), Montella = block 905.
+
+### PPAR and Phln (user hints 2026-11-29)
+- **PPAR = potential ability range** (editor "Amplitude Capacidade Potencial"; -10 = 170-200, -95 = 160-190,
+  -9 = 150-180, -85 = 140-170 ... the usual negative-PA codes). Not in the save: the game rolls the range into a
+  concrete PA at game start (Italy: PPAR -9 -> PPAB 174/166/175, -85 -> 151/140/161, all inside the range). Re-created
+  persons take PPAR from the patch where the mod sets it (53 Italian persons); the others keep the rolled PA.
+- **Phln = hair length**: record byte p+7, 66/66 exact against the patch (values 3/4/5). The save holds 1 for 90% of
+  persons (1,644 of 1,828 in Italy; never a value the mod sets) - a default, not data: 1 imported into FM24 showed as
+  "Curto" for Totti/Montella (both long-haired then). person_builder.py skips 1. The patch odvl is 6 for most persons
+  the mod changes, so the FM21 enum differs from the FM24 dropdown order - mapping still open.
+- Offset scan (scratchpad scan_fields.py: every u8/i8/u16/i16 at offsets from identity/start/end vs patch values):
+  Ppsq best 22% (p-110), PCJO 54% (p-81) - not located. Prid (all false) and PLic (all true) have no variation in
+  the patch, so they cannot be located this way.
+- FM21 editor check (user, 2026-11-30): save/XML 1 = Desconhecido (Totti), 3 = Comprido (Baggio, Torricelli, Doni),
+  4 = Careca (Dabo, Falcone), 5 = Careca (Zago). FM24 shows an imported 1 as "Curto" - different numbering.
+  **User decision: hair length left "unknown" for everyone** - convert_to_fm24.py drops every Phln record
+  (DROP_PROPS) and person_builder.py writes none.
+
+### International caps found (2026-11-30)
+- Player record block: `[u32 ?][u8 caps Piap][u8 goals Pigl][u8 U21 apps Puia][u8 U21 goals Puig][date][date][u16][u32]
+  [05 00 01]` - located by the `05 00 01` marker at +18 with dates at +4/+8 (fm21_save_reader.find_caps). Italy v5:
+  Piap 288/288, Pigl 148/148, Puia 48/48, Puig 29/29 exact; 1,499 of 1,579 players located (80 without the marker).
+  Totti 24/5/8/4 = FM21 editor. The u32 before is ff ff ff ff for players without a debut opponent (Totti,
+  Albertini) - probably the debut/first-goal opponent; not mapped. The date at +4 is 1900 for everyone checked.
+- Positions: the save stores an empty rating (FM21 editor 0) as 1 - person_builder.py writes 0.
+- Phgc/Phgn rows in the patch carry `hgty` (home-grown type) - they are the editor's "Treinado no clube / no país"
+  lists, not heritage. Save relation entries with extra byte 0 are the database rows (Montella: Empoli 1126 and
+  Italy 776, level 1 = "3 anos entre os 15 e os 21"); extra 255 are game-generated at start (Totti: Roma levels 1/5,
+  Italy 1/3/6 - none shown in the FM21 editor). Nationality info ("Declarado para o país") not located yet.
