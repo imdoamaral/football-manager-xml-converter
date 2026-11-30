@@ -149,10 +149,13 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       Rebuild the test: `python person_builder.py italy --new-id-base 2002042191 --uids 8590222060456155507,53828825133301`
       then `python convert_to_fm24.py italy_rebuilt_test` (zstandard needed only by fm21_save_reader.py).
       Next, in order:
-      1. User re-imports the test (caps, positions 0).
-      2. person_builder.py: add relations — Pfvc/Pdsc/Pfvp/Pdsp and Phgc/Phgn ("trained in club/nation": only save
-         entries with extra byte 0; extra 255 = game-generated), languages (PElg rows: lang, prof, csln, proe), staff
-         attributes, PkCA/PkPA if needed. Patch row formats: copy the mod's own records (see findings).
+      1. DONE (user test): caps OK, positions 0 (goalkeeper Pgoa fixed after the test).
+      2. DONE in person_builder.py (2026-11-30): relations Pfvc/Pdsc/Pfvp/Pdsp/Phgc/Phgn (extra 255 skipped),
+         languages PElg, staff reputations + attributes (findings "Relations, languages and staff"). Test now has
+         Totti 2002042191, Montella 2002042192, Zaccheroni 2002042193 (staff) — user import pending: Totti fav clubs
+         Roma/1736 + dislikes Lazio; Montella fav Empoli 60/1167 90/1132 55, trained Empoli + Italy, fav person
+         Mancini; Zaccheroni languages, fav clubs 1178/1099, coaching attributes. Rebuild with
+         `--uids 8590222060456155507,53828825133301,86809879006964`.
       3. Integrate into convert_to_fm24.py for ALL Italian base persons (~1,050): build from the save under new ids,
          then apply that person's own patch records remapped to the new uid (covers PPAR, Ppsq, caps the save lacks…),
          remap every Pers reference to them, drop the ADDR promotion / 60238 remap for them. Then a full Italy

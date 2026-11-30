@@ -384,7 +384,7 @@ def decode(r, names, tables):
             target = {1: tables["club"].get(ref), 2: tables["nation"].get(ref),
                       3: tables["person"].get(ref)}.get(kind, ref)
             rel.append({"list": RELATIONS.get((kind, sub), f"kind{kind}_sub{sub}"), "target": target,
-                        "level": r[q + 8], "extra": r[q + 9]})
+                        "level": r[q + 8], "extra": r[q + 9], "raw": r[q:q + 12].hex()})
         out["relations"] = rel
         names_at = p - len(full.encode("utf-8")) - 16
         langs = find_languages(r, names_at)
