@@ -150,14 +150,17 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       then `python convert_to_fm24.py italy_rebuilt_test` (zstandard needed only by fm21_save_reader.py).
       Next, in order:
       1. DONE (user test): caps OK, positions 0 (goalkeeper Pgoa fixed after the test).
-      2. DONE in person_builder.py (2026-11-30): relations Pfvc/Pdsc/Pfvp/Pdsp/Phgc/Phgn (extra 255 skipped),
-         languages PElg, staff reputations + attributes (findings "Relations, languages and staff"). Test now has
-         Totti 2002042191, Montella 2002042192, Zaccheroni 2002042193 (staff) — user import pending: Totti fav clubs
-         Roma/1736 + dislikes Lazio; Montella fav Empoli 60/1167 90/1132 55, trained Empoli + Italy, fav person
-         Mancini; Zaccheroni languages, fav clubs 1178/1099, coaching attributes. Rebuild with
-         `--uids 8590222060456155507,53828825133301,86809879006964`.
+      2. DONE in person_builder.py (2026-11-30): relations, languages, staff data — user test OK (Totti, Montella,
+         Zaccheroni 2002042193). Since: PnrI nationality info (83 = declared for nation; user: TOP priority), game-
+         generated trained-in rows kept (Totti Roma 1/5, Italy 1/3/6), staff NDht/NDsr/NDfi/NDda/NDgd/NDgh/NDgs.
+         Re-import pending: Totti "Informação sobre nacionalidade" must show "Declarado para o país" + Itália, and
+         what the trained-in rows show (hgty 3/5/6 labels). Open: Zaccheroni's FM21 editor staff attributes are
+         needed to place NDca/NDdf/NDmn/NDtc (coaching attacking/defending/mental/tactical). Totti's favourite
+         person Giannini comes from the patch (see the list-merge rule in findings, "User test 2026-11-30").
+         Rebuild with `--uids 8590222060456155507,53828825133301,86809879006964`.
       3. Integrate into convert_to_fm24.py for ALL Italian base persons (~1,050): build from the save under new ids,
-         then apply that person's own patch records remapped to the new uid (covers PPAR, Ppsq, caps the save lacks…),
+         then apply that person's own patch records remapped to the new uid (covers PPAR, Ppsq, PnrI, caps the save
+         lacks…; lists: save rows + patch rows whose target is missing, never replay list ops),
          remap every Pers reference to them, drop the ADDR promotion / 60238 remap for them. Then a full Italy
          import + merge + game test by the user.
       4. Optional save-diff test (user edits distinctive values in the FM21 editor, starts a game, saves; diff vs v5)

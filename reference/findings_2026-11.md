@@ -350,3 +350,23 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   ~95%, NDph 14/14; CA-balanced NDde/NDja/NDjp/NDmm/NDmo/NDtk/NDth only ~50% exact (per-person offsets of -14..+8
   and non-constant ones - the game rescales them), written as round(v/5); the patch overlay restores the mod's
   values. Goalkeeping coaching (46/60/61) written only when all three are equal (offset order unknown).
+
+### User test 2026-11-30 (Totti, Montella, Zaccheroni) and follow-ups
+- OK in FM24: Totti caps/positions/relations, Montella relations + trained-in Empoli/Italy, Zaccheroni languages
+  (Chinese/Japanese prof 1: FM21 base data - he coached Japan and China later) and favourite clubs (Udinese
+  "Treinador" 75, Milan "Adepto" 75). Goalkeeper rating fixed after the test.
+- **Nationality info = PnrI** (integer; 83 = "Declarado para o país", odvl 0). The mod sets it for 4,295 persons
+  (Totti and Montella included). "País declarado para" is greyed in the FM21 editor - derived from the
+  nationality; Pnai (Nnat ref, 67 records) is set only for other cases. Players: save byte 114 = PnrI
+  (587/591 vs the patch); Italy save: 654 players 83, 925 players 0. person_builder.py writes it (not 0). The FM24
+  value for 83 still has to be confirmed by an import.
+- Totti's favourite person Giuseppe Giannini (perm, reason 5 "Colega de equipa") is a MOD row (Pfvp Pers 834988)
+  that is not in the save. **Rule for the integration:** for list properties, start from the save rows and add the
+  patch's final rows whose target is missing; scalar patch records overwrite. Never replay the patch's list ops on
+  top of the save rows (they would duplicate them).
+- Staff offsets from all 669 MASTER staff with ND values: NDht 41 and NDsr 42 raw (4/4, 3/3); NDfi 55 and NDda 59
+  CA-shifted (3/3); goalkeeping NDgs 46, NDgh 60, NDgd 61 (x5; staff whose three values differ). Still unknown:
+  NDca/NDdf/NDmn/NDtc (coaching attacking/defending/mental/tactical: 4-5 samples, candidates 53/54/56/58/62) and the
+  tactical-style attributes the mod never sets (raw offsets 21, 24, 26, 27, 35-37 - property codes unknown).
+- Trained-in rows the game generated (extra 255) are now kept for Phgc/Phgn (user wants them for Totti and others);
+  their hgty values 3/5/6 still need an editor check.
