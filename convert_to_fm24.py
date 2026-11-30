@@ -146,6 +146,9 @@ ID_OVERRIDE = {
 }
 
 
+REBUILD = {}    # FM21-base person uid → new uid (filled by plan_rebuild before the main pass)
+
+
 def remap_eid(eid):
     """Entity id → FM24 entity id (only for FM21 base persons in the problematic range)."""
     if PROBLEMATIC_LOW <= eid <= PROBLEMATIC_HIGH:
@@ -157,6 +160,8 @@ def remap_eid(eid):
 
 
 def remap_uid(uid):
+    if uid in REBUILD:              # FM21-base person re-created under a new id
+        return REBUILD[uid]
     q, r = divmod(uid, MULT)
     if r == 0:                      # base entity
         return remap_eid(q) * MULT
@@ -168,16 +173,24 @@ def remap_uid(uid):
 stats = Counter()
 
 
-def _ref(m, with_dbid, remap_persons):
+def _ref(m, with_dbid, remap_persons, rebuilt=True):
+    """rebuilt=False keeps references to re-created base persons on their OLD id: deletes and old
+    values describe rows/values that exist in FM24 under the old person."""
     indent, kind, field, raw = m.groups()
     val = int(raw)
     if val < 0:                     # e.g. <large id="Ttea" value="-1"/> — leave untouched
         return m.group(0)
-    if kind == "integer":           # FM21 base entity reference: entity id
+    full = val * MULT if kind == "integer" else val
+    if field == "Pers" and remap_persons and rebuilt and full in REBUILD:
+        uid = REBUILD[full]         # re-created base person: full new uid
+        eid = uid & LOW32
+    elif kind == "integer":         # FM21 base entity reference: entity id
         eid = remap_eid(val) if (field == "Pers" and remap_persons) else val
         uid = eid * MULT
     else:                           # FM21 created entity reference: full uid
-        uid = remap_uid(val) if field == "Pers" and remap_persons else val
+        uid = val
+        if field == "Pers" and remap_persons and full not in REBUILD:
+            uid = remap_uid(val)
         eid = uid & LOW32
     stats["refs"] += 1
     out = f'{indent}<large id="{field}" value="{uid}"/>'
@@ -326,7 +339,8 @@ def convert(blob):
     m = OLD_STATE_RE.search(blob)
     head, tail = (blob[:m.start()], blob[m.start():]) if m else (blob, "")
     head = REF_RE.sub(lambda x: _ref(x, True, True), head)
-    tail = REF_RE.sub(lambda x: _ref(x, False, True), tail)
+    # olvl of a column set names a row built inside the patch (new ids); deletes and odvl name FM24 content
+    tail = REF_RE.sub(lambda x: _ref(x, False, True, rebuilt=lsop in ("1", "4")), tail)
 
     if prop == PLHS_PROP and tail:
         tail = ONLN_RE.sub(r'\1\2\n\1<boolean id="trib" value="false"/>', tail)
@@ -568,7 +582,7 @@ def plan_promotions(path):
     # without any name would be created as a nameless ghost (seen at Roma, 2026-11-26).
     out = {}
     for u in seen:
-        if u in created:
+        if u in created or u in REBUILD:
             continue
         if u in HAS_NAME or str(u // MULT) in EXPORT:
             out[u] = "2" if u in player else "1"
@@ -718,11 +732,168 @@ def addr_record(uid, dcty):
     ])
 
 
+# ── FM21-base persons re-created under NEW ids ────────────────────────────────────
+# The FM24 editor merge never changes names / DOB / nationality of a person that already exists in
+# FM24, so the mod's aged persons must be new entities (reference/findings_2026-11.md). Each FM21-base
+# player/staff of the country (not deleted by the mod) is rebuilt from the FM21 save
+# (output/fm21/<country>_save_persons.json, fm21_save_reader.py) by person_builder.py, then gets the
+# mod's records the save does not cover:
+#   - scalar records of properties the builder did not write (PPAR, Ppsq, ...); null values skipped;
+#   - list rows the mod builds (adds + column sets) whose target is missing from the save rows
+#     (Totti's favourite person Giannini); their list clears / deletes are dropped (new person = empty);
+#   - lists the builder does not write (second nations PNRs...): the mod's adds and sets replayed.
+# Never the mod's ops on base rows: the save already holds the result.
+# New ids: NEW_ID_BASE[country] + n in uid order (n = 0, 1, ...), high word seeded by the old uid, so
+# every run gives the same ids. Ranges must be confirmed free in the FM24 editor
+# (reference/ids_confirmed.md) and must not overlap between countries.
+NEW_ID_BASE = {"italy": 2002042191}
+BUILDER_LISTS = {"Pfvc", "Pdsc", "Pfvp", "Pdsp", "Phgc", "Phgn", "PElg"}
+SAVE_JSON = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_persons.json")
+
+
+def fourcc_name(prop):
+    return int(prop).to_bytes(4, "big").decode("latin1")
+
+
+def plan_rebuild(path):
+    """→ (save data, {old uid: [patch records]}); fills REBUILD."""
+    import json
+    if TARGET not in NEW_ID_BASE or not os.path.exists(SAVE_JSON):
+        print(f"(no re-created persons: NEW_ID_BASE has no '{TARGET}' or {SAVE_JSON} is missing)")
+        return {}, {}
+    save = json.load(open(SAVE_JSON, encoding="utf-8"))
+    recs, deleted, created = {}, set(), set()
+    for blob in stream_records(path):
+        pm = PROP_RE.search(blob)
+        if pm and pm.group(1) == ADDR_PROP:
+            created.add(int(UID_LINE_RE.findall(blob)[-1][1]))
+            continue
+        rt = RTYPE_RE.search(blob)
+        if not rt or rt.group(1) != "1":
+            continue
+        uid = int(UID_LINE_RE.search(blob).group(2))
+        if is_created(uid):
+            continue
+        if pm and pm.group(1) == DELE_PROP:
+            deleted.add(uid)
+        recs.setdefault(uid, []).append(blob)
+    # the save decides who exists: deleted persons are record type 16 there. A DELE record alone does
+    # not mean deleted - Totti has DELE true followed by 139 changes and is alive in FM21 (the DELE
+    # record itself is never copied to the new person)
+    chosen = sorted(u for u in recs if u not in created and (save.get(str(u)) or {}).get("rtype") in (1, 2))
+    stats["rebuild_with_dele"] = len(deleted & set(chosen))
+    base = NEW_ID_BASE[TARGET]
+    for n, u in enumerate(chosen):
+        hi = random.Random(u).randint(1, 0x7FFFFFFF)
+        REBUILD[u] = (hi << 32) | (base + n)
+    return save, {u: recs[u] for u in chosen}
+
+
+def _cell_value(xml):
+    """Value of one list column in a patch record (set value or olvl cell) → python value."""
+    m = re.search(r'<(integer|large) id="(?:Cclu|Nnat|Pers|lang|Ttea)" value="(\d+)"', xml)
+    if m:
+        v = int(m.group(2))
+        return v * MULT if m.group(1) == "integer" and 'id="Pers"' in xml else v
+    if "<null" in xml:
+        return None
+    m = re.search(r'<boolean id="\w+" value="(\w+)"', xml)
+    if m:
+        return m.group(1) == "true"
+    m = re.search(r'<integer id="\w+" value="(-?\d+)"', xml)
+    return int(m.group(1)) if m else None
+
+
+def patch_list_rows(blobs, prop):
+    """Final rows the mod builds itself in list `prop` (adds + column sets; a set names its row by
+    its whole current state in olvl). Rows of the base list are not tracked (sets/deletes on them
+    find no row and are ignored); a clear empties the list."""
+    from person_builder import Builder
+    schema = Builder.LISTS[prop]
+    rows = []
+    for blob in blobs:
+        lsop = lsop_of(blob)
+        if lsop == "0":
+            rows.append({c: d for c, _, _, d in schema})
+        elif lsop == "3":
+            rows = []
+        elif lsop in ("1", "2"):
+            ol = re.search(r'<record id="olvl">\n(.*?)\n\t\t\t\t</record>', blob, re.S)
+            if not ol:
+                continue
+            state = {}
+            for col, tag, _, _ in schema:
+                c = re.search(rf'(?m)^\t\t\t\t\t<(?:null|integer|boolean) id="{tag}"[^\n]*|'
+                              rf'^\t\t\t\t\t<record id="{tag}">\n[^\n]*', ol.group(1))
+                state[col] = _cell_value(c.group(0)) if c else None
+            row = next((r for r in rows if r == state), None)
+            if row is None:
+                continue
+            if lsop == "2":
+                rows.remove(row)
+                continue
+            col = int(re.search(r'<unsigned id="id" value="(\d+)"', blob).group(1)).to_bytes(4, "big").decode()
+            v = re.search(r'<record id="new_value">\n\t\t\t\t<unsigned id="id"[^\n]*\n(.*?)\n\t\t\t\t<integer id="lsop"',
+                          blob, re.S)
+            if col in row and v:
+                row[col] = _cell_value(v.group(1))
+    return rows
+
+
+def rebuild_records(old, p, blobs):
+    """FM21-format records re-creating base person `old` under REBUILD[old] (converted afterwards)."""
+    from person_builder import Builder, build_person, REL_COLUMN
+    new = REBUILD[old]
+    out = build_person(new, p)
+    written = {fourcc_name(m.group(1)) for r in out for m in [PROP_RE.search(r)] if m}
+    by_prop = {}
+    for blob in blobs:
+        by_prop.setdefault(fourcc_name(PROP_RE.search(blob).group(1)), []).append(blob)
+    extra = Builder(new)
+    for prop, pb in by_prop.items():
+        if prop in DROP_NAMES:
+            continue
+        lists = any(lsop_of(b) is not None for b in pb)
+        if prop in BUILDER_LISTS:
+            key = {"PElg": "lang"}.get(prop, REL_COLUMN.get(prop))
+            have = {x["target"] for x in p.get("relations") or [] if x["list"] == prop} if prop != "PElg" \
+                else {x["lang"] for x in p.get("languages") or []}
+            for row in patch_list_rows(pb, prop):
+                if row.get(key) is not None and row[key] not in have:
+                    extra.list_row(prop, row)
+                    stats["rebuild_list_rows"] += 1
+        elif lists:
+            if prop == "Plhs" and (p.get("history") or {}).get("rows"):
+                continue            # the save history is the final one
+            for b in pb:
+                if lsop_of(b) in ("0", "1", "4"):
+                    out.append(b)
+                    stats["rebuild_list_ops"] += 1
+        elif prop not in written:
+            for b in pb:
+                if '<null id="new_value"/>' not in b:
+                    out.append(b)
+                    stats["rebuild_scalars"] += 1
+    out.extend(extra.out)
+    if p.get("rtype") == 2 and not (p.get("history") or {}).get("rows") and "Plhs" in by_prop \
+            and not any(lsop_of(b) == "3" for b in by_prop["Plhs"]):
+        NO_HISTORY.append(old)
+    # the mod's records name the person by its old uid: UID_LINE_RE remaps them in convert()
+    return out
+
+
+DROP_NAMES = {"DELE", "Phln"}
+NO_HISTORY = []
+SAVE, REBUILD_RECS = plan_rebuild(INPUT_PATH)
+rebuilt_done = set()
+
 PROMOTE = plan_promotions(INPUT_PATH)
+for _u in REBUILD:
+    PROMOTE.pop(_u, None)
 NAT_CODES = learn_nation_codes(INPUT_PATH)
 promoted = set()
 
-CLEAR_UIDS = plan_history_clears(INPUT_PATH)
+CLEAR_UIDS = plan_history_clears(INPUT_PATH) - set(REBUILD)
 CLUB_CLEARS = plan_club_clears(INPUT_PATH)
 
 records_written = 0
@@ -731,6 +902,15 @@ with open(OUTPUT_PATH, "w", encoding="utf-8") as fout:
     for blob in stream_records(INPUT_PATH):
         um = UID_LINE_RE.search(blob)
         src = int(um.group(2)) if um else None
+        if src in REBUILD_RECS:
+            if src not in rebuilt_done:
+                rebuilt_done.add(src)
+                for rec in rebuild_records(src, SAVE[str(src)], REBUILD_RECS[src]):
+                    out = convert(rec)
+                    if out is not None:
+                        fout.write(out + "\n")
+                        records_written += 1
+            continue
         if src in PROMOTE and src not in promoted:
             promoted.add(src)
             fout.write(addr_record(remap_uid(src), PROMOTE[src]) + "\n")
@@ -755,6 +935,22 @@ print(f"Records: {records_written:,}  (ADDR {stats['addr']:,}, history ops {stat
       f"references converted {stats['refs']:,}, person dates +{DATE_SHIFT_YEARS}y {stats['dates']:,})")
 print(f"History: {stats['clears']:,} base persons cleared (lsop=3), "
       f"{stats['deletes_dropped']:,} row deletes dropped")
+if REBUILD:
+    ids = sorted(u & LOW32 for u in REBUILD.values())
+    print(f"Re-created FM21-base persons: {len(REBUILD):,} (new ids {ids[0]}-{ids[-1]}) | mod records added: "
+          f"{stats['rebuild_scalars']:,} scalars, {stats['rebuild_list_rows']:,} list rows missing from the save, "
+          f"{stats['rebuild_list_ops']:,} other list ops")
+    map_path = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_new_ids.csv")
+    with open(map_path, "w", encoding="utf-8") as f:
+        f.write("old_uid;old_id;new_uid;new_id;name\n")
+        for old, new in sorted(REBUILD.items(), key=lambda x: x[1] & LOW32):
+            p = SAVE[str(old)]
+            name = p.get("Pcna") or " ".join(x for x in (p.get("Pfna"), p.get("Psna")) if x)
+            f.write(f"{old};{old & LOW32};{new};{new & LOW32};{name}\n")
+    print(f"  id map: {map_path}")
+    if NO_HISTORY:
+        print(f"  WARNING: {len(NO_HISTORY)} players without a save history block (the mod's history adds "
+              f"replayed): " + ", ".join(str(u & LOW32) for u in NO_HISTORY[:30]))
 print(f"Promoted FM21-base persons (ADDR added): {len(promoted):,} "
       f"({sum(1 for u in promoted if PROMOTE[u] == '2'):,} players, "
       f"{sum(1 for u in promoted if PROMOTE[u] == '1'):,} non-players), "
