@@ -136,7 +136,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
-| Italy | ✅ regenerated (ADDR) | ⏳ regenerated 2026-11-30 with 1,227 base persons re-created under new ids — full import test pending | 119,869 fm21 / ~224,000 fm24 | 605 mod-created + 1,227 re-created persons; checklist `output/fm24/italy_checklist.md` |
+| Italy | ✅ regenerated (ADDR) | ⏳ 1,227 base persons re-created under new ids; full import 2026-12-04: few errors left — see Next steps | 119,869 fm21 / ~224,000 fm24 | 605 mod-created + 1,227 re-created persons; checklist `output/fm24/italy_checklist.md` |
 | Spain | ✅ generated | ⏳ pending | 91,597 | predates the current pipeline; regenerate |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |
@@ -145,46 +145,32 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 | Other countries | ⏳ pending | ⏳ pending | — | — |
 
 ## Next steps
-- [ ] **CURRENT WORK — re-create FM21-base persons with NEW ids (state 2026-11-30)**
-      Source = the FM21 save (user decision 2026-11-29), `anexos-claude/The 2001 02 DB v5.fm` (mod v5 = MASTER).
-      `fm21_save_reader.py` → `output/fm21/italy_save_persons.json`; `person_builder.py` → FM21-format records;
-      format notes in `reference/findings_2026-11.md` ("FM21 save format", "FM21 save v5", PPAR/Phln, caps).
-      New ids start at **2002042191** (confirmed free in the FM24 editor; shared by all countries, log the ranges in
-      `reference/ids_confirmed.md`). The old FM24 versions of re-created persons are NOT deleted (user: the merge only
-      adds what changed). Hair length (Phln) is never written (user decision). "Valor estimado" (PbvE) written as 0 = empty for created players.
-      Test `output/fm24/italy_rebuilt_test_fm24_final.xml` (Totti 2002042191, Montella 2002042192) imported OK by the
-      user: names, DOB, hair unknown. Regenerated since with caps (Totti 24/5/8/4) and empty positions as 0 — re-import pending.
-      Rebuild the test: `python person_builder.py italy --new-id-base 2002042191 --uids 8590222060456155507,53828825133301`
-      then `python convert_to_fm24.py italy_rebuilt_test` (zstandard needed only by fm21_save_reader.py).
-      Next, in order:
-      1. DONE (user test): caps OK, positions 0 (goalkeeper Pgoa fixed after the test).
-      2. DONE in person_builder.py (2026-11-30): relations, languages, staff data — user test OK (Totti, Montella,
-         Zaccheroni 2002042193). Since: PnrI nationality info (83 = declared for nation; user: TOP priority), game-
-         generated trained-in rows kept (Totti Roma 1/5, Italy 1/3/6), staff NDht/NDsr/NDfi/NDda/NDgd/NDgh/NDgs.
-         Re-import pending: Totti "Informação sobre nacionalidade" must show "Declarado para o país" + Itália, and
-         what the trained-in rows show (hgty 3/5/6 labels). Open: Zaccheroni's FM21 editor staff attributes are
-         needed to place NDca/NDdf/NDmn/NDtc (coaching attacking/defending/mental/tactical). Totti's favourite
-         person Giannini comes from the patch (see the list-merge rule in findings, "User test 2026-11-30").
-         Rebuild with `--uids 8590222060456155507,53828825133301,86809879006964`.
-      3. DONE 2026-11-30: convert_to_fm24.py re-creates all 1,227 Italian base persons alive in the save (see
-         "Persons — hybrid strategy" item 0). Full import test 2026-12-04: errors reported one per type and fixed
-         (findings "Full Italy import test"): history 255/yror/alignment (Samuel), favourite persons absent in FM24.
-         The FM24 editor renumbers created persons (editor id ≠ ours; use the name to find them).
-         2026-12-04 (FM24 sample, Dybala): PNRs olvl "info" → "ntin" (blank FM24 row = 80; column ntin set to the
-         FM21 value, 0 on the mod's rows); PNRs of re-created persons from the save; history join/leaving dates written (columns join/leav, real dates, no
-         shift) — user OK. "Itália 25/25 erros" = changes to the Italy nation record (same id: ignore).
-         2026-12-04 user review (Batistuta, Totti, Samuel, Montella) → fixed: all ADDR records at the top of the
-         file (relation rows named created persons not created yet: Batistuta → Rui Costa); game-generated
-         trained-in rows dropped again (wrong: DOB +19 vs real history years); wage only from the mod's Pcwg
-         (save = game-generated wage; € amounts differ only by exchange rate). Since (FM24 samples): transfer fee
-         written (Plhs column cash, 246 rows); "Valor estimado" (PbvE) cleared to 0 for every created player
-         (user test OK). Full Italy re-import pending.
-      4. Optional save-diff test (user edits distinctive values in the FM21 editor, starts a game, saves; diff vs v5)
-         for what is still not located: preferred number (Ppsq; comes from the patch where the mod sets it), staff job
-         preferences (PP*), coaching attacking/defending/mental/tactical offsets (mostly game-generated anyway:
-         user chose to keep generated staff attributes, 2026-11-30).
-      Unknowns that can wait: contract flag bytes / u32 at +41 / date_18, history cash and byte +27, PPM bits 48–50,
-      u32 before the caps block, large unmapped record regions. Type-5 stubs (Italy: 9 base persons) have no data.
+- [ ] **CURRENT WORK — Italy: finish and validate (state 2026-12-04)**
+      Re-created persons: source = FM21 save `anexos-claude/The 2001 02 DB v5.fm` → `fm21_save_reader.py` →
+      `output/fm21/italy_save_persons.json` → `person_builder.py` (via convert_to_fm24.py). New ids from
+      **2002042191** (Italy 2002042191–2002043417; ranges per country in `reference/ids_confirmed.md`). Old FM24
+      versions are not deleted. Never written: hair length (Phln), wage unless the mod sets it, game-generated
+      trained-in rows. "Valor estimado" (PbvE) = 0 for every created player. History of the work, tests and
+      fixes: `reference/findings_2026-11.md` (sections from "FM21 save format" on).
+      Small test file: `python person_builder.py italy --new-id-base 2002042191 --uids 8590222060456155507,53828825133301,86809879006964`
+      then `python convert_to_fm24.py italy_rebuilt_test` (Totti, Montella, Zaccheroni).
+      Full Italy import 2026-12-04 (after the ADDR-first / PNRs / cash / PbvE fixes): few change errors left.
+      **Immediate plan, in order:**
+      1. **Remaining import errors** — user sends one example per error type (name, field, description) → fix.
+      2. **Personality values generated at FM21 game start** — Batistuta: Controvérsia 0 in the FM21 editor, 7 in
+         the save (FM24). User wants 0 kept so FM24 draws it at game start. Ground truth for the research: the 604
+         mod-created persons (patch = database value, save = after start; e.g. Pcvy: 498 generated). Look for a
+         save marker of generated values (relations have one: extra 255). Found → write 0 for those; not found →
+         decide with the user. Appearance checked: Batistuta = FM21 database (only hair length missing, by design).
+      3. **Editor vs editor spot check** (FM21 editor vs FM24 editor, a few samples per entity type, results in
+         findings): nation Italy (the 25 failed nation changes: what is lost?), competitions (Serie A / B / C1
+         groups: teams, rules, active), clubs (2–3: name, division, reputation, finances, stadium), players (2–3
+         stars, 1 youngster, 1 mod-created, 2 of the 49 "history matched by order only"), staff (1 manager,
+         1 coach).
+      4. Then **Spain** (new id range confirmed free in the FM24 editor first).
+      Optional, can wait: save-diff test for fields not located (preferred number Ppsq, staff job preferences PP*,
+      coaching attacking/defending/mental/tactical); contract flag bytes / u32 at +41 / date_18, PPM bits 48–50,
+      u32 before the caps block, unmapped record regions. Type-5 stubs (Italy: 9 base persons) have no data.
 - [x] (superseded) partial person-data sources (RTF exports, Genie Scout CSVs) — history moved to
       `reference/findings_2026-11.md`, "Partial person-data sources (superseded 2026-11-29)".
 - [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
@@ -192,6 +178,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       (Guardiola player → coaching 20), career plans ("Planos carreira": condition/job/club/competition/nation),
       trained-in rows computed from REAL ages (FM21's game-generated ones are wrong, e.g. Cafu Roma/Italy) and
       new relations from interviews/statements (reliable sources only). Map the fields first (editor samples).
+- [ ] FUTURE (user, 2026-12-04): staff attributes for players about to become staff, or who became world/
+      continental-level staff (coaching, tactical, man management… per real later career).
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
       entity ids with uids, so these are never captured; capturing per country would duplicate list ops
