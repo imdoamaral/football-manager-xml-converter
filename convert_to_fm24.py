@@ -965,6 +965,9 @@ records_written = 0
 ADDR_LINE = f'<unsigned id="property" value="{ADDR_PROP}"/>'
 addr_out = []
 BODY_PATH = OUTPUT_PATH + ".body.tmp"
+HAS_PLAYER_DATA = set()
+PCAB_REC_RE = re.compile(r'<large id="db_unique_id" value="(\d+)"/>\n\t*<unsigned id="property" value="'
+                         + str(int.from_bytes(b"PCAB", "big")) + '"')
 
 
 class _Body:
@@ -975,6 +978,8 @@ class _Body:
         if ADDR_LINE in text and text.count("<record>\n\t\t\t<integer id=\"database_table_type\"") == 1:
             addr_out.append(text)
         else:
+            for m in PCAB_REC_RE.finditer(text):    # persons with player data (estimated value below)
+                HAS_PLAYER_DATA.add(int(m.group(1)))
             self.f.write(text)
 
 
@@ -1012,7 +1017,9 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
         if '<unsigned id="dcty" value="2"/>' not in a:
             continue
         u = int(UID_LINE_RE.findall(a)[-1][1])
-        if u in promoted_uids:
+        # only persons with player data (a PCAB record): the mod creates managers / directors with dcty 2
+        # too (Capello, Sacchi, Mazzone…); FM24 leaves their value at 0 and "0 > 0" was logged as a failure
+        if u in promoted_uids or u not in HAS_PLAYER_DATA:
             continue
         fout.write("\n".join([
             "\t\t<record>", '\t\t\t<integer id="database_table_type" value="1"/>',

@@ -501,3 +501,25 @@ attributes. Raw records dump: scratchpad dump_raw.py / gen_flag.py (session scri
   at all (refounded club); the mod's deletes (2002–2020) find nothing. Harmless; the pre-2002 history the mod
   keeps in FM21 is missing in FM24 (optional: restore it).
 
+## Import errors, round 3 (user, 2026-12-04)
+- **Languages wrong (Javorcic: Somali / Zulu / empty instead of Slovenian / Bosnian / Montenegrin)**: the
+  save's language table was read from the first `[7][8][8]` in the save, which belongs to ANOTHER table
+  (~47 KB earlier, same record start, ids 1-32 equal, then shifted; past index 113 it ran into a third table
+  → 2000066298). The real table: records `[idx][id][id][00][u32 len][name]` with localized names, ids like
+  the FM database (1 Albanian … 15 Italian, 23 Serbian, 53 Slovenian, 54 Somali, 62 Bosnian, 64 Zulu, 116
+  Montenegrin; FM24 shows 54 Somali, 64 Zulu, consistent). `find_language_table` + strict
+  `walk_language_table` (named records, next index within 200 bytes): 123 languages; 84 of 862 Italian
+  language rows changed, nothing else.
+- **"Valor estimado 0 > 0" failed** on mod-created managers / directors (Capello, Sacchi, Mazzone, Cesare
+  Maldini, Simoni…): the mod creates them with ADDR dcty 2 but no player data; FM24 leaves them at 0. PbvE
+  now only for persons with a PCAB record (1,553). Marco Arena: the mod creates a Marco Arena (2000068950,
+  6 records) besides the re-created player — the empty screen is that stub.
+- **Italy nation, 25 failed changes**: NTRv (transfer values) / NWGv (weekly wages) by reputation. Every
+  mod set names the FM21 row (olvl value + repu); FM24 values differ → all fail. Options: FM24 values in the
+  olvl (screenshot per nation) or clear + re-add the rows (needs an FM24 sample of an added row).
+- **Colasante, history rows left at 1900 without club**: the 1993/1995/1996 rows are at team 1109, not in
+  the sortitoutsi lists of either version; the club set fails (club absent in FM24?) and every later set of
+  the row fails with it. To check in the editors.
+- **Favourite / disliked persons empty** (Borriello → van Basten, Zivkovic → 7582264 / 7581170, Sanna →
+  Gian Piero Ventura): targets outside the file and absent in FM24 → the cross-country pending item.
+
