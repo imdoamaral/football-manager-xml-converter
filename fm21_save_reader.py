@@ -790,6 +790,19 @@ def main():
     json.dump(status, open(spath, "w", encoding="utf-8"))
     print(f"written {spath}: {len(status)} referenced persons,",
           dict(Counter(status.values())))
+    # full data of the referenced persons the patch does not touch (alive in the save): candidates for
+    # re-creation when FM24 lacks them (Gian Piero Ventura 705184, Abeijón's disliked person)
+    others = {}
+    for u in refs:
+        if str(u) not in out and status[str(u)] in (1, 2, 3):
+            o = decode(b[records[u][0]:records[u][1]], names, tables)
+            if u in hist:
+                j, ev = hist[u]
+                o["history"] = {"evidence": ev, "rows": blocks[j]}
+            others[str(u)] = o
+    opath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_refs.json")
+    json.dump(others, open(opath, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    print(f"written {opath}: {len(others)} referenced persons outside the patch (alive)")
 
     # validation against the patch values of mod-created persons
     stat = Counter()

@@ -566,3 +566,14 @@ re-created) with failed changes (Modica: Pacl deletes; Piazza: whole player hist
   the mod's 7 deletes of FM21-only rows 2001-2006 (Cremonese/Sampdoria/Cesena in FM21's version); FM24's own
   later rows (2002 Sampdoria, 2005 Cesena) stay → manual delete. Storgato: only contract, DOB and one Ncra
   change, all accepted.
+
+### Round 3 (import of the 221,662-record file)
+- **The FM24 editor renumbers re-created persons too**: Rossitto is 2002042477 in `italy_new_ids.csv`,
+  2002043039 in the editor; Abeijón 2002043127 → 2002043567. The csv ids are only the file's ids: look persons
+  up by name in the editor.
+- **Abeijón, disliked person with an empty cell**: target Gian Piero Ventura (705184), alive in the save
+  (non-player, Italian, no contract), untouched by the mod, absent in FM24 (user). Not covered by
+  `person_missing` (normal base id, assumed present in FM24). `fm21_save_reader.py` now writes
+  `<country>_save_refs.json`: full data of the 470 referenced persons outside the patch that are alive in the
+  save (Italy: 187 Italian). Test file `output/fm24/italy_refcheck_fm24.xml` (464 base persons, one height
+  change each, no ADDR) to find which exist in FM24: a change on an absent person should fail.
