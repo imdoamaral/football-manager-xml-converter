@@ -698,11 +698,12 @@ def main():
     anchor = next(u for u in sorted(created) if u in vals)
     records = walk_person_records(b, anchor)
     print("person records in save:", len(records))
-    # persons the game re-keyed at start (uid high word 0xFFFFFF; Antonino Piazza 2418 → 72057594021151754,
-    # the mod changes his person type): matched back to the patch uid by the patch's birth date
+    # persons the game re-keyed at start (Antonino Piazza 2418 → 72057594021151754, high word 0xFFFFFF;
+    # Fabio Rossitto 14437 → 17179869183, low word 0xFFFFFFFF): matched back to the patch uid by the
+    # patch's birth date
     rekeyed = {}
     for u, (s, e) in records.items():
-        if u >> 32 == 0xFFFFFF:
+        if u >> 32 == 0xFFFFFF or (u & 0xFFFFFFFF) == 0xFFFFFFFF:
             ident = locate_identity(b[s:e], *names)
             if ident:
                 rekeyed.setdefault(to_date(*struct.unpack_from("<HH", b, s + ident[0])), []).append(u)
