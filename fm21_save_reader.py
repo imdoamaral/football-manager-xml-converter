@@ -232,6 +232,65 @@ def find_name_tables(b):
     return [t for _, t in tables]
 
 
+def find_language_table(b):
+    """Start of the language table: the first [0][1][1][00][u32 len][name] record followed by >= 100 named
+    records with consecutive indexes. The first [7][8][8] in the save (used before 2026-12-04) belongs to
+    another table ~47 KB earlier with the same record start (ids 1-32 equal, then different)."""
+    pat = struct.pack("<III", 0, 1, 1) + b"\x00"
+    k = b.find(pat)
+    while k >= 0:
+        t = walk_language_table(b, k)
+        if len(t) >= 100 and _named(b, k):
+            return k
+        k = b.find(pat, k + 1)
+    return -1
+
+
+def _named(b, k):
+    """[idx][id][id][00][u32 len][utf-8 name] at k?"""
+    if k < 0 or b[k + 12] != 0:
+        return False
+    n = struct.unpack_from("<I", b, k + 13)[0]
+    if not 2 <= n <= 40:
+        return False
+    try:
+        return b[k + 17:k + 17 + n].decode("utf-8").isprintable()
+    except UnicodeDecodeError:
+        return False
+
+
+def walk_language_table(b, anchor, maxgap=200):
+    """Language table: records [u32 index][u32 id][u32 id][00][u32 len][name][~13 bytes], ids alphabetical
+    like the FM database (1 Albanian, 2 Arabic … 15 Italian, 53 Slovenian, 62 Bosnian, 116 Montenegrin).
+    walk_index_table (3 MB search window, index skips) drifted here from index 32 on and ran into another
+    table past 113 (Javorcic: Slovenian/Bosnian/Montenegrin came out as 54 Somali / 64 Zulu / 2000066298).
+    Strict walk: the next index must follow within `maxgap` bytes."""
+    table = {}
+    for fwd in (False, True):
+        pos, i = anchor, struct.unpack_from("<I", b, anchor)[0]
+        last = struct.unpack_from("<I", b, anchor + 4)[0]
+        table[i] = last
+        while True:
+            j = i + (1 if fwd else -1)
+            if j < 0:
+                break
+            pat = struct.pack("<I", j)
+            lo, hi = (pos + 1, pos + maxgap) if fwd else (max(0, pos - maxgap), pos)
+            hit = None
+            k = b.find(pat, lo, hi) if fwd else b.rfind(pat, lo, hi)
+            while k >= 0:
+                x, y = struct.unpack_from("<II", b, k + 4)
+                if x == y and (x > last if fwd else 0 < x < last) and _named(b, k):
+                    hit = (k, x)
+                    break
+                k = b.find(pat, k + 1, hi) if fwd else b.rfind(pat, lo, k)
+            if not hit:
+                break
+            pos, last = hit
+            table[j], i = last, j
+    return table
+
+
 def walk_index_table(b, anchor, maxgap=3_000_000):
     """Entity table records start [u32 index][u32 id][u32 id], ids ascending."""
     idx0, id0, _ = struct.unpack_from("<III", b, anchor)
@@ -625,8 +684,8 @@ def main():
             c = find_contract(b[records[u][0]:records[u][1]])
             if c:
                 team_pairs.append((c["team_index"], vals[u]["Pcti"]))
-    lang_anchor = b.find(struct.pack("<III", 7, 8, 8))  # language table; index = id - 1 where checked
-    tables = {"language": walk_index_table(b, lang_anchor) if lang_anchor >= 0 else {},
+    lang_anchor = find_language_table(b)
+    tables = {"language": walk_language_table(b, lang_anchor) if lang_anchor >= 0 else {},
               "nation": table_from_pairs(b, nat_pairs), "city": table_from_pairs(b, city_pairs),
               "team": table_from_pairs(b, team_pairs),
               "club": table_from_pairs(b, club_pairs),

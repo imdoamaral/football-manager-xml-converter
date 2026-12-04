@@ -173,6 +173,11 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       u32 before the caps block, unmapped record regions. Type-5 stubs (Italy: 9 base persons) have no data.
 - [x] (superseded) partial person-data sources (RTF exports, Genie Scout CSVs) — history moved to
       `reference/findings_2026-11.md`, "Partial person-data sources (superseded 2026-11-29)".
+- [ ] PENDING (user: later): relation rows to persons outside the country file (Italy ~490: some exist in
+      FM24, some not — van Basten 852152, Spinelli 705176, Beretta 3803643 confirmed absent). Plan: test
+      whether a reference to a person created in an EARLIER import survives the editor's renumbering; then
+      either "deferred relations" (row emitted in the later country's file) or one persons file for all
+      countries. Possibly keep a deferred list instead of writing rows that fail.
 - [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
 - [ ] FUTURE (user, 2026-12-04): real-world values for fields such as staff attributes of ex-players
       (Guardiola player → coaching 20), career plans ("Planos carreira": condition/job/club/competition/nation),
@@ -180,6 +185,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       new relations from interviews/statements (reliable sources only). Map the fields first (editor samples).
 - [ ] FUTURE (user, 2026-12-04): staff attributes for players about to become staff, or who became world/
       continental-level staff (coaching, tactical, man management… per real later career).
+- [ ] FUTURE (user, 2026-12-04): review competition / player records history (league goals, goals per club…)
+      — often lost in conversions, important for immersion.
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
       entity ids with uids, so these are never captured; capturing per country would duplicate list ops
