@@ -515,11 +515,17 @@ attributes. Raw records dump: scratchpad dump_raw.py / gen_flag.py (session scri
   now only for persons with a PCAB record (1,553). Marco Arena: the mod creates a Marco Arena (2000068950,
   6 records) besides the re-created player — the empty screen is that stub.
 - **Italy nation, 25 failed changes**: NTRv (transfer values) / NWGv (weekly wages) by reputation. Every
-  mod set names the FM21 row (olvl value + repu); FM24 values differ → all fail. Options: FM24 values in the
-  olvl (screenshot per nation) or clear + re-add the rows (needs an FM24 sample of an added row).
-- **Colasante, history rows left at 1900 without club**: the 1993/1995/1996 rows are at team 1109, not in
-  the sortitoutsi lists of either version; the club set fails (club absent in FM24?) and every later set of
-  the row fails with it. To check in the editors.
+  mod set names the FM21 row (olvl value + repu); FM24 values differ → all fail. FM24 sample
+  `anexos-claude/italy_salario_transf.xml`: these records are `database_table_type` **10** in FM24 (9 in FM21);
+  the tables have 20 fixed rows (repu 0-19, no add button). Fix: FM24 values per nation in
+  `reference/nation_tables/<country>.json` (euro amounts from the editor screenshots; stored = round(euro /
+  1.16622887), each amount maps to exactly one stored value, the sample's 4 values match); the converter
+  writes rtype 10 and the FM24 value in the olvl, chained when the mod sets a row twice. New countries: two
+  screenshots per nation (transfer values, weekly wages) if the mod changes them.
+- **Colasante, history rows left at 1900 without club**: the 1993/1995/1996 rows are at team 1109 = Nuova
+  Avezzano (FM21), absent in FM24 (user). The club set failed and every later set of the row with it. Fix:
+  person_builder.py sets the club LAST (year / order first): an absent club now only leaves the club cell
+  empty; year, division, apps, goals, dates survive.
 - **Favourite / disliked persons empty** (Borriello → van Basten, Zivkovic → 7582264 / 7581170, Sanna →
   Gian Piero Ventura): targets outside the file and absent in FM24 → the cross-country pending item.
 

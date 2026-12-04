@@ -285,6 +285,56 @@ cleared    = set()     # (uid, prop) lists cleared so far (by the mod or by us) 
 DROP_PROPS = {str(int.from_bytes(b"Phln", "big"))}
 
 
+# Nation transfer values (NTRv) / weekly wages (NWGv) by reputation band: FM21 database_table_type 9, FM24 10
+# (editor sample anexos-claude/italy_salario_transf.xml). Every mod set names its row by the FM21 value
+# (olvl value + repu); FM24 holds other values → all 25 Italian sets failed. The olvl value is replaced by the
+# FM24 value (reference/nation_tables/<country>.json, euro amounts from the editor), chained when the mod sets
+# the same row twice (Italy repu 18: 20, then 20,000,000).
+NATION_TABLE_PROPS = {str(int.from_bytes(b"NTRv", "big")): "NTRv", str(int.from_bytes(b"NWGv", "big")): "NWGv"}
+NATION_TABLE_STATE = {}   # (nation uid, prop, repu) → current stored value
+
+
+def _nation_tables():
+    path = os.path.join(BASE_DIR, "reference", "nation_tables", f"{TARGET}.json")
+    if not os.path.exists(path):
+        return {}
+    d = json.load(open(path, encoding="utf-8"))
+    num, den = d["rate_euro_per_stored"]
+    out = {}
+    for name in ("NTRv", "NWGv"):
+        for repu, euro in enumerate(d.get(name) or []):
+            s = round(euro * den / num)
+            assert round(s * num / den) == euro, (name, repu, euro)
+            out[(d["nation"], name, repu)] = s
+    return out
+
+
+NATION_TABLE_FM24 = _nation_tables()
+
+
+def nation_table_record(blob, prop):
+    name = NATION_TABLE_PROPS[prop]
+    blob = blob.replace('<integer id="database_table_type" value="9"/>',
+                        '<integer id="database_table_type" value="10"/>', 1)
+    m = re.search(r'(<record id="olvl">\s*<integer id="value" value=")(\d+)("/>\s*<integer id="repu" value="(\d+)")',
+                  blob)
+    if not m:
+        return blob
+    nation = int(UID_LINE_RE.search(blob).group(2)) & LOW32
+    repu = int(m.group(4))
+    key = (nation, name, repu)
+    cur = NATION_TABLE_STATE.get(key, NATION_TABLE_FM24.get(key))
+    if cur is None:
+        stats["nation_table_unknown"] += 1      # no FM24 values for this nation: FM21 olvl kept (will fail)
+    else:
+        blob = blob[:m.start(2)] + str(cur) + blob[m.end(2):]
+        stats["nation_table_sets"] += 1
+    new = re.search(r'<integer id="value" value="(\d+)"/>\s*<integer id="lsop"', blob)
+    if new:
+        NATION_TABLE_STATE[key] = int(new.group(1))
+    return blob
+
+
 def convert(blob):
     """Return the converted record(s) as text, or None to drop the record."""
     pm = PROP_RE.search(blob)
@@ -329,6 +379,9 @@ def convert(blob):
     shift_olvl = src_uid is not None and (is_created(src_uid) or (src_uid, prop) in cleared)
 
     blob = VERSION_RE.sub(rf'\g<1>{FM24_VERSION}\g<2>', blob)
+
+    if prop in NATION_TABLE_PROPS:
+        blob = nation_table_record(blob, prop)
 
     # problematic-range base persons (record's own uid, and nested uids)
     blob = UID_LINE_RE.sub(lambda m: f'{m.group(1)}{remap_uid(int(m.group(2)))}{m.group(3)}', blob)
