@@ -23,6 +23,7 @@ Usage:
     Output: output/fm24/<name>_fm24_final.xml
 """
 
+import json
 import os
 import shutil
 import random
@@ -773,6 +774,9 @@ def addr_record(uid, dcty):
 NEW_ID_BASE = {"italy": 2002042191}
 BUILDER_LISTS = {"Pfvc", "Pdsc", "Pfvp", "Pdsp", "Phgc", "Phgn", "PElg", "PNRs"}
 SAVE_JSON = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_persons.json")
+# save record type of every person a relation names (fm21_save_reader.py): 1/2 alive, 16 deleted, 5 stub
+_REF_STATUS_JSON = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_ref_status.json")
+REF_STATUS = json.load(open(_REF_STATUS_JSON, encoding="utf-8")) if os.path.exists(_REF_STATUS_JSON) else {}
 
 
 def fourcc_name(prop):
@@ -821,11 +825,14 @@ def person_missing(uid):
     """True for a person reference FM24 cannot resolve after this import: an FM21-base person in the
     2,000,040,000-2,000,070,000 range (absent in FM24 under that id; the -60238 formula is only checked
     for the persons in ID_OVERRIDE's country) that this file does not re-create, or a mod-created person
-    this file does not create (Thuram's favourite person Tigana, 2000066834, left an empty row)."""
+    this file does not create (Thuram's favourite person Tigana, 2000066834, left an empty row), or a
+    person deleted / without data / absent in the FM21 save (REF_STATUS: Behrami's favourite persons)."""
     if uid in REBUILD or uid in CREATED_HERE:
         return False
     eid = uid & LOW32
     if uid % MULT:
+        return True
+    if str(uid) in REF_STATUS and REF_STATUS[str(uid)] not in (1, 2):
         return True
     if not PROBLEMATIC_LOW <= eid <= PROBLEMATIC_HIGH:
         return False
