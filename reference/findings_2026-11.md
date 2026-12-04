@@ -521,7 +521,10 @@ attributes. Raw records dump: scratchpad dump_raw.py / gen_flag.py (session scri
   `reference/nation_tables/<country>.json` (euro amounts from the editor screenshots; stored = round(euro /
   1.16622887), each amount maps to exactly one stored value, the sample's 4 values match); the converter
   writes rtype 10 and the FM24 value in the olvl, chained when the mod sets a row twice. New countries: two
-  screenshots per nation (transfer values, weekly wages) if the mod changes them.
+  screenshots per nation (transfer values, weekly wages) if the mod changes them. Import 2026-12-04: all OK
+  but 171-180: large amounts can match two stored values (rate known to ~6e-9); 55735199 failed, 55735200
+  is right → `stored_overrides` in the json. Ambiguous rows without an override get one record per candidate
+  (only the matching one succeeds; the other shows as failed in the editor log).
 - **Colasante, history rows left at 1900 without club**: the 1993/1995/1996 rows are at team 1109 = Nuova
   Avezzano (FM21), absent in FM24 (user). The club set failed and every later set of the row with it. Fix:
   person_builder.py sets the club LAST (year / order first): an absent club now only leaves the club cell
