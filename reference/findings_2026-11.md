@@ -472,3 +472,15 @@ date one day back):
   itself). Test file `output/fm24/italy_rebuilt_test_fm24_final.xml` (Totti, Montella, Batistuta):
   Batistuta PbvE 0 with odvl 0, Totti PbvE 0 without odvl, Montella control → user: all "Sucesso", Batistuta/Totti empty, Montella 610. convert_to_fm24.py now writes PbvE 0 (odvl 0) for every created player (ADDR dcty 2, re-created + mod-created; not promoted persons): 1,588 in Italy.
 
+## Personality values generated at game start (2026-12-04)
+The FM21 database leaves fields at 0 = "draw at game start"; the save holds the drawn value (Batistuta
+Controvérsia 0 in the FM21 editor, 7 in the save). Search for a save marker on the 599 mod-created persons
+(patch = database value): every bit of bytes p-60..p+26 around the DOB and of bytes 0..139 of player
+records tested against "patch has a value" per personality field → best 80–86 %, i.e. no marker (that
+much comes from the values themselves). Patterns: 211 created persons have no personality at all, most others
+all 7 or all 8 fields; Controvérsia is 0 for many with full personality (90).
+Next: a second FM21 save started from the same database (same leagues / database size, saved right after
+the start). Fields that differ between the two saves are drawn at start (a coincidental match ≈ 1/20 per
+1–20 field; a third save → 1/400). The same diff covers wages, squad numbers, appearance and staff
+attributes. Raw records dump: scratchpad dump_raw.py / gen_flag.py (session scripts).
+
