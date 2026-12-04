@@ -145,6 +145,11 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 | Other countries | ⏳ pending | ⏳ pending | — | — |
 
 ## Next steps
+- [ ] **TOP PRIORITY (user, 2026-12-04) — person deletes (DELE) fail in FM24.** The editor shows the mod's
+      DELE as "Criado" → "Não" (e.g. Magnanelli 834770): the 287 persons the mod deletes in Italy (save type 16)
+      stay in FM24, and their preceding Pcti moves them to Italian clubs. Likely the odvl false that replaces
+      is_client_field. Waiting for an FM24 editor sample of a person delete (`anexos-claude/`); then fix the
+      format (and drop the Pcti/list ops before a delete).
 - [ ] **CURRENT WORK — Italy: finish and validate (state 2026-12-04)**
       Re-created persons: source = FM21 save `anexos-claude/The 2001 02 DB v5.fm` → `fm21_save_reader.py` →
       `output/fm21/italy_save_persons.json` → `person_builder.py` (via convert_to_fm24.py). New ids from
