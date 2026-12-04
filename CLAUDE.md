@@ -172,7 +172,13 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
          The FM24 editor renumbers created persons (editor id ≠ ours; use the name to find them).
          2026-12-04 (FM24 sample, Dybala): PNRs olvl "info" → "ntin" (blank FM24 row = 80; column ntin set to the
          FM21 value, 0 on the mod's rows); PNRs of re-created persons from the save; history join/leaving dates written (columns join/leav, real dates, no
-         shift). Re-import pending. "Itália 25/25 erros" = changes to the Italy nation record (same id: ignore).
+         shift) — user OK. "Itália 25/25 erros" = changes to the Italy nation record (same id: ignore).
+         2026-12-04 user review (Batistuta, Totti, Samuel, Montella) → fixed: all ADDR records at the top of the
+         file (relation rows named created persons not created yet: Batistuta → Rui Costa); game-generated
+         trained-in rows dropped again (wrong: DOB +19 vs real history years); wage only from the mod's Pcwg
+         (save = game-generated wage; € amounts differ only by exchange rate). OPEN, FM24 editor samples needed:
+         history "Montante da transferência" set (save has it, +7, 247 Italian rows; Samuel Boca 1999) and
+         "Valor estimado" cleared (FM24 shows ~610 € on re-created persons; we never write it).
       4. Optional save-diff test (user edits distinctive values in the FM21 editor, starts a game, saves; diff vs v5)
          for what is still not located: preferred number (Ppsq; comes from the patch where the mod sets it), staff job
          preferences (PP*), coaching attacking/defending/mental/tactical offsets (mostly game-generated anyway:
@@ -182,6 +188,10 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 - [x] (superseded) partial person-data sources (RTF exports, Genie Scout CSVs) — history moved to
       `reference/findings_2026-11.md`, "Partial person-data sources (superseded 2026-11-29)".
 - [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
+- [ ] FUTURE (user, 2026-12-04): real-world values for fields such as staff attributes of ex-players
+      (Guardiola player → coaching 20), career plans ("Planos carreira": condition/job/club/competition/nation),
+      trained-in rows computed from REAL ages (FM21's game-generated ones are wrong, e.g. Cafu Roma/Italy) and
+      new relations from interviews/statements (reliable sources only). Map the fields first (editor samples).
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
       entity ids with uids, so these are never captured; capturing per country would duplicate list ops
