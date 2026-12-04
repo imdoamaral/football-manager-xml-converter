@@ -84,7 +84,7 @@ class Builder:
     # row by its full current state (olvl), like the mod does
     def history_row(self, row, yror):
         state = {"year": 1900, "yror": 0, "clid": None, "onln": False, "ytht": False,
-                 "apps": 0, "gols": 0, "divi": None}
+                 "apps": 0, "gols": 0, "divi": None, "join": None, "leav": None}
 
         def olvl():
             return (['<record id="olvl">', f'\t<integer id="year" value="{state["year"]}"/>',
@@ -98,7 +98,9 @@ class Builder:
                     + (['\t<null id="divi"/>'] if state["divi"] is None else
                        ['\t<record id="divi">', f'\t\t<integer id="competition" value="{state["divi"]}"/>', '\t</record>'])
                     + ['\t<null id="info"/>', '\t<integer id="hsfl" value="0"/>',
-                       "\t" + NULL_DATE.format("join"), "\t" + NULL_DATE.format("leaving"), '</record>'])
+                       "\t" + (date_xml("join", state["join"]) if state["join"] else NULL_DATE.format("join")),
+                       "\t" + (date_xml("leaving", state["leav"]) if state["leav"] else NULL_DATE.format("leaving")),
+                       '</record>'])
 
         def set_col(col, value_lines, key, v):
             self.rec("Plhs", ['<record id="new_value">', f'\t<unsigned id="id" value="{fourcc(col)}"/>']
@@ -122,6 +124,12 @@ class Builder:
             set_col("onln", ['<boolean id="value" value="true"/>'], "onln", True)
         if row["flag"] & 2:
             set_col("ytht", ['<boolean id="value" value="true"/>'], "ytht", True)
+        # join / leaving dates: FM24 columns "join" / "leav", real dates like the season years, no +3 shift
+        # (editor sample anexos-claude/dybala_segunda_pais_historial.xml); (1, 1900) in the save = none
+        for col, key in (("join", "join"), ("leav", "leave")):
+            d = row.get(key)
+            if d and not d.startswith("1900"):
+                set_col(col, [date_xml("value", d)], col, d)
         if yror:
             set_col("yror", [f'<integer id="value" value="{yror}"/>'], "yror", yror)
         set_col("year", [f'<integer id="value" value="{row["year"]}"/>'], "year", row["year"])  # last: the
@@ -139,6 +147,9 @@ class Builder:
         "Pdsp": [("leve", "leve", "int", 100), ("pers", "pers", "Pers", None), ("perm", "perm", "bool", False)],
         "Phgc": [("hgty", "hgty", "int", 1), ("club", "club", "Cclu", None)],
         "Phgn": [("hgty", "hgty", "int", 1), ("nati", "nation", "Nnat", None)],
+        # second nations: only the nation is set. FM21 olvl tag "info" (blank 0) is "ntin" in FM24 (blank 80):
+        # convert_to_fm24.py renames it; info itself is never set (its FM24 column id is not known)
+        "PNRs": [("info", "info", "int", 0), ("nati", "nation", "Nnat", None)],
         "PElg": [("lang", "lang", "lang", None), ("prof", "prof", "int", 10), ("csln", "csln", "bool", False),
                  ("proe", "proe", "int", 2)],
     }
@@ -178,7 +189,8 @@ class Builder:
 
 
 MULT = 2 ** 32 + 1
-REL_COLUMN = {"Pfvc": "club", "Pdsc": "club", "Phgc": "club", "Phgn": "nati", "Pfvp": "pers", "Pdsp": "pers"}
+REL_COLUMN = {"Pfvc": "club", "Pdsc": "club", "Phgc": "club", "Phgn": "nati", "Pfvp": "pers", "Pdsp": "pers",
+              "PNRs": "nati"}
 
 
 # "trained in club/nation" rows the FM21 game generated at start (extra 255; Totti: Roma 1/5, Italy 1/3/6) are
@@ -200,7 +212,9 @@ def relation_rows(p):
         if x["extra"] == 255 and prop not in TRAINED_IN_GENERATED:
             continue
         row = {REL_COLUMN[prop]: x["target"]}
-        if prop in ("Phgc", "Phgn"):
+        if prop == "PNRs":
+            pass                    # extra = info code (80 eligible, 0 no info, 85 ?); FM24 blank row = 80
+        elif prop in ("Phgc", "Phgn"):
             row["hgty"] = x["level"]
         else:
             row["leve"] = x["level"]
