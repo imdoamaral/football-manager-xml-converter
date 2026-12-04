@@ -463,3 +463,12 @@ date one day back):
 - **Valor estimado**: about 610 € on re-created persons in FM24 (Batistuta 613, Montella 610) although no
   record writes it; user wants it empty → sample of the field cleared in the FM24 editor needed.
 
+## FM24 editor sample: transfer fee and estimated value (Dybala, 2026-12-04)
+`anexos-claude/dybala_valor_estimado_valor_transf.xml`:
+- **Transfer fee**: Plhs column `cash` (1667330920), `<integer id="value">` = stored value (857,465 shown as
+  €1,000,000, same rate as wages). person_builder.py writes the save's fee (+7) → 246 rows in Italy.
+- **Valor estimado** = scalar `PbvE` (1348630085): cleared = new_value 0, odvl = the old value (Dybala 504).
+  The MASTER never writes PbvE; re-created persons show ~610 in FM24 though we write nothing (set by FM24
+  itself). Test file `output/fm24/italy_rebuilt_test_fm24_final.xml` (Totti, Montella, Batistuta):
+  Batistuta PbvE 0 with odvl 0, Totti PbvE 0 without odvl, Montella control — result pending.
+
