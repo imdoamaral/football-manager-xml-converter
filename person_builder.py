@@ -194,10 +194,12 @@ REL_COLUMN = {"Pfvc": "club", "Pdsc": "club", "Phgc": "club", "Phgn": "nati", "P
               "PNRs": "nati"}
 
 
-# "trained in club/nation" rows the FM21 game generated at start (extra 255; Totti: Roma 1/5, Italy 1/3/6) are
-# kept too, at the user's request (2026-11-30), so players like Totti show them in FM24; FM21 base rows have
-# extra 0 (Montella: Empoli, Italy)
-TRAINED_IN_GENERATED = {"Phgc", "Phgn"}
+# "trained in club/nation" rows the FM21 game generated at start (extra 255) were kept from 2026-11-30 to
+# 2026-12-04 and are dropped again: the game derives them from the history years (real) and the birth date
+# (shifted +19 by the mod), so they are wrong whenever the shift makes the player a youth at his club
+# (Batistuta: Fiorentina / Italy "3 years before 21"; Montella: Sampdoria; Cafu: Roma / Italy). Totti's
+# Roma rows were right only by coincidence. FM21 base / mod rows have extra 0 (Montella: Empoli, Italy).
+TRAINED_IN_GENERATED = set()
 
 
 def relation_rows(p):
@@ -314,8 +316,10 @@ def build_person(uid, p):
         b.date("Pcjd", c["Pcjd"])
         if c.get("Psnu"):
             b.integer("Psnu", c["Psnu"], None)
-        if c.get("Pcwg"):
-            b.integer("Pcwg", c["Pcwg"])
+        # wage (Pcwg) not written: the save holds the wage the game generated at start when the database has
+        # none (Totti: 0 in the FM21 editor, 42,170 in the save); the mod's own Pcwg records (75 in Italy) are
+        # added by convert_to_fm24.py's patch overlay. Same stored value in both games: the euro amounts
+        # differ only by each game's exchange rate (Batistuta 66,346 → €72,602 FM21 / €77,375 FM24).
     rows = (p.get("history") or {}).get("rows") or []
     for row in rows:  # save order; yror as stored (0 alone, 1, 2... for several rows in a year)
         b.history_row(row, row.get("order", 0))

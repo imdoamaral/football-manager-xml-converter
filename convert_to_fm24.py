@@ -24,6 +24,7 @@ Usage:
 """
 
 import os
+import shutil
 import random
 import re
 import sys
@@ -950,8 +951,27 @@ CLEAR_UIDS = plan_history_clears(INPUT_PATH) - set(REBUILD)
 CLUB_CLEARS = plan_club_clears(INPUT_PATH)
 
 records_written = 0
-with open(OUTPUT_PATH, "w", encoding="utf-8") as fout:
-    fout.write(FM24_HEADER)
+# Every creation record (ADDR) goes to the top of the file: a person's relation rows may name another
+# created person whose own records come later (Batistuta's favourite Rui Costa, both re-created: the set
+# failed in FM24 because Rui Costa did not exist yet). Body → temp file, then header + ADDRs + body.
+ADDR_LINE = f'<unsigned id="property" value="{ADDR_PROP}"/>'
+addr_out = []
+BODY_PATH = OUTPUT_PATH + ".body.tmp"
+
+
+class _Body:
+    def __init__(self, f):
+        self.f = f
+
+    def write(self, text):
+        if ADDR_LINE in text and text.count("<record>\n\t\t\t<integer id=\"database_table_type\"") == 1:
+            addr_out.append(text)
+        else:
+            self.f.write(text)
+
+
+with open(BODY_PATH, "w", encoding="utf-8") as _fb:
+    fout = _Body(_fb)
     for blob in stream_records(INPUT_PATH):
         um = UID_LINE_RE.search(blob)
         src = int(um.group(2)) if um else None
@@ -980,7 +1000,12 @@ with open(OUTPUT_PATH, "w", encoding="utf-8") as fout:
     for rec in division_fixes:
         fout.write(rec + "\n")
     records_written += len(division_fixes)
+with open(OUTPUT_PATH, "w", encoding="utf-8") as fout, open(BODY_PATH, encoding="utf-8") as fb:
+    fout.write(FM24_HEADER)
+    fout.writelines(addr_out)
+    shutil.copyfileobj(fb, fout, 1 << 20)
     fout.write(FM24_FOOTER)
+os.remove(BODY_PATH)
 
 print(f"Input  : {INPUT_PATH}")
 print(f"Output : {OUTPUT_PATH}")
