@@ -43,11 +43,11 @@ Confirmed 2026-11-29 in the FM24 editor: Totti = 2002042189, Montella = 20020421
 editor gets **2002042191** (next free id). person_builder.py allocates from 2002042191 upward. The MASTER's
 highest person id is 2000070947 and the remap formula ends at ~2000009693, so no overlap. The range is shared by
 ALL countries: each country continues after the last id the previous one used (record it here). Spain would
-start at 2002043418 — confirm the range is still free in the FM24 editor first.
+start at 2002043421 — confirm the range is still free in the FM24 editor first.
 
 | Country | First id | Last id |
 |---|---|---|
-| Italy (`NEW_ID_BASE` in convert_to_fm24.py; 1,227 persons; earlier test files used 2002042191–193 too) | 2002042191 | 2002043417 |
+| Italy (`NEW_ID_BASE` in convert_to_fm24.py; 1,230 persons; earlier test files used 2002042191–193 too) | 2002042191 | 2002043420 |
 
 ## Nations (Nnat field / NNAT_NATION)
 | Nation | ID |

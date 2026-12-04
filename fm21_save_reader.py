@@ -454,11 +454,11 @@ def decode(r, names, tables):
         langs = find_languages(r, names_at)
         if langs:
             out["languages"] = [{"lang": tables["language"].get(i, i + 1), "proficiency": pr} for i, pr in langs]
-        if r[0] == 2 and names_at >= 8:
+        if r[0] in (2, 3) and names_at >= 8:
             word = int.from_bytes(r[names_at - 8:names_at], "little")
             out["preferred_moves"] = [PREFERRED_MOVES[k] if k < len(PREFERRED_MOVES) and PREFERRED_MOVES[k]
                                       else f"bit{k}" for k in range(64) if word >> k & 1]
-    if r[0] == 2 and len(r) > 125:
+    if r[0] in (2, 3) and len(r) > 125:   # 3 = player with a staff job too (Modica, Bonetti): same layout
         out.update(
             PHRP=struct.unpack_from("<H", r, 1)[0] / 50, PCRP=struct.unpack_from("<H", r, 3)[0] / 50,
             PWRP=struct.unpack_from("<H", r, 5)[0] / 50,
@@ -550,6 +550,53 @@ def read_history(save_path):
                          "leave": to_date(*struct.unpack_from("<HH", dt, p + 32))})
         blocks.append(rows)
     return blocks
+
+
+def claim_orphan_blocks(b, records, blocks, hist, uids, names, tables):
+    """Second pass: blocks no flagged person got → players among `uids` without a block, when the block's
+    first season fits the real age, the match is unique both ways, and either its last season is at the
+    contract team or (no contract) the block's direct neighbours belong to the persons just before / after
+    him in index order (Antonino Piazza: re-keyed by the game, record not flagged, his block 221 unowned)."""
+    owned = {j for j, _ in hist.values()}
+    block_idx = {j: struct.unpack_from("<I", b, records[u][1])[0] for u, (j, _) in hist.items() if u in records}
+    free = [j for j in range(len(blocks)) if j not in owned and blocks[j]]
+    cand, pos = {}, {}
+    for u in uids:
+        if u in hist or u not in records:
+            continue
+        r = b[records[u][0]:records[u][1]]
+        if r[0] not in (2, 3):
+            continue
+        o = decode(r, names, tables)
+        team = (o.get("contract") or {}).get("Ttea")
+        if not o.get("Pdob"):
+            continue
+        dob = int(o["Pdob"][:4]) - MOD_AGE_SHIFT
+        idx = struct.unpack_from("<I", b, records[u][1])[0]
+        for j in free:
+            rows = blocks[j]
+            years = [x["year"] for x in rows if x["year"] > 1900]
+            y1 = max(x["year"] for x in rows)
+            if not years or min(years) < dob + 10:
+                continue
+            # position: the block sits between the blocks of the persons just before / after him in index
+            # order (Piazza, no contract) - stronger than the team test, which any squad-mate passes
+            if j - 1 in block_idx and j + 1 in block_idx and block_idx[j - 1] < idx < block_idx[j + 1]:
+                pos.setdefault(u, []).append(j)
+            elif team and team in {x["Ttea"] for x in rows if x["year"] == y1}:
+                cand.setdefault(u, []).append(j)
+    out = {}
+    for cands, ev in ((pos, "position (orphan block)"), (cand, "team (orphan block)")):
+        taken = {j for j, _ in out.values()}
+        cands = {u: [j for j in js if j not in taken] for u, js in cands.items() if u not in out}
+        by_block = {}
+        for u, js in cands.items():
+            for j in js:
+                by_block.setdefault(j, []).append(u)
+        for u, js in cands.items():
+            if len(js) == 1 and len(by_block[js[0]]) == 1:
+                out[u] = (js[0], ev)
+    return out
 
 
 def align_history(b, records, blocks, names, tables):
@@ -651,6 +698,19 @@ def main():
     anchor = next(u for u in sorted(created) if u in vals)
     records = walk_person_records(b, anchor)
     print("person records in save:", len(records))
+    # persons the game re-keyed at start (uid high word 0xFFFFFF; Antonino Piazza 2418 → 72057594021151754,
+    # the mod changes his person type): matched back to the patch uid by the patch's birth date
+    rekeyed = {}
+    for u, (s, e) in records.items():
+        if u >> 32 == 0xFFFFFF:
+            ident = locate_identity(b[s:e], *names)
+            if ident:
+                rekeyed.setdefault(to_date(*struct.unpack_from("<HH", b, s + ident[0])), []).append(u)
+    for u in vals:
+        dob = str(vals[u].get("Pdob") or "")[:10]
+        if u not in records and len(rekeyed.get(dob, [])) == 1:
+            records[u] = records.pop(rekeyed[dob][0])
+            print(f"  re-keyed person matched by birth date: {u} ({dob})")
 
     # entity tables, anchored on (index in record, id in XML) pairs of created persons
     nat_pairs, city_pairs = [], []
@@ -705,6 +765,9 @@ def main():
     hist = align_history(b, records, blocks, names, tables)
     print("history blocks:", len(blocks), "| assigned:", len(hist),
           "| with team evidence:", sum(1 for _, ev in hist.values() if ev == "team"))
+    orphans = claim_orphan_blocks(b, records, blocks, hist, [u for u in vals if u not in created], names, tables)
+    hist.update(orphans)
+    print("orphan blocks claimed by unflagged patch players:", len(orphans))
     for u, o in out.items():
         if int(u) in hist:
             j, ev = hist[int(u)]

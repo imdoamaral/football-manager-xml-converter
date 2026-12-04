@@ -532,3 +532,21 @@ attributes. Raw records dump: scratchpad dump_raw.py / gen_flag.py (session scri
 - **Favourite / disliked persons empty** (Borriello → van Basten, Zivkovic → 7582264 / 7581170, Sanna →
   Gian Piero Ventura): targets outside the file and absent in FM24 → the cross-country pending item.
 
+
+## Base persons the rebuild missed (2026-12-04)
+User report: Giacomo Modica (706627) and Antonino Piazza (2418) imported under their FM21 ids (promoted, not
+re-created) with failed changes (Modica: Pacl deletes; Piazza: whole player history).
+- **Save rtype 3** (Modica, Ivano Bonetti; 44 records in the save): a player with a staff job too. Same layout as
+  rtype 2 (checked: CA/PA, height, weight, attributes match the patch). The reader decoded only rtype 2 as player
+  and the rebuild took only rtype 1/2 → now rtype 3 counts as a player everywhere.
+- **Re-keyed by the game** (Piazza): the mod changes his person type; at game start FM21 gave him a new uid with
+  high word 0xFFFFFF (72057594021151754). Only one such person in the save; matched back by birth date.
+- **Unflagged history owners**: Piazza's record has no "has history" flag, so his block (221) was left unowned.
+  New second pass `claim_orphan_blocks` gives an unowned block to a patch player without history when the first
+  season fits the real age, the match is unique, and either (1) position: the block's direct neighbours belong
+  to the persons just before / after him in index order, or (2) team: the last season is at his contract team.
+  Position wins (2 Crotone squad-mates also passed the team test for block 221). Claimed 5: Piazza (position;
+  Torino 1994, Fasano, Carpi, Crotone 1997-2000 = the FM21 editor), Rebecchi, Rigoni, Bocchetti, Mertens (team).
+- Italy: 1,230 re-created persons (was 1,227). Ids are allocated in uid order, so most new ids shifted; harmless
+  because every import starts from an empty database.
+- Still promoted under the FM21 id: 3 base persons not in the save (14437, 14433, 832912) and the rtype 5 stubs.
