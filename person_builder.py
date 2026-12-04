@@ -84,7 +84,8 @@ class Builder:
     # row by its full current state (olvl), like the mod does
     def history_row(self, row, yror):
         state = {"year": 1900, "yror": 0, "clid": None, "onln": False, "ytht": False,
-                 "apps": 0, "gols": 0, "divi": None, "join": None, "leav": None}
+                 "apps": 0, "gols": 0, "divi": None, "join": None, "leav": None,
+                 "cash": None}
 
         def olvl():
             return (['<record id="olvl">', f'\t<integer id="year" value="{state["year"]}"/>',
@@ -94,7 +95,9 @@ class Builder:
                     + [f'\t<boolean id="onln" value="{str(state["onln"]).lower()}"/>',
                        f'\t<boolean id="ytht" value="{str(state["ytht"]).lower()}"/>',
                        f'\t<unsigned id="apps" value="{state["apps"]}"/>',
-                       f'\t<unsigned id="gols" value="{state["gols"]}"/>', '\t<null id="cash"/>']
+                       f'\t<unsigned id="gols" value="{state["gols"]}"/>',
+                       '\t<null id="cash"/>' if state["cash"] is None else
+                       f'\t<integer id="cash" value="{state["cash"]}"/>']
                     + (['\t<null id="divi"/>'] if state["divi"] is None else
                        ['\t<record id="divi">', f'\t\t<integer id="competition" value="{state["divi"]}"/>', '\t</record>'])
                     + ['\t<null id="info"/>', '\t<integer id="hsfl" value="0"/>',
@@ -118,6 +121,10 @@ class Builder:
         # set of the row failed with it (year left at 1900)
         if row["apps"] and row["apps"] != 255:
             set_col("apps", [f'<integer id="value" value="{row["apps"]}"/>'], "apps", row["apps"])
+        # transfer fee: column "cash", stored value as in the save (-1 = none), on the row of the club the
+        # player left (FM24 editor sample dybala_valor_estimado_valor_transf.xml: 857,465 shown as €1,000,000)
+        if row.get("cash", -1) > 0:
+            set_col("cash", [f'<integer id="value" value="{row["cash"]}"/>'], "cash", row["cash"])
         if row["goals"] and row["goals"] != 255:
             set_col("gols", [f'<integer id="value" value="{row["goals"]}"/>'], "gols", row["goals"])
         if row["flag"] & 1:
