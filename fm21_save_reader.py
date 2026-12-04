@@ -480,7 +480,13 @@ def read_history(save_path):
             rows.append({"year": struct.unpack_from("<H", dt, p)[0], "flag": dt[p + 4], "apps": dt[p + 5],
                          "goals": dt[p + 6], "cash": struct.unpack_from("<i", dt, p + 7)[0],
                          "Ttea": struct.unpack_from("<I", dt, p + 11)[0],
-                         "competition": struct.unpack_from("<i", dt, p + 19)[0]})
+                         "competition": struct.unpack_from("<i", dt, p + 19)[0],
+                         # +27 = order within the year (yror: 0 alone, 1, 2... when the year has several
+                         # rows - FM21 editor, Kolousek/Samuel); +28/+32 join/leaving date (day of year,
+                         # real year; (1, 1900) = none), not written yet (FM24 column id unknown)
+                         "order": dt[p + 27],
+                         "join": to_date(*struct.unpack_from("<HH", dt, p + 28)),
+                         "leave": to_date(*struct.unpack_from("<HH", dt, p + 32))})
         blocks.append(rows)
     return blocks
 
@@ -506,49 +512,67 @@ def align_history(b, records, blocks, names, tables):
             return 0.0
         y1 = max(x["year"] for x in rows)
         s = 0.0
-        if dob:
-            s += -6.0 if min(x["year"] for x in rows) < dob + 13 else 0.5
+        years = [x["year"] for x in rows if x["year"] > 1900]  # 1900 = no year (Music's first row)
+        if dob and years:
+            # youth rows start as early as 12 (Zambrotta, Bari 1989, born 1977)
+            s += -6.0 if min(years) < dob + 10 else 0.5
         if team and team in {x["Ttea"] for x in rows if x["year"] == y1}:
             s += 3.0
         if {x["Ttea"] for x in rows} & clubs:
             s += 2.0
         return s
 
+    # Banded alignment (2026-12-04): a flagged person may own no block (empty history) AND a block may
+    # belong to no flagged person (the flag misses some owners: Samuel's block sits 3 blocks after his
+    # position, the old one-sided version gave him another player's career). Person skip: free; block
+    # skip: BLOCK_SKIP; match: score(). Offset k = person index - block index, kept within a band.
     n_p, n_b = len(flagged), len(blocks)
-    skips = n_p - n_b
-    if skips < 0:
-        return {}
+    lo, hi = -BAND, n_p - n_b + BAND
+    width = hi - lo + 1
     neg = float("-inf")
-    prev = [neg] * (skips + 1)
-    prev[0] = 0.0
+    prev = [neg] * width
+    for k in range(lo, 1):                       # i = 0: the first -k blocks unowned
+        if -k <= n_b:
+            prev[k - lo] = k * BLOCK_SKIP
     back = []
     for i in range(1, n_p + 1):
-        cur, bk = [neg] * (skips + 1), bytearray(skips + 1)
-        for dd in range(skips + 1):
-            j = i - dd
+        cur, bk = [neg] * width, bytearray(width)
+        for x in range(width):
+            j = i - (x + lo)
             if j < 0 or j > n_b:
                 continue
-            if dd and prev[dd - 1] > cur[dd]:
-                cur[dd], bk[dd] = prev[dd - 1], 1          # person i has an empty history
-            if j and prev[dd] > neg:
-                v = prev[dd] + score(i - 1, j - 1)
-                if v > cur[dd]:
-                    cur[dd], bk[dd] = v, 2                 # person i owns block j
+            if x > 0 and prev[x - 1] > cur[x]:   # person i: no block (from (i-1, j), offset k-1)
+                cur[x], bk[x] = prev[x - 1], 1
+            if j and prev[x] > neg:              # person i owns block j
+                v = prev[x] + score(i - 1, j - 1)
+                if v > cur[x]:
+                    cur[x], bk[x] = v, 2
+        for x in range(width - 2, -1, -1):       # block j unowned (from (i, j-1), offset k+1)
+            j = i - (x + lo)
+            if 0 < j <= n_b and cur[x + 1] - BLOCK_SKIP > cur[x]:
+                cur[x], bk[x] = cur[x + 1] - BLOCK_SKIP, 3
         back.append(bk)
         prev = cur
-    out, i, dd = {}, n_p, skips
+    out, i, x = {}, n_p, (n_p - n_b) - lo
     while i > 0:
-        step = back[i - 1][dd]
+        step = back[i - 1][x]
         if step == 2:
-            j = i - dd - 1
+            j = i - (x + lo) - 1
             sc = score(i - 1, j)
             out[flagged[i - 1]] = (j, "team" if sc >= 2.5 else "order only")
+            i -= 1
         elif step == 1:
-            dd -= 1
+            x -= 1
+            i -= 1
+        elif step == 3:
+            x += 1
         else:
             break
-        i -= 1
     return out
+
+
+BAND = 300
+BLOCK_SKIP = 1.0
 
 
 def main():

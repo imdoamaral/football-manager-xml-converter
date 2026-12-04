@@ -167,8 +167,12 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
          person Giannini comes from the patch (see the list-merge rule in findings, "User test 2026-11-30").
          Rebuild with `--uids 8590222060456155507,53828825133301,86809879006964`.
       3. DONE 2026-11-30: convert_to_fm24.py re-creates all 1,227 Italian base persons alive in the save (see
-         "Persons — hybrid strategy" item 0). NEXT: full Italy import + merge + game test by the user (check Totti:
-         nationality info, Giannini favourite; Montella; a staff member; squads of 2-3 big clubs; old-id duplicates).
+         "Persons — hybrid strategy" item 0). Full import test 2026-12-04: errors reported one per type and fixed
+         (findings "Full Italy import test"): history 255/yror/alignment (Samuel), favourite persons absent in FM24.
+         The FM24 editor renumbers created persons (editor id ≠ ours; use the name to find them).
+         OPEN: FM24 editor sample needed for (a) a second-nation (PNRs) row added + nation set, (b) a history row
+         "Data de chegada" set — then fix PNRs (mod-created persons too) and write join/leaving dates (no +3 shift).
+         User question pending: what "Itália criada com 25/25 erros" means; editor crashed once while browsing.
       4. Optional save-diff test (user edits distinctive values in the FM21 editor, starts a game, saves; diff vs v5)
          for what is still not located: preferred number (Ppsq; comes from the patch where the mod sets it), staff job
          preferences (PP*), coaching attacking/defending/mental/tactical offsets (mostly game-generated anyway:
