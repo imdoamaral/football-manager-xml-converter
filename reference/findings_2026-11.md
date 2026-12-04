@@ -434,8 +434,11 @@ date one day back):
 - **PNRs**: add (lsop 0), then set column `nati` (Nnat + DBID). FM24 olvl = `<integer id="ntin" value="80"/>` +
   `<null id="nation"/>`: the FM21 tag `info` is `ntin` in FM24 and a blank FM24 row starts at 80 ("Elegível";
   FM21 blank = 0). The mod's sets carried olvl info 0 → all failed (Sívori). convert_to_fm24.py now renames
-  info → ntin, blank 0 → 80. The info column id is still unknown, so info is never set: the save's 74 rows
-  with info 0 (= the mod's own rows, FM21 default) and 2 with 85 come out as 80 in FM24.
+  info → ntin, blank 0 → 80. Second sample `dybala_segundo_pais_sem_info.xml`: info column = `ntin` (1853122926),
+  `<integer id="value" value="0"/>`, set BEFORE the nation (olvl ntin 80 / null), then the nation set carries
+  olvl ntin 0. The converter does the same for the mod's sets on blank rows (FM21 blank = 0 "Sem informação",
+  kept: 58 rows of mod-created persons); re-created persons get ntin from the save (extra byte: 126 × 80,
+  17 × 0, 2 × 85). User: for a player already declared for a nation the second-nation info hardly matters.
 - **Plhs dates**: columns `join` (1785686382) and `leav` (1818583414), `<date id="value">` with the REAL date
   (Dybala 2022, FM24 base era); olvl lists `join` / `leaving`. The mod never sets them; person_builder.py
   writes them from the save (+28/+32), convert_to_fm24.py does not shift Plhs dates. Italy: 272 join / 248 leaving.

@@ -170,8 +170,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
          "Persons — hybrid strategy" item 0). Full import test 2026-12-04: errors reported one per type and fixed
          (findings "Full Italy import test"): history 255/yror/alignment (Samuel), favourite persons absent in FM24.
          The FM24 editor renumbers created persons (editor id ≠ ours; use the name to find them).
-         2026-12-04 (FM24 sample, Dybala): PNRs olvl "info" → "ntin", blank FM24 row = 80 (all persons); PNRs of
-         re-created persons from the save; history join/leaving dates written (columns join/leav, real dates, no
+         2026-12-04 (FM24 sample, Dybala): PNRs olvl "info" → "ntin" (blank FM24 row = 80; column ntin set to the
+         FM21 value, 0 on the mod's rows); PNRs of re-created persons from the save; history join/leaving dates written (columns join/leav, real dates, no
          shift). Re-import pending. "Itália 25/25 erros" = changes to the Italy nation record (same id: ignore).
       4. Optional save-diff test (user edits distinctive values in the FM21 editor, starts a game, saves; diff vs v5)
          for what is still not located: preferred number (Ppsq; comes from the patch where the mod sets it), staff job
