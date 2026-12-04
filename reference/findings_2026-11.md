@@ -66,6 +66,10 @@ Candela after the shift: DOB 1995, contract end 2027, joined 2018.
 The mod deletes FM21 entries row by row (olvl = leve, Pers, perm, rrea, rnsp); FM24 entries differ or are new
 (Juventus favourite Ronaldo, eid 735216, leve 75, is FM24-only). → Cfvp/Cdsp lists where the mod deletes entries are
 cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sample needed.
+**Reverted 2026-12-04** (user, Bologna): the clear also wiped the FM21 rows the mod keeps and made the mod's
+edit fail ("Entrada editada → Não"); the mod never clears these lists (Italy: 140 deletes, 1 edit, 0 adds).
+Now converted row by row: deletes/edits succeed where FM24 has the FM21 row; FM24-only rows by hand. Option of
+reading club lists from the save and rewriting them rejected by the user (unnecessary).
 
 ## Legends (Clgl) / icons (CIcl)
 - Same row format in FM21/FM24 (stage_name, ratio, rrea, cnst, stid = person uid). Records keep `is_client_field`.

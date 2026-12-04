@@ -234,30 +234,14 @@ def plan_history_clears(path):
     return {u for u, s in ops.items() if "3" not in s and "2" not in s and s & {"0", "4"}}
 
 
-# Club relation lists cleared instead of deleted row by row: FM24's entries are modern-era
-# people (e.g. Cristiano Ronaldo as Juventus favourite, absent from FM21) on another scale
-# (FM21 leve 5 vs FM24 leve 75), so the mod's FM21 deletes cannot match.
 LEGEND_PROPS = {
     "1131177836",   # Clgl — club legends
     "1128883052",   # CIcl — club icons
 }
 
-CLUB_CLEAR_PROPS = {
-    "1130788464",   # Cfvp — favourite persons
-    "1130656624",   # Cdsp — disliked persons
-}
-
-
-def plan_club_clears(path):
-    """(club uid, prop) lists where the mod deletes entries without clearing first."""
-    ops = {}
-    for blob in stream_records(path):
-        pm = PROP_RE.search(blob)
-        if not pm or pm.group(1) not in CLUB_CLEAR_PROPS:
-            continue
-        key = (int(UID_LINE_RE.search(blob).group(2)), pm.group(1))
-        ops.setdefault(key, set()).add(lsop_of(blob))
-    return {k for k, s in ops.items() if "2" in s and "3" not in s}
+# Club favourite / disliked persons (Cfvp / Cdsp): the mod's row deletes are converted row by row like any
+# list op (user decision 2026-12-04). They were once replaced by a clear of the whole list, which also wiped
+# the FM21 rows the mod keeps and broke the mod's edits (Bologna). Deletes of FM24-only rows: by hand.
 
 
 def clear_record(uid, prop, rtype="1"):
@@ -376,18 +360,6 @@ def convert(blob):
             prefix = clear + "\n"
         elif lsop == "2":
             stats["deletes_dropped"] += 1
-            return None
-    if (src_uid, prop) in CLUB_CLEARS:
-        if (src_uid, prop) not in cleared:
-            cleared.add((src_uid, prop))
-            stats["club_clears"] += 1
-            clear = clear_record(src_uid, prop, rtype="3")
-            if lsop == "2":
-                stats["club_deletes_dropped"] += 1
-                return clear
-            prefix = clear + "\n"
-        elif lsop == "2":
-            stats["club_deletes_dropped"] += 1
             return None
     if lsop == "3":
         cleared.add((src_uid, prop))
@@ -1054,7 +1026,6 @@ NAT_CODES = learn_nation_codes(INPUT_PATH)
 promoted = set()
 
 CLEAR_UIDS = plan_history_clears(INPUT_PATH) - set(REBUILD)
-CLUB_CLEARS = plan_club_clears(INPUT_PATH)
 
 records_written = 0
 # Every creation record (ADDR) goes to the top of the file: a person's relation rows may name another
@@ -1188,5 +1159,3 @@ print(f"Legends/icons: {stats['legend_variants']:,} extra ratio variants of the 
 print(f"Competition history: {stats['chst_variants']:,} FM24-corrected variants of the mod's deletes")
 print(f"Divisions: {len(division_fixes):,} Cdvi set back to the FM21 base division | expected clubs: "
       + ", ".join(f"{k} {v}" for k, v in division_sizes.items()))
-print(f"Club relations: {stats['club_clears']:,} favourite/disliked lists cleared, "
-      f"{stats['club_deletes_dropped']:,} entry deletes dropped")
