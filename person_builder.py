@@ -112,8 +112,9 @@ class Builder:
             state[key] = v
 
         self.rec("Plhs", ['<record id="new_value">', '\t<integer id="lsop" value="0"/>', '</record>'])
-        set_col("clid", ['<record id="value">', f'\t<integer id="Ttea" value="{row["Ttea"]}"/>', '</record>'],
-                "clid", row["Ttea"])
+        if yror:
+            set_col("yror", [f'<integer id="value" value="{yror}"/>'], "yror", yror)
+        set_col("year", [f'<integer id="value" value="{row["year"]}"/>'], "year", row["year"])
         if row["competition"] >= 0:
             set_col("divi", ['<record id="value">', f'\t<integer id="competition" value="{row["competition"]}"/>',
                              '</record>'], "divi", row["competition"])
@@ -137,10 +138,11 @@ class Builder:
             d = row.get(key)
             if d and not d.startswith("1900"):
                 set_col(col, [date_xml("value", d)], col, d)
-        if yror:
-            set_col("yror", [f'<integer id="value" value="{yror}"/>'], "yror", yror)
-        set_col("year", [f'<integer id="value" value="{row["year"]}"/>'], "year", row["year"])  # last: the
-        # year is what makes the row unique while the next blank row is added
+        # club LAST (2026-12-04): a club absent in FM24 (Colasante: Nuova Avezzano 1109) fails its set, and
+        # every later set of the row failed with it (olvl names the club) - row left at 1900, empty. Year (and
+        # order) first: (year, yror) keeps the row unique while the other columns are set
+        set_col("clid", ['<record id="value">', f'\t<integer id="Ttea" value="{row["Ttea"]}"/>', '</record>'],
+                "clid", row["Ttea"])
 
 
     # list rows (relations, languages): add a blank row, then set each non-default column; every set
