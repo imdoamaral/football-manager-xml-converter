@@ -112,9 +112,11 @@ class Builder:
         if row["competition"] >= 0:
             set_col("divi", ['<record id="value">', f'\t<integer id="competition" value="{row["competition"]}"/>',
                              '</record>'], "divi", row["competition"])
-        if row["apps"]:
+        # 255 = no data in the save (youth rows, Kolousek 1995): a set of 255 failed in FM24 and every later
+        # set of the row failed with it (year left at 1900)
+        if row["apps"] and row["apps"] != 255:
             set_col("apps", [f'<integer id="value" value="{row["apps"]}"/>'], "apps", row["apps"])
-        if row["goals"]:
+        if row["goals"] and row["goals"] != 255:
             set_col("gols", [f'<integer id="value" value="{row["goals"]}"/>'], "gols", row["goals"])
         if row["flag"] & 1:
             set_col("onln", ['<boolean id="value" value="true"/>'], "onln", True)
@@ -300,11 +302,8 @@ def build_person(uid, p):
         if c.get("Pcwg"):
             b.integer("Pcwg", c["Pcwg"])
     rows = (p.get("history") or {}).get("rows") or []
-    seen = {}
-    for row in sorted(rows, key=lambda r: r["year"]):
-        yror = seen.get(row["year"], 0)
-        seen[row["year"]] = yror + 1
-        b.history_row(row, yror)
+    for row in rows:  # save order; yror as stored (0 alone, 1, 2... for several rows in a year)
+        b.history_row(row, row.get("order", 0))
     return b.out
 
 

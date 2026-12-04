@@ -786,7 +786,27 @@ def plan_rebuild(path):
     for n, u in enumerate(chosen):
         hi = random.Random(u).randint(1, 0x7FFFFFFF)
         REBUILD[u] = (hi << 32) | (base + n)
+    CREATED_HERE.update(created)
     return save, {u: recs[u] for u in chosen}
+
+
+CREATED_HERE = set()    # persons created (ADDR) in this file
+
+
+def person_missing(uid):
+    """True for a person reference FM24 cannot resolve after this import: an FM21-base person in the
+    2,000,040,000-2,000,070,000 range (absent in FM24 under that id; the -60238 formula is only checked
+    for the persons in ID_OVERRIDE's country) that this file does not re-create, or a mod-created person
+    this file does not create (Thuram's favourite person Tigana, 2000066834, left an empty row)."""
+    if uid in REBUILD or uid in CREATED_HERE:
+        return False
+    eid = uid & LOW32
+    if uid % MULT:
+        return True
+    if not PROBLEMATIC_LOW <= eid <= PROBLEMATIC_HIGH:
+        return False
+    # verified in the FM24 editor: remapped (value) or present under the same id (Finocchiaro)
+    return not (ID_OVERRIDE.get(eid) is not None or eid == 2000045875)
 
 
 def _cell_value(xml):
@@ -844,6 +864,10 @@ def rebuild_records(old, p, blobs):
     """FM21-format records re-creating base person `old` under REBUILD[old] (converted afterwards)."""
     from person_builder import Builder, build_person, REL_COLUMN
     new = REBUILD[old]
+    rel = [x for x in p.get("relations") or []
+           if not (x["list"] in ("Pfvp", "Pdsp") and isinstance(x["target"], int) and person_missing(x["target"]))]
+    stats["rebuild_rows_missing_person"] += len(p.get("relations") or []) - len(rel)
+    p = dict(p, relations=rel)
     out = build_person(new, p)
     written = {fourcc_name(m.group(1)) for r in out for m in [PROP_RE.search(r)] if m}
     by_prop = {}
@@ -859,6 +883,9 @@ def rebuild_records(old, p, blobs):
             have = {x["target"] for x in p.get("relations") or [] if x["list"] == prop} if prop != "PElg" \
                 else {x["lang"] for x in p.get("languages") or []}
             for row in patch_list_rows(pb, prop):
+                if key == "pers" and row.get(key) is not None and person_missing(row[key]):
+                    stats["rebuild_rows_missing_person"] += 1
+                    continue
                 if row.get(key) is not None and row[key] not in have:
                     extra.list_row(prop, row)
                     stats["rebuild_list_rows"] += 1
@@ -939,7 +966,12 @@ if REBUILD:
     ids = sorted(u & LOW32 for u in REBUILD.values())
     print(f"Re-created FM21-base persons: {len(REBUILD):,} (new ids {ids[0]}-{ids[-1]}) | mod records added: "
           f"{stats['rebuild_scalars']:,} scalars, {stats['rebuild_list_rows']:,} list rows missing from the save, "
-          f"{stats['rebuild_list_ops']:,} other list ops")
+          f"{stats['rebuild_list_ops']:,} other list ops; {stats['rebuild_rows_missing_person']:,} favourite/"
+          f"disliked person rows dropped (person not in FM24 after this import)")
+    order_only = [old for old in REBUILD if (SAVE[str(old)].get("history") or {}).get("evidence") == "order only"]
+    if order_only:
+        print(f"  history matched by order only (no club evidence; spot-check): {len(order_only)} persons — "
+              + ", ".join(sorted(f"{SAVE[str(u)].get('Psna')}" for u in order_only)))
     map_path = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_new_ids.csv")
     with open(map_path, "w", encoding="utf-8") as f:
         f.write("old_uid;old_id;new_uid;new_id;name\n")

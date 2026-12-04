@@ -381,3 +381,28 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   generates unset staff attributes at start** (like the trained-in rows). The DB-set ones in the save: raw exact;
   CA-balanced ones off by up to +1 (NDde 15/14, NDja 15/14, NDjp 14/13; NDmm/NDmo/NDtk exact). A database-0 attribute
   cannot be told apart from a generated one in the save, so coaching attacking etc. cannot be located through him.
+
+### Full Italy import test (user, 2026-12-04) and fixes
+- **The FM24 editor renumbers created persons** in import order from its next free id (base FM24: 2002042189):
+  editor 2002042189 = Mero, 2002042190 = Sívori, 2002042195 = Thuram, 2002042224 = Kolousek - our ids
+  (NEW_ID_BASE) are not kept. Clubs/competitions keep their ids (nothing of ours creates clubs).
+- Kolousek history (3 failures): first row stayed year 1900 - the save holds apps/goals 255 (= no data) on youth
+  rows; the set of 255 failed in FM24 and every later set of that row with it. Now 255 is not written. Order (yror)
+  is byte +27 of the pl_hist row (0 alone, 1/2 for two rows in a year, FM21 editor); was computed 0/1. Bytes +28/+32
+  = join/leaving dates (day of year, real year; Kolousek 1/7/1995, Sparta 1/9/2000 as in the FM21 editor) - read
+  but not written: the FM24 column id for them is unknown (no editor sample) and history dates must NOT get the
+  +3 shift.
+- Samuel's history was another player's (Lanús, Racing, Deportivo): the alignment assumed every block belongs to
+  a flagged person; some owners are not flagged, so blocks drifted (Samuel's block 1254 sat 3 after his position).
+  align_history is now a banded two-sided alignment (person without block: free; block without person: -1).
+  Also the age check ignores year-1900 rows and allows rows from age 10 (Zambrotta at Bari aged 12). Result:
+  5,841/6,251 blocks with club evidence (was 5,112); Italy rebuilt players matched by order only: 49 (was 172) -
+  listed by convert_to_fm24.py for spot checks. Checked: Samuel, Montella, Totti, Zambrotta, Music, Schopp
+  (Sturm Graz / Hamburg 1996-97).
+- Thuram's favourite person row was empty (reason "Progenitor" = FM24 blank-row default): the target, Tigana
+  2000066834, is in the 2,000,040,000-2,000,070,000 range - absent in FM24 and not re-created in this file. Rows to
+  such persons (and to mod-created persons this file does not create) are now dropped (person_missing; Italy: 10).
+- Sívori's second nation (PNRs) row stayed empty with info "Elegível para país": the FM24 blank PNRs row does not
+  have info 0, so the mod's set (olvl info 0) cannot match. Same for every PNRs row the mod adds. Needs an FM24
+  editor sample (add a second nation row, save as XML). In the save, PNRs relations hold the nation and the info
+  code in "extra" (Samuel Spain 80, Sívori Argentina 0 = "Sem informação").
