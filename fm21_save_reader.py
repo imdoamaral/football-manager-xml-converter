@@ -29,6 +29,8 @@ import sys
 import datetime
 from collections import Counter, defaultdict
 
+MULT = 2 ** 32 + 1
+
 try:
     import zstandard
 except ImportError:
@@ -651,6 +653,20 @@ def main():
     path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_persons.json")
     json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print(f"written {path}: {len(out)} persons, {missing} not in the save")
+
+    # record type in the save of every person a relation names (save relations + the patch's Pers cells):
+    # 16 = deleted, 5 = stub without data, absent = not in the save. convert_to_fm24.py drops relation rows
+    # to those (Behrami's favourite persons included two deleted ones → empty "Progenitor" rows in FM24)
+    refs = {x["target"] for o in out.values() for x in o.get("relations") or []
+            if x["list"] in ("Pfvp", "Pdsp") and isinstance(x["target"], int)}
+    xml = open(xml_path, encoding="utf-8").read()
+    refs |= {int(v) * MULT if k == "integer" else int(v)
+             for k, v in re.findall(r'<(integer|large) id="Pers" value="(\d+)"', xml)}
+    status = {str(u): (b[records[u][0]] if u in records else None) for u in refs}
+    spath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_ref_status.json")
+    json.dump(status, open(spath, "w", encoding="utf-8"))
+    print(f"written {spath}: {len(status)} referenced persons,",
+          dict(Counter(status.values())))
 
     # validation against the patch values of mod-created persons
     stat = Counter()

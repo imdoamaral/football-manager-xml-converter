@@ -484,3 +484,20 @@ the start). Fields that differ between the two saves are drawn at start (a coinc
 1–20 field; a third save → 1/400). The same diff covers wages, squad numbers, appearance and staff
 attributes. Raw records dump: scratchpad dump_raw.py / gen_flag.py (session scripts).
 
+## Import errors, round 2 (user, 2026-12-04)
+- **Favourite persons left empty ("Progenitor", 100, no person)** — Armenia → Aldo Spinelli (705176), Cacia →
+  Mario Beretta (3803643), Ibrahimovic → Marco van Basten (852152), Behrami (5 targets outside the file, two of
+  them DELETED in FM21). Targets are FM21-base persons outside the Italy file. fm21_save_reader.py now writes
+  `output/fm21/<country>_save_ref_status.json` (save record type of every person a relation names: Italy 994
+  → 16 deleted 150, 5 stub 20, absent 6, alive 818); convert_to_fm24.py drops rows to non-alive targets
+  (170 rows dropped, was 10). Alive targets that still fail (Spinelli, Beretta, van Basten) → probably
+  absent in FM24 (inactive persons removed by SI?) — ids to check in the FM24 editor.
+- **Modena affiliations, "Entrada apagada" failed**: the mod only deletes FM21 rows; the Feyenoord row
+  (15/10/2020) differs in FM24 (end 30/6/2023, probability 25) → olvl mismatch. Same class as other FM24-
+  corrected rows: delete by hand. FM24-only rows (2022 dates, Atalanta…) are manual too. Low priority.
+- **Serie B history delete failed**: the 2020 season (playoff winner corrected in FM24), already in the
+  checklist; `--auto-deletes` generates the FM24 variant.
+- **Reggina, every league-history delete failed**: the FM24 club 1165 ("Reggina 1914") has NO league history
+  at all (refounded club); the mod's deletes (2002–2020) find nothing. Harmless; the pre-2002 history the mod
+  keeps in FM21 is missing in FM24 (optional: restore it).
+
