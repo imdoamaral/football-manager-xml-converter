@@ -147,9 +147,10 @@ class Builder:
         "Pdsp": [("leve", "leve", "int", 100), ("pers", "pers", "Pers", None), ("perm", "perm", "bool", False)],
         "Phgc": [("hgty", "hgty", "int", 1), ("club", "club", "Cclu", None)],
         "Phgn": [("hgty", "hgty", "int", 1), ("nati", "nation", "Nnat", None)],
-        # second nations: only the nation is set. FM21 olvl tag "info" (blank 0) is "ntin" in FM24 (blank 80):
-        # convert_to_fm24.py renames it; info itself is never set (its FM24 column id is not known)
-        "PNRs": [("info", "info", "int", 0), ("nati", "nation", "Nnat", None)],
+        # second nations, written in the FM24 form (FM24 editor samples, Dybala): nationality info column
+        # "ntin", blank row 80 ("Elegível"); FM21 called it "info" with blank 0 (convert_to_fm24.py renames
+        # the mod's records)
+        "PNRs": [("ntin", "ntin", "int", 80), ("nati", "nation", "Nnat", None)],
         "PElg": [("lang", "lang", "lang", None), ("prof", "prof", "int", 10), ("csln", "csln", "bool", False),
                  ("proe", "proe", "int", 2)],
     }
@@ -213,7 +214,7 @@ def relation_rows(p):
             continue
         row = {REL_COLUMN[prop]: x["target"]}
         if prop == "PNRs":
-            pass                    # extra = info code (80 eligible, 0 no info, 85 ?); FM24 blank row = 80
+            row["ntin"] = x["extra"]  # nationality info: 80 eligible, 0 no info (the mod's rows), 85
         elif prop in ("Phgc", "Phgn"):
             row["hgty"] = x["level"]
         else:

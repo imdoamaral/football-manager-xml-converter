@@ -79,6 +79,7 @@ LOW32     = 0xFFFFFFFF
 ADDR_PROP = "1094992978"   # FourCC 'ADDR'
 PLHS_PROP = "1349281907"   # FourCC 'Plhs' — player league history
 PNRS_PROP = "1347310195"   # FourCC 'PNRs' — person second nations
+NTIN_COL  = "1853122926"   # FourCC 'ntin' — PNRs nationality-info column (FM24)
 CLHS_PROP = "1131178099"   # FourCC 'Clhs' — club league history (year = season END year)
 
 IS_CLIENT  = '<boolean id="is_client_field" value="true"/>'
@@ -349,10 +350,21 @@ def convert(blob):
 
     if prop == PNRS_PROP:
         # second nations: the FM21 column "info" is "ntin" in FM24, and a blank FM24 row starts at ntin 80
-        # ("Elegível", FM21 blank = 0) - editor sample anexos-claude/dybala_segunda_pais_historial.xml
-        tail = re.sub(r'<integer id="info" value="0"/>(\s*<null id="nation"/>)',
-                      r'<integer id="ntin" value="80"/>\1', tail)
+        # ("Elegível", FM21 blank = 0) - editor samples anexos-claude/dybala_segunda_pais_historial.xml and
+        # dybala_segundo_pais_sem_info.xml. A set on a blank row (the mod's own rows): first set ntin to 0
+        # ("Sem informação", as the row was in FM21; olvl ntin 80) - the mod's set then matches with ntin 0
+        pnrs_blank = lsop == "1" and re.search(r'<integer id="info" value="0"/>\s*<null id="nation"/>', tail)
         tail = tail.replace('<integer id="info"', '<integer id="ntin"')
+        if pnrs_blank:
+            ntin_set = re.sub(r'(<record id="new_value">\n)(.*?)(\t*<integer id="lsop")',
+                              lambda x: x.group(1) + f'\t\t\t\t<unsigned id="id" value="{NTIN_COL}"/>\n'
+                              '\t\t\t\t<integer id="value" value="0"/>\n' + x.group(3), head + tail, count=1,
+                              flags=re.S)
+            ntin_set = ntin_set.replace('<integer id="ntin" value="0"/>', '<integer id="ntin" value="80"/>', 1)
+            ntin_set = re.sub(r'db_random_id" value="\d+"',
+                              f'db_random_id" value="{random.randint(1, 999_999_999)}"', ntin_set)
+            prefix += ntin_set + "\n"
+            stats["pnrs_ntin0"] += 1
         stats["pnrs"] += 1
 
     rt = RTYPE_RE.search(blob)
@@ -843,8 +855,12 @@ def patch_list_rows(blobs, prop):
     rows = []
     for blob in blobs:
         lsop = lsop_of(blob)
+        if prop == "PNRs":          # the mod's records are FM21: column "info", blank row 0
+            blob = blob.replace('<integer id="info"', '<integer id="ntin"')
         if lsop == "0":
             rows.append({c: d for c, _, _, d in schema})
+            if prop == "PNRs":
+                rows[-1]["ntin"] = 0
         elif lsop == "3":
             rows = []
         elif lsop in ("1", "2"):
