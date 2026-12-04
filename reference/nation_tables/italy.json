@@ -1,9 +1,57 @@
 {
   "_source": "FM24 editor, Italy (776) > Transferências e Contratos > Valores de Transferência / Valores Salariais Semanais, euro amounts as displayed (user screenshots 2026-12-04). Row index = reputation band (0 = 1-10 … 19 = 191-200). Stored value = round(euro / rate); rate from the editor sample anexos-claude/italy_salario_transf.xml (100,000,004 € shown for stored 85,746,464); every euro amount maps to exactly one stored value and the sample's four stored values (214, 85746464, 21, 857464) match.",
   "nation": 776,
-  "rate_euro_per_stored": [100000004, 85746464],
-  "NTRv": [250, 499, 999, 3000, 5000, 14999, 29999, 50000, 99999, 199999, 300000, 749999, 2499999, 5500000,
-           12000000, 25000001, 50000002, 65000000, 74999998, 100000004],
-  "NWGv": [24, 49, 99, 125, 149, 300, 450, 549, 999, 1399, 3000, 6499, 15999, 35000, 62499, 114999, 175000,
-           250000, 500000, 999999]
+  "rate_euro_per_stored": [
+    100000004,
+    85746464
+  ],
+  "NTRv": [
+    250,
+    499,
+    999,
+    3000,
+    5000,
+    14999,
+    29999,
+    50000,
+    99999,
+    199999,
+    300000,
+    749999,
+    2499999,
+    5500000,
+    12000000,
+    25000001,
+    50000002,
+    65000000,
+    74999998,
+    100000004
+  ],
+  "NWGv": [
+    24,
+    49,
+    99,
+    125,
+    149,
+    300,
+    450,
+    549,
+    999,
+    1399,
+    3000,
+    6499,
+    15999,
+    35000,
+    62499,
+    114999,
+    175000,
+    250000,
+    500000,
+    999999
+  ],
+  "stored_overrides": {
+    "NTRv:17": 55735200,
+    "NTRv:18": 64309844
+  },
+  "_overrides": "Amounts that match two stored values, settled by the FM24 import 2026-12-04: NTRv:17 (171-180, 65,000,000 €) 55735199 failed → 55735200; NTRv:18 (181-190, 74,999,998 €) 64309844 succeeded."
 }

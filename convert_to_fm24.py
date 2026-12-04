@@ -295,17 +295,26 @@ NATION_TABLE_STATE = {}   # (nation uid, prop, repu) → current stored value
 
 
 def _nation_tables():
+    """(nation, prop, repu) -> candidate stored values. The editor shows round(stored x rate) euros and the rate
+    is only known to ~6e-9 (from one 9-digit sample value), so a large amount can match two stored values
+    (Italy 171-180: 65,000,000 = 55735199 or 55735200; the first failed in FM24 → override)."""
     path = os.path.join(BASE_DIR, "reference", "nation_tables", f"{TARGET}.json")
     if not os.path.exists(path):
         return {}
     d = json.load(open(path, encoding="utf-8"))
     num, den = d["rate_euro_per_stored"]
+    rates = ((num - 0.5) / den, num / den, (num + 0.5) / den)
+    over = d.get("stored_overrides") or {}
     out = {}
     for name in ("NTRv", "NWGv"):
         for repu, euro in enumerate(d.get(name) or []):
-            s = round(euro * den / num)
-            assert round(s * num / den) == euro, (name, repu, euro)
-            out[(d["nation"], name, repu)] = s
+            if f"{name}:{repu}" in over:
+                out[(d["nation"], name, repu)] = [over[f"{name}:{repu}"]]
+                continue
+            mid = euro * den / num
+            cands = [s for s in range(int(mid) - 3, int(mid) + 4) if any(round(s * r) == euro for r in rates)]
+            assert cands, (name, repu, euro)
+            out[(d["nation"], name, repu)] = cands
     return out
 
 
@@ -313,6 +322,8 @@ NATION_TABLE_FM24 = _nation_tables()
 
 
 def nation_table_record(blob, prop):
+    """→ the record, or several copies when the FM24 value is ambiguous (one olvl per candidate: only the
+    matching one succeeds, the others show as failed in the editor log)."""
     name = NATION_TABLE_PROPS[prop]
     blob = blob.replace('<integer id="database_table_type" value="9"/>',
                         '<integer id="database_table_type" value="10"/>', 1)
@@ -323,16 +334,24 @@ def nation_table_record(blob, prop):
     nation = int(UID_LINE_RE.search(blob).group(2)) & LOW32
     repu = int(m.group(4))
     key = (nation, name, repu)
-    cur = NATION_TABLE_STATE.get(key, NATION_TABLE_FM24.get(key))
-    if cur is None:
+    cands = [NATION_TABLE_STATE[key]] if key in NATION_TABLE_STATE else NATION_TABLE_FM24.get(key)
+    out = blob
+    if not cands:
         stats["nation_table_unknown"] += 1      # no FM24 values for this nation: FM21 olvl kept (will fail)
     else:
-        blob = blob[:m.start(2)] + str(cur) + blob[m.end(2):]
+        copies = []
+        for c in cands:
+            x = blob[:m.start(2)] + str(c) + blob[m.end(2):]
+            if copies:
+                x = re.sub(r'db_random_id" value="\d+"', f'db_random_id" value="{random.randint(1, 999_999_999)}"', x)
+            copies.append(x)
+        out = "\n".join(copies)
         stats["nation_table_sets"] += 1
+        stats["nation_table_ambiguous"] += len(cands) > 1
     new = re.search(r'<integer id="value" value="(\d+)"/>\s*<integer id="lsop"', blob)
     if new:
         NATION_TABLE_STATE[key] = int(new.group(1))
-    return blob
+    return out
 
 
 def convert(blob):
@@ -381,7 +400,7 @@ def convert(blob):
     blob = VERSION_RE.sub(rf'\g<1>{FM24_VERSION}\g<2>', blob)
 
     if prop in NATION_TABLE_PROPS:
-        blob = nation_table_record(blob, prop)
+        return nation_table_record(blob, prop)   # nothing else applies to these records
 
     # problematic-range base persons (record's own uid, and nested uids)
     blob = UID_LINE_RE.sub(lambda m: f'{m.group(1)}{remap_uid(int(m.group(2)))}{m.group(3)}', blob)
