@@ -77,7 +77,7 @@ of every target person/club.
 
 ### Persons — hybrid strategy
 0. **FM21-base persons alive in the FM21 save (record type 1/2)** → RE-CREATED under NEW ids (since 2026-11-30,
-   `plan_rebuild` / `rebuild_records` in convert_to_fm24.py; Italy 1,230 persons, ids 2002042191–2002043420, map in
+   `plan_rebuild` / `rebuild_records` in convert_to_fm24.py; Italy 1,231 persons, ids 2002042191–2002043421, map in
    `output/fm24/<country>_new_ids.csv`). Data = person_builder.py from `output/fm21/<country>_save_persons.json`
    (run `fm21_save_reader.py` first) + the mod's scalar records the builder does not write (PPAR, Ppsq…) + mod list
    rows missing from the save (Giannini) + other lists' adds/sets (PNRs). Every Pers reference to them → new uid,
@@ -148,7 +148,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 - [ ] **CURRENT WORK — Italy: finish and validate (state 2026-12-04)**
       Re-created persons: source = FM21 save `anexos-claude/The 2001 02 DB v5.fm` → `fm21_save_reader.py` →
       `output/fm21/italy_save_persons.json` → `person_builder.py` (via convert_to_fm24.py). New ids from
-      **2002042191** (Italy 2002042191–2002043420; ranges per country in `reference/ids_confirmed.md`). Old FM24
+      **2002042191** (Italy 2002042191–2002043421; ranges per country in `reference/ids_confirmed.md`). Old FM24
       versions are not deleted. Never written: hair length (Phln), wage unless the mod sets it, game-generated
       trained-in rows. "Valor estimado" (PbvE) = 0 for every created player. History of the work, tests and
       fixes: `reference/findings_2026-11.md` (sections from "FM21 save format" on).

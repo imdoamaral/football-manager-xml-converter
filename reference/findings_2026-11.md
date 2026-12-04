@@ -550,3 +550,19 @@ re-created) with failed changes (Modica: Pacl deletes; Piazza: whole player hist
 - Italy: 1,230 re-created persons (was 1,227). Ids are allocated in uid order, so most new ids shifted; harmless
   because every import starts from an empty database.
 - Still promoted under the FM21 id: 3 base persons not in the save (14437, 14433, 832912) and the rtype 5 stubs.
+
+### Round 2 (user report on the 219,980-record import)
+- **Fabio Rossitto (14437)**: also re-keyed by the game, other pattern (17179869183: low word 0xFFFFFFFF).
+  Re-key detection now takes both patterns; his history block is claimed by position (Fontanafredda 1988,
+  Udinese 1989-96, Napoli 1997-98, Fiorentina 1999-2000 = FM21 editor). Re-created: 1,231 persons,
+  2002042191-2002043421.
+- **Maurizio Peccarisi (mod-created, 2000069203; FM24 editor renumbered him 2002043529)**: first row (1998
+  Giulianova, club 1133) left at 1900 / empty: the mod's own ops set the club first and 1133 is absent in FM24
+  (inferred from the result, like Nuova Avezzano). Fix `plan_created_history`: mod-created persons whose save
+  history has team evidence and the same row count as the mod's adds + duplicates get person_builder rows
+  (club last) instead of the mod's Plhs ops. Others keep the mod's ops.
+- **Luigi Turci (14433)** and **Massimo Storgato (832912)**: not in the save at all (no record under any uid,
+  name not found) → still promoted under their FM21/FM24 id (they exist in FM24). Turci's failed changes are
+  the mod's 7 deletes of FM21-only rows 2001-2006 (Cremonese/Sampdoria/Cesena in FM21's version); FM24's own
+  later rows (2002 Sampdoria, 2005 Cesena) stay → manual delete. Storgato: only contract, DOB and one Ncra
+  change, all accepted.

@@ -893,6 +893,30 @@ def plan_rebuild(path):
 CREATED_HERE = set()    # persons created (ADDR) in this file
 
 
+def plan_created_history(path):
+    """Mod-created persons whose history the save holds (team evidence, same row count as the mod's adds +
+    duplicates) → {uid: rows}. Their Plhs ops are replaced by person_builder rows (club set LAST): the mod
+    sets the club first, so a club absent in FM24 left the whole row at 1900 (Peccarisi: Giulianova 1133)."""
+    if not SAVE:
+        return {}
+    adds = {}
+    for blob in stream_records(path):
+        pm = PROP_RE.search(blob)
+        if pm and pm.group(1) == PLHS_PROP:
+            uid = int(UID_LINE_RE.search(blob).group(2))
+            if uid in CREATED_HERE:
+                adds.setdefault(uid, []).append(lsop_of(blob))
+    out = {}
+    for uid, ops in adds.items():
+        h = (SAVE.get(str(uid)) or {}).get("history") or {}
+        rows = h.get("rows") or []
+        if h.get("evidence") == "team" and "3" not in ops and "2" not in ops                 and len(rows) == ops.count("0") + ops.count("4"):
+            out[uid] = rows
+        else:
+            stats["created_history_kept_mod_ops"] += 1
+    return out
+
+
 def person_missing(uid):
     """True for a person reference FM24 cannot resolve after this import: an FM21-base person in the
     2,000,040,000-2,000,070,000 range (absent in FM24 under that id; the -60238 formula is only checked
@@ -1020,6 +1044,8 @@ DROP_NAMES = {"DELE", "Phln"}
 NO_HISTORY = []
 SAVE, REBUILD_RECS = plan_rebuild(INPUT_PATH)
 rebuilt_done = set()
+CREATED_HIST = plan_created_history(INPUT_PATH)
+created_hist_done = set()
 
 PROMOTE = plan_promotions(INPUT_PATH)
 for _u in REBUILD:
@@ -1068,6 +1094,17 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
                     if out is not None:
                         fout.write(out + "\n")
                         records_written += 1
+            continue
+        if src in CREATED_HIST and PROP_RE.search(blob).group(1) == PLHS_PROP:
+            if src not in created_hist_done:
+                created_hist_done.add(src)
+                from person_builder import Builder
+                hb = Builder(src)
+                for row in CREATED_HIST[src]:
+                    hb.history_row(row, row.get("order", 0))
+                for rec in hb.out:
+                    fout.write(convert(rec) + "\n")
+                    records_written += 1
             continue
         if src in PROMOTE and src not in promoted:
             promoted.add(src)
