@@ -81,6 +81,7 @@ ADDR_PROP = "1094992978"   # FourCC 'ADDR'
 PLHS_PROP = "1349281907"   # FourCC 'Plhs' — player league history
 PNRS_PROP = "1347310195"   # FourCC 'PNRs' — person second nations
 NTIN_COL  = "1853122926"   # FourCC 'ntin' — PNRs nationality-info column (FM24)
+PBVE_PROP = "1348630085"   # FourCC 'PbvE' — estimated value ("Valor estimado")
 CLHS_PROP = "1131178099"   # FourCC 'Clhs' — club league history (year = season END year)
 
 IS_CLIENT  = '<boolean id="is_client_field" value="true"/>'
@@ -996,6 +997,25 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
             continue
         fout.write(out + "\n")
         records_written += out.count("\n\t\t<record>") + out.startswith("\t\t<record>")
+    # "Valor estimado" (PbvE) empty for every created PLAYER (user, 2026-12-04): FM24 fills ~610 on persons
+    # created through the patch; new_value 0 with odvl 0 clears it (test: Batistuta OK; without odvl also OK).
+    # Not for promoted persons (they may already exist in FM24 with a real value → odvl mismatch).
+    promoted_uids = {remap_uid(u) for u in promoted}
+    for a in addr_out:
+        if '<unsigned id="dcty" value="2"/>' not in a:
+            continue
+        u = int(UID_LINE_RE.findall(a)[-1][1])
+        if u in promoted_uids:
+            continue
+        fout.write("\n".join([
+            "\t\t<record>", '\t\t\t<integer id="database_table_type" value="1"/>',
+            f'\t\t\t<large id="db_unique_id" value="{u}"/>',
+            f'\t\t\t<unsigned id="property" value="{PBVE_PROP}"/>', '\t\t\t<integer id="new_value" value="0"/>',
+            f'\t\t\t<integer id="version" value="{FM24_VERSION}"/>',
+            f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+            '\t\t\t<integer id="odvl" value="0"/>', "\t\t</record>"]) + "\n")
+        records_written += 1
+        stats["pbve"] += 1
     division_fixes, division_sizes = division_reconciliation(INPUT_PATH)
     for rec in division_fixes:
         fout.write(rec + "\n")
@@ -1009,7 +1029,7 @@ os.remove(BODY_PATH)
 
 print(f"Input  : {INPUT_PATH}")
 print(f"Output : {OUTPUT_PATH}")
-print(f"Records: {records_written:,}  (ADDR {stats['addr']:,}, history ops {stats['plhs']:,}, "
+print(f"Records: {records_written:,}  (ADDR {stats['addr']:,}, estimated value cleared {stats['pbve']:,}, history ops {stats['plhs']:,}, "
       f"references converted {stats['refs']:,}, person dates +{DATE_SHIFT_YEARS}y {stats['dates']:,})")
 print(f"History: {stats['clears']:,} base persons cleared (lsop=3), "
       f"{stats['deletes_dropped']:,} row deletes dropped")

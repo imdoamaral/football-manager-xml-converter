@@ -151,7 +151,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       format notes in `reference/findings_2026-11.md` ("FM21 save format", "FM21 save v5", PPAR/Phln, caps).
       New ids start at **2002042191** (confirmed free in the FM24 editor; shared by all countries, log the ranges in
       `reference/ids_confirmed.md`). The old FM24 versions of re-created persons are NOT deleted (user: the merge only
-      adds what changed). Hair length (Phln) is never written (user decision). "Valor estimado" stays empty (never written).
+      adds what changed). Hair length (Phln) is never written (user decision). "Valor estimado" (PbvE) written as 0 = empty for created players.
       Test `output/fm24/italy_rebuilt_test_fm24_final.xml` (Totti 2002042191, Montella 2002042192) imported OK by the
       user: names, DOB, hair unknown. Regenerated since with caps (Totti 24/5/8/4) and empty positions as 0 — re-import pending.
       Rebuild the test: `python person_builder.py italy --new-id-base 2002042191 --uids 8590222060456155507,53828825133301`
@@ -176,9 +176,9 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
          2026-12-04 user review (Batistuta, Totti, Samuel, Montella) → fixed: all ADDR records at the top of the
          file (relation rows named created persons not created yet: Batistuta → Rui Costa); game-generated
          trained-in rows dropped again (wrong: DOB +19 vs real history years); wage only from the mod's Pcwg
-         (save = game-generated wage; € amounts differ only by exchange rate). OPEN, FM24 editor samples needed:
-         history "Montante da transferência" set (save has it, +7, 247 Italian rows; Samuel Boca 1999) and
-         "Valor estimado" cleared (FM24 shows ~610 € on re-created persons; we never write it).
+         (save = game-generated wage; € amounts differ only by exchange rate). Since (FM24 samples): transfer fee
+         written (Plhs column cash, 246 rows); "Valor estimado" (PbvE) cleared to 0 for every created player
+         (user test OK). Full Italy re-import pending.
       4. Optional save-diff test (user edits distinctive values in the FM21 editor, starts a game, saves; diff vs v5)
          for what is still not located: preferred number (Ppsq; comes from the patch where the mod sets it), staff job
          preferences (PP*), coaching attacking/defending/mental/tactical offsets (mostly game-generated anyway:
