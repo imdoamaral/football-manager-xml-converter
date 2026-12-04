@@ -115,7 +115,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ### Deletes and history
 `lsop`: 0 add row, 1 set column, 2 delete row (olvl must match the stored row EXACTLY), 3 clear list, 4 duplicate row.
 - Always on: the mod's own deletes (converted row by row); Plhs clear for FM21-base persons whose history the mod
-  builds from scratch (adds, no deletes — Totti-type); clear of Cfvp/Cdsp lists where the mod deletes entries.
+  builds from scratch (adds, no deletes — Totti-type). Club Cfvp/Cdsp: the mod's row deletes as they are (no clear,
+  user 2026-12-04: a clear wiped the FM21 rows the mod keeps; FM24-only rows by hand).
 - Never clear Plhs of persons with deletes (wipes real pre-2001 career — Montella) nor Clhs (wipes club history).
 - **User decision: deletes of FM24-only content are done BY HAND in the editor.** `--auto-deletes` gates the
   generated ones: FM24-corrected chst variants, legend/icon ratio/name variants. Club/competition history rows
