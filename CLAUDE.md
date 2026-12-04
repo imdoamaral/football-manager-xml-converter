@@ -170,32 +170,17 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
          "Persons — hybrid strategy" item 0). Full import test 2026-12-04: errors reported one per type and fixed
          (findings "Full Italy import test"): history 255/yror/alignment (Samuel), favourite persons absent in FM24.
          The FM24 editor renumbers created persons (editor id ≠ ours; use the name to find them).
-         OPEN: FM24 editor sample needed for (a) a second-nation (PNRs) row added + nation set, (b) a history row
-         "Data de chegada" set — then fix PNRs (mod-created persons too) and write join/leaving dates (no +3 shift).
-         User question pending: what "Itália criada com 25/25 erros" means; editor crashed once while browsing.
+         2026-12-04 (FM24 sample, Dybala): PNRs olvl "info" → "ntin", blank FM24 row = 80 (all persons); PNRs of
+         re-created persons from the save; history join/leaving dates written (columns join/leav, real dates, no
+         shift). Re-import pending. "Itália 25/25 erros" = changes to the Italy nation record (same id: ignore).
       4. Optional save-diff test (user edits distinctive values in the FM21 editor, starts a game, saves; diff vs v5)
          for what is still not located: preferred number (Ppsq; comes from the patch where the mod sets it), staff job
          preferences (PP*), coaching attacking/defending/mental/tactical offsets (mostly game-generated anyway:
          user chose to keep generated staff attributes, 2026-11-30).
       Unknowns that can wait: contract flag bytes / u32 at +41 / date_18, history cash and byte +27, PPM bits 48–50,
       u32 before the caps block, large unmapped record regions. Type-5 stubs (Italy: 9 base persons) have no data.
-- [ ] (superseded by the line above) one complete, documented extraction of FM21 person data. User decision
-      2026-11-28: no patching person data together from partial sources (in-game RTF, Genie Scout CSVs, sortitoutsi)
-      without full field-level detail; wait for a single complete source (the modder's tool or equivalent). Needed per
-      person, keyed by FM21 Unique ID: Pfna/Psna/Pfln/Pcna, DOB, nationalities, CA/PA, all technical/mental/physical/GK
-      attributes, hidden attributes, personality, feet, height/weight, position ratings, reputation, contract; staff:
-      coaching/knowledge attributes. If the source assigns new IDs, it must give the old→new ID mapping.
-      Partial sources checked (were in anexos-claude/; removed by the user 2026-11-28 — the converter now fills no
-      names/nationalities from exports, so the "-" names below are gone too):
-      - `fm21_jogadores.rtf` (in-game export) is BROKEN: 8,486 of 8,497 rows have Nome "- -", Clube "-", no
-        position (only the first 11 rows complete); IDU/nation/DOB are fine. **Known bug:** `load_export()` accepts
-        "- -" as a name → current Italy XML has 1,910 name records "-" (955 persons). Not fixed yet (waits for the
-        complete source); fix = reject names without letters + warn on exports with many placeholders.
-      - `players_list.csv` (Genie Scout, cp1252, `;`): 15,631 players, name ("Surname, First" or common name),
-        nation (pt names, 1:1 with RTF codes), DOB (matches RTF 100%), club, contract, wage. No attributes.
-      - `staff_list.csv` (Genie Scout): 44,750 staff, IDs with thousand dots, name/nation/job/age/club. No DOB, no
-        attributes. Both CSVs give names for 6,514 club ids (231 of 334 Italian roster clubs).
-      - Italy: 474 base persons without any name source today; 287 of them are persons the mod deletes (DELE).
+- [x] (superseded) partial person-data sources (RTF exports, Genie Scout CSVs) — history moved to
+      `reference/findings_2026-11.md`, "Partial person-data sources (superseded 2026-11-29)".
 - [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares

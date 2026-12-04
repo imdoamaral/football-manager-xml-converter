@@ -406,3 +406,40 @@ cleared (lsop=3, 35 lists in Italy). Affiliates (Cafl) not changed yet — sampl
   have info 0, so the mod's set (olvl info 0) cannot match. Same for every PNRs row the mod adds. Needs an FM24
   editor sample (add a second nation row, save as XML). In the save, PNRs relations hold the nation and the info
   code in "extra" (Samuel Spain 80, Sívori Argentina 0 = "Sem informação").
+
+### Partial person-data sources (superseded 2026-11-29)
+Moved verbatim from CLAUDE.md "Next steps" (2026-12-04):
+
+- [ ] (superseded by the line above) one complete, documented extraction of FM21 person data. User decision
+      2026-11-28: no patching person data together from partial sources (in-game RTF, Genie Scout CSVs, sortitoutsi)
+      without full field-level detail; wait for a single complete source (the modder's tool or equivalent). Needed per
+      person, keyed by FM21 Unique ID: Pfna/Psna/Pfln/Pcna, DOB, nationalities, CA/PA, all technical/mental/physical/GK
+      attributes, hidden attributes, personality, feet, height/weight, position ratings, reputation, contract; staff:
+      coaching/knowledge attributes. If the source assigns new IDs, it must give the old→new ID mapping.
+      Partial sources checked (were in anexos-claude/; removed by the user 2026-11-28 — the converter now fills no
+      names/nationalities from exports, so the "-" names below are gone too):
+      - `fm21_jogadores.rtf` (in-game export) is BROKEN: 8,486 of 8,497 rows have Nome "- -", Clube "-", no
+        position (only the first 11 rows complete); IDU/nation/DOB are fine. **Known bug:** `load_export()` accepts
+        "- -" as a name → current Italy XML has 1,910 name records "-" (955 persons). Not fixed yet (waits for the
+        complete source); fix = reject names without letters + warn on exports with many placeholders.
+      - `players_list.csv` (Genie Scout, cp1252, `;`): 15,631 players, name ("Surname, First" or common name),
+        nation (pt names, 1:1 with RTF codes), DOB (matches RTF 100%), club, contract, wage. No attributes.
+      - `staff_list.csv` (Genie Scout): 44,750 staff, IDs with thousand dots, name/nation/job/age/club. No DOB, no
+        attributes. Both CSVs give names for 6,514 club ids (231 of 334 Italian roster clubs).
+      - Italy: 474 base persons without any name source today; 287 of them are persons the mod deletes (DELE).
+
+## FM24 editor sample: second nation + history dates (Dybala, 2026-12-04)
+`anexos-claude/dybala_segunda_pais_historial.xml` (user added a second nation and moved a leaving and a joining
+date one day back):
+- **PNRs**: add (lsop 0), then set column `nati` (Nnat + DBID). FM24 olvl = `<integer id="ntin" value="80"/>` +
+  `<null id="nation"/>`: the FM21 tag `info` is `ntin` in FM24 and a blank FM24 row starts at 80 ("Elegível";
+  FM21 blank = 0). The mod's sets carried olvl info 0 → all failed (Sívori). convert_to_fm24.py now renames
+  info → ntin, blank 0 → 80. The info column id is still unknown, so info is never set: the save's 74 rows
+  with info 0 (= the mod's own rows, FM21 default) and 2 with 85 come out as 80 in FM24.
+- **Plhs dates**: columns `join` (1785686382) and `leav` (1818583414), `<date id="value">` with the REAL date
+  (Dybala 2022, FM24 base era); olvl lists `join` / `leaving`. The mod never sets them; person_builder.py
+  writes them from the save (+28/+32), convert_to_fm24.py does not shift Plhs dates. Italy: 272 join / 248 leaving.
+- PNRs of re-created persons now come from the save (195 persons) instead of replaying the mod's ops.
+- "Itália criada com 25/25 erros" (user): the 25 changes to the Italy nation record all failed; nation ids are
+  kept, so not investigated.
+

@@ -78,6 +78,7 @@ MULT      = 2**32 + 1
 LOW32     = 0xFFFFFFFF
 ADDR_PROP = "1094992978"   # FourCC 'ADDR'
 PLHS_PROP = "1349281907"   # FourCC 'Plhs' — player league history
+PNRS_PROP = "1347310195"   # FourCC 'PNRs' — person second nations
 CLHS_PROP = "1131178099"   # FourCC 'Clhs' — club league history (year = season END year)
 
 IS_CLIENT  = '<boolean id="is_client_field" value="true"/>'
@@ -346,8 +347,17 @@ def convert(blob):
         tail = ONLN_RE.sub(r'\1\2\n\1<boolean id="trib" value="false"/>', tail)
         stats["plhs"] += 1
 
+    if prop == PNRS_PROP:
+        # second nations: the FM21 column "info" is "ntin" in FM24, and a blank FM24 row starts at ntin 80
+        # ("Elegível", FM21 blank = 0) - editor sample anexos-claude/dybala_segunda_pais_historial.xml
+        tail = re.sub(r'<integer id="info" value="0"/>(\s*<null id="nation"/>)',
+                      r'<integer id="ntin" value="80"/>\1', tail)
+        tail = tail.replace('<integer id="info"', '<integer id="ntin"')
+        stats["pnrs"] += 1
+
     rt = RTYPE_RE.search(blob)
-    if rt and rt.group(1) == "1":
+    # history join/leaving dates are real dates like the season years (FM24 sample: Dybala 2022) - no shift
+    if rt and rt.group(1) == "1" and prop != PLHS_PROP:
         head = shift_dates(head)
         i = 0
         if shift_olvl and tail.startswith('<record id="olvl">'):
@@ -747,7 +757,7 @@ def addr_record(uid, dcty):
 # every run gives the same ids. Ranges must be confirmed free in the FM24 editor
 # (reference/ids_confirmed.md) and must not overlap between countries.
 NEW_ID_BASE = {"italy": 2002042191}
-BUILDER_LISTS = {"Pfvc", "Pdsc", "Pfvp", "Pdsp", "Phgc", "Phgn", "PElg"}
+BUILDER_LISTS = {"Pfvc", "Pdsc", "Pfvp", "Pdsp", "Phgc", "Phgn", "PElg", "PNRs"}
 SAVE_JSON = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_persons.json")
 
 
