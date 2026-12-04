@@ -470,5 +470,5 @@ date one day back):
 - **Valor estimado** = scalar `PbvE` (1348630085): cleared = new_value 0, odvl = the old value (Dybala 504).
   The MASTER never writes PbvE; re-created persons show ~610 in FM24 though we write nothing (set by FM24
   itself). Test file `output/fm24/italy_rebuilt_test_fm24_final.xml` (Totti, Montella, Batistuta):
-  Batistuta PbvE 0 with odvl 0, Totti PbvE 0 without odvl, Montella control — result pending.
+  Batistuta PbvE 0 with odvl 0, Totti PbvE 0 without odvl, Montella control → user: all "Sucesso", Batistuta/Totti empty, Montella 610. convert_to_fm24.py now writes PbvE 0 (odvl 0) for every created player (ADDR dcty 2, re-created + mod-created; not promoted persons): 1,588 in Italy.
 
