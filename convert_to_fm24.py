@@ -880,7 +880,7 @@ def plan_rebuild(path):
     # the save decides who exists: deleted persons are record type 16 there. A DELE record alone does
     # not mean deleted - Totti has DELE true followed by 139 changes and is alive in FM21 (the DELE
     # record itself is never copied to the new person)
-    chosen = sorted(u for u in recs if u not in created and (save.get(str(u)) or {}).get("rtype") in (1, 2))
+    chosen = sorted(u for u in recs if u not in created and (save.get(str(u)) or {}).get("rtype") in (1, 2, 3))
     stats["rebuild_with_dele"] = len(deleted & set(chosen))
     base = NEW_ID_BASE[TARGET]
     for n, u in enumerate(chosen):
@@ -904,7 +904,7 @@ def person_missing(uid):
     eid = uid & LOW32
     if uid % MULT:
         return True
-    if str(uid) in REF_STATUS and REF_STATUS[str(uid)] not in (1, 2):
+    if str(uid) in REF_STATUS and REF_STATUS[str(uid)] not in (1, 2, 3):
         return True
     if not PROBLEMATIC_LOW <= eid <= PROBLEMATIC_HIGH:
         return False
@@ -1009,7 +1009,7 @@ def rebuild_records(old, p, blobs):
                     out.append(b)
                     stats["rebuild_scalars"] += 1
     out.extend(extra.out)
-    if p.get("rtype") == 2 and not (p.get("history") or {}).get("rows") and "Plhs" in by_prop \
+    if p.get("rtype") in (2, 3) and not (p.get("history") or {}).get("rows") and "Plhs" in by_prop \
             and not any(lsop_of(b) == "3" for b in by_prop["Plhs"]):
         NO_HISTORY.append(old)
     # the mod's records name the person by its old uid: UID_LINE_RE remaps them in convert()

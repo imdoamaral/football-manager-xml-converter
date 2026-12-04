@@ -265,7 +265,7 @@ def build_staff(b, p):
 def build_person(uid, p):
     """FM21-format records creating person `p` (one entry of <country>_save_persons.json) as `uid`."""
     b = Builder(uid)
-    is_player = p.get("rtype") == 2
+    is_player = p.get("rtype") in (2, 3)  # 3 = player with a staff job too (Modica, Bonetti)
     b.out.append("\n".join([
         "\t\t<record>", '\t\t\t<integer id="database_table_type" value="55"/>',
         '\t\t\t<large id="db_unique_id" value="4294967297"/>', f'\t\t\t<unsigned id="property" value="{fourcc("ADDR")}"/>',
