@@ -56,7 +56,9 @@ as the new club. Never use `TTEA_RE.findall(blob)` length to distinguish these c
 TARGET club; clubs in a TARGET division or in the FM21 league rosters (`reference/rosters/`, catches clubs the mod only
 makes extinct — Cext); NO synthetic records (the old synthetic Cdvi from the last Clhs row invented divisions); nationality fallback;
 competition entity records (`rtype=25`); nation financial records NTRv/NWGv (`rtype=9`); the ADDR (rtype=55) record
-of every target person/club.
+of every target person/club. Departures (FM21-base contract at a TARGET club, 2001/02 club elsewhere)
+only when no other configured country claims the person by club or nationality (2026-12-05: Ribéry was in
+italy.xml and 9 persons were re-created in both Italy and Spain).
 
 ---
 
@@ -168,8 +170,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
-| Italy | ✅ regenerated (ADDR) | ⏳ 1,276 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 118,609 fm21 / 223,374 fm24 | 605 mod-created + 1,276 re-created persons; checklist `output/fm24/italy_checklist.md` |
-| Spain | ✅ regenerated 2026-12-05 | ✅ import + merge + game test OK 2026-12-05 (nation transfer/wage tables fixed with `reference/nation_tables/spain.json`) | 93,514 fm21 / 162,334 fm24 | 559 mod-created + 773 re-created persons (2002044070–2002044842); checklist `output/fm24/spain_checklist.md` |
+| Italy | ✅ regenerated (ADDR) | ⏳ 1,276 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 116,431 fm21 / 219,846 fm24 | 604 mod-created + 1,245 re-created persons; checklist `output/fm24/italy_checklist.md` |
+| Spain | ✅ regenerated 2026-12-05 | ✅ import + merge + game test OK 2026-12-05 (nation transfer/wage tables fixed with `reference/nation_tables/spain.json`) | 91,390 fm21 / 157,556 fm24 | 556 mod-created + 746 re-created persons (2002044070–2002044815; regenerated 2026-12-05 after the departure fix, re-import pending); checklist `output/fm24/spain_checklist.md` |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |
 | Scotland | ✅ generated | ⏳ pending | 34,592 | predates the current pipeline; League Two mapped since; regenerate |

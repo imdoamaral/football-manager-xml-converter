@@ -611,11 +611,16 @@ target_person_uids = frozenset(u for u, nat in uid_nation.items() if nat in TARG
 # club in the FM 2021 base but whose 2001/02 club is non-TARGET
 # (e.g. Fonseca: Roma→Portugal). Without these, FM keeps showing them at their
 # old FM 2021 TARGET club.
+# Only for persons no other configured country claims (2001/02 club, else nationality): since persons are
+# re-created under new ids, a departure captured here AND in the destination country's file created the
+# person twice (2026-12-05: Ribéry, FM21 base Fiorentina → mod Boulogne, in italy.xml; 9 persons in both
+# Italy and Spain - Simeone, Ronaldo, Llorente, Callejón…).
 departure_uids = frozenset(
     u for u, prev_t in uid_prev_ttea.items()
     if prev_t in ttea_nation
     and ttea_nation[prev_t] in TARGET_NATIONS
     and u not in target_person_uids
+    and u not in uid_nation
 )
 target_person_uids = target_person_uids | departure_uids
 
