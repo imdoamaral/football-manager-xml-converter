@@ -859,6 +859,8 @@ def plan_rebuild(path):
         for _u, _x in json.load(open(_f17, encoding="utf-8")).items():
             if _u in save:
                 save[_u]["fm17"] = _x
+                if _x.get("Pdob"):            # FM17 birth date (matched on the year only, e.g. Pelizzoli)
+                    save[_u]["Pdob"] = _x["Pdob"]
         stats["fm17_persons"] = sum(1 for _x in save.values() if "fm17" in _x)
     recs, deleted, created = {}, set(), set()
     for blob in stream_records(path):
@@ -1073,6 +1075,71 @@ def trained_in_for(p):
 DROP_NAMES = {"DELE", "Phln"}
 NO_HISTORY = []
 SAVE, REBUILD_RECS = plan_rebuild(INPUT_PATH)
+
+
+# ── FM17 overlay for the mod-created persons (re-created ones get it in person_builder.build_person) ──
+# Same rules (user, 2026-12-05): personality, positions, feet and preferred number REPLACE the mod's values
+# (the mod's records of those properties are dropped and ours written), preferred moves / relations / career
+# plans / achievements are ADDED (relations: only targets the person does not have yet).
+def _f17_scalars(f):
+    out = dict(f.get("personality") or {})
+    if f.get("positions"):
+        out.update({k: (0 if v == 1 else v) for k, v in f["positions"].items()})
+        if f.get("Pgoa") is not None:
+            out["Pgoa"] = 0 if f["Pgoa"] == 1 else f["Pgoa"]
+    return out
+
+
+def _fourcc(name):
+    return str(int.from_bytes(name.encode("latin1"), "big"))
+
+
+F17_REPLACED = {}
+for _u, _p in SAVE.items():
+    _f = _p.get("fm17")
+    if not _f or int(_u) in REBUILD_RECS:
+        continue
+    _props = set(_f17_scalars(_f)) | set(_f.get("feet") or {}) | ({"Ppsq"} if _f.get("Ppsq") else set()) \
+        | ({"Pdob"} if _f.get("Pdob") else set())
+    F17_REPLACED[int(_u)] = {_fourcc(x) for x in _props}
+
+
+def fm17_created_records(uid):
+    p = SAVE.get(str(uid)) or {}
+    f = p.get("fm17")
+    if not f or uid not in F17_REPLACED:
+        return []
+    from person_builder import Builder, fm17_rows, REL_COLUMN, to20, relation_rows, own_club_disliked
+    b = Builder(uid)
+    personality = f.get("personality") or {}
+    for prop, v in _f17_scalars(f).items():
+        b.integer(prop, v, 10 if prop in personality else 0)
+    for prop, v in (f.get("feet") or {}).items():
+        b.attribute(prop, to20(v))
+    if f.get("Ppsq"):
+        b.integer("Ppsq", f["Ppsq"], None)
+    if f.get("Pdob"):
+        b.date("Pdob", f["Pdob"])
+    have = set(p.get("preferred_moves") or [])
+    for m in f.get("preferred_moves") or []:
+        if m not in have:
+            b.boolean(m)
+    current = {(prop, row[REL_COLUMN[prop]]): row for prop, row in relation_rows(p) if prop in REL_COLUMN}
+    for prop, row in own_club_disliked(p):     # deleted after the loop: not a row to change
+        current.pop((prop, row["club"]), None)
+    for prop, row in fm17_rows(f, (p.get("contract") or {}).get("Ttea")):
+        key = (prop, row[REL_COLUMN[prop]])
+        if key in current:          # target in both games: FM17's row wins (user: most recent game)
+            b.set_row(prop, current[key], row)
+        else:
+            b.list_row(prop, row)
+    for plan in f.get("career_plans") or []:
+        if not plan.get("unmapped"):
+            b.career_plan(plan)
+    for row in f.get("achievements") or []:
+        b.list_row("Pacl", row)
+    stats["fm17_created_persons"] += 1
+    return b.out
 rebuilt_done = set()
 TRAINED_IN_CLUBS.update(r["Ttea"] for _p in SAVE.values() for r in (_p.get("history") or {}).get("rows") or []
                         if r.get("competition") in TRAINED_IN_COMPS)
@@ -1213,13 +1280,35 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
             for rec in fill_records(src):
                 fout.write(convert(rec) + "\n")
                 records_written += 1
+        if src in F17_REPLACED and PROP_RE.search(blob).group(1) in F17_REPLACED[src]:
+            stats["fm17_mod_records_replaced"] += 1
+            continue
         out = convert(blob)
         if out is None:
             continue
         fout.write(out + "\n")
         records_written += out.count("\n\t\t<record>") + out.startswith("\t\t<record>")
+    # FM17 overlay of the mod-created persons (written after the loop, which dropped the mod's records of the
+    # replaced properties - F17_REPLACED)
+    for _u in sorted(CREATED_HERE):
+        for rec in fm17_created_records(_u):
+            fout.write(convert(rec) + "\n")
+            records_written += 1
+    # disliked club = own 2001 club: the mod's row is deleted (user, 2026-12-05; re-created persons simply
+    # do not get it, person_builder.build_person)
+    from person_builder import Builder as _B, own_club_disliked
+    for _u in sorted(CREATED_HERE):
+        _rows = own_club_disliked(SAVE.get(str(_u)) or {})
+        if not _rows:
+            continue
+        _db = _B(_u)
+        for _prop, _row in _rows:
+            _db.delete_row(_prop, _row)
+            stats["own_club_disliked_deleted"] += 1
+        for rec in _db.out:
+            fout.write(convert(rec) + "\n")
+            records_written += 1
     # trained-in rows of the mod-created players in scope (the save holds their full relation lists)
-    from person_builder import Builder as _B
     for _u in sorted(CREATED_HERE):
         _rows = trained_in_for(SAVE.get(str(_u)) or {})
         if not _rows:

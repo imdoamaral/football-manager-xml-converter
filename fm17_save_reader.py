@@ -34,19 +34,47 @@ RELATIONS = {(1, 3): "Pfvc", (1, 4): "Pdsc", (3, 1): "Pfvp", (3, 2): "Pdsp"}
 # career plans: only the layout seen on Totti / Buffon / Palombo ("Quer ser / Jogador / <club>", FM17 editor):
 # [count 1][06][03 = club][u32 club id][u32 club id][01] - other plans (nation, competition, several rows) are not
 # decoded yet (2026-12-05: FM17 editor samples needed)
-PLAN_RE = re.compile(rb"\x01\x06\x03(....)\1\x01", re.S)
 # achievements ("Feitos"): person_record_history_ls.dat = header 13 bytes, u32 block count, per block
 # [u32 n][n u32 offsets into person_record_history_dt.cmt]; the person record points at its block with
-# [0a 00][u32 block][05 00 01] before the birth date (unique for 14,839 persons; Totti 1578, Buffon 1991)
-ACH_BLOCK_RE = re.compile(rb"\x0a\x00(....)\x05\x00\x01", re.S)
+# [u32 block][05] in the 450 bytes before the birth date (Totti 1578 at -191, Cassano 2977 at -138, Buffon 1991);
+# a person with several candidates takes the one no other person claims (30,721 persons have one candidate)
+ACH_BLOCK_RE = re.compile(rb"(?=(....)\x05)", re.S)
 ACH_CUTOFF = datetime.date(2001, 7, 1)
 # player block: FM21 offsets - 1 (checked: Buffon GK 20 at 25, feet 35/100 at 64/65 = FM21 save; Pirlo DM/MC 20)
 FM17_POSITIONS = {k: o - 1 for k, o in R.POSITIONS.items()}
 FM17_GK, FM17_FEET = 25, {"PDlf": 64, "PDri": 65}
-# preferred number: after the relations, [00 00 00 02][?][00][n][01][n][?][01] (Totti 10, Buffon 1, Eto'o 9;
-# 338 persons); 85 more have two different numbers there (Smeltz 99 / 9) - not used, which one is the
-# preferred number is not known
-PREF_NUMBER_RE = re.compile(rb"\x00\x00\x00\x02.\x00([\x01-\x63])\x01\1.\x01", re.S)
+# preferred-move bits: FM21's table, plus bit 49 = bicycle kick PMok (Totti in the FM17 editor; FM24 editor sample
+# anexos-claude/fm24_bicicleta.xml; FM21's table has PMok at bit 23 - FM17's bit 23 not checked)
+FM17_MOVES = list(R.PREFERRED_MOVES)
+FM17_MOVES[49] = "PMok"
+# preferred number: after the relations, [00 00 00 02][?][00][squad number][01][preferred number][?][01]
+# (Totti 10 / 10; Cassano ff / 99 = no club in 2016, prefers 99 - FM17 editor; Smeltz 99 / 9)
+PREF_NUMBER_RE = re.compile(rb"\x00\x00\x00\x02.\x00.\x01([\x01-\x63]).\x01", re.S)
+# career plans: [u32 count] then count x [u8 condition][u8 job][u8 type 03 = club][u32 club][u32 club]; only
+# job codes checked by name are written (see FM17_PLAN_JOB).
+# FM17 and FM24 share the job codes (FM24 sample anexos-claude/fm24_planos_empregos.xml: Olheiro 14, Treinador
+# de Guarda-Redes 34 = Cassano / Antonioli in the FM17 save); only codes checked by name are written. Totti's
+# save row has 6 while the FM17 editor (database) shows Jogador: the game changed it during the save
+# every job of the FM24 menu (sample anexos-claude/fm24_planos_todos_empregos.xml, menu order): 1 Jogador,
+# 16 Treinador, 20 Adjunto, 2 Preparador, 54, 26, 34 Treinador de GR, 48, 14 Olheiro, 12, 22 - codes of the FM17
+# save outside this menu (4, 6, 8, 10, 24, 38, 64: Totti / Buffon / Palombo / Zanetti have 6) are skipped
+FM17_PLAN_JOB = {c: c for c in (1, 16, 20, 2, 54, 26, 34, 48, 14, 12, 22)}   # FM17 job code -> FM24 PcPj
+# 6 is not an FM24 job: the game's in-save change of a "player" plan (Totti: 6 in the save, Jogador in the FM17
+# database/editor; the other 6s are Buffon, Palombo, Zanetti) → written as Jogador (user, 2026-12-05)
+FM17_PLAN_JOB[6] = 1
+FM17_PLAN_CONDITION = {1: 1}      # 1 = wants to be
+
+
+def career_plans(r, p):
+    """Career-plan rows before the birth date (see FM17_PLAN_JOB); raw FM17 codes kept for the unmapped."""
+    for q in range(max(0, p - 300), p - 4):
+        n = struct.unpack_from("<I", r, q)[0]
+        if not 1 <= n <= 8 or q + 4 + 11 * n > p:
+            continue
+        rows = [struct.unpack_from("<BBBII", r, q + 4 + 11 * i) for i in range(n)]
+        if all(c in (1, 2) and t == 3 and a == b_ and 0 < a < 10_000_000 for c, _, t, a, b_ in rows):
+            return [{"condition_fm17": c, "job_fm17": j, "club": a} for c, j, _, a, _ in rows]
+    return []
 
 
 def walk_trailer_table(b, idx, pos, span=60000):
@@ -202,6 +230,11 @@ def decode_all(b, ls, dt):
     teams = R.walk_index_table(b, b.find(struct.pack("<III", 954, 1100, 1100)))
     serie_a = b.find(struct.pack("<III", 22, 32, 32))
     comps = walk_trailer_table(b, 22, serie_a)
+    sizes, k = [], 17
+    for _ in range(struct.unpack_from("<I", ls, 13)[0]):
+        sizes.append(struct.unpack_from("<I", ls, k)[0])
+        k += 4 + 4 * sizes[-1]
+    ach_cands = {}
     people = {}
     for pid, (s, e, _) in recs.items():
         r = b[s:e]
@@ -223,10 +256,19 @@ def decode_all(b, ls, dt):
             if target is not None:
                 rel.append({"list": lst, "target": target, "level": level, "reason": reason,
                             "perm": extra == 79})
-        plans = [{"condition": 1, "job": 1, "club": struct.unpack("<I", m.group(1))[0]}
-                 for m in PLAN_RE.finditer(r, max(0, p - 200), p)]
-        blocks = [struct.unpack("<I", m.group(1))[0] for m in ACH_BLOCK_RE.finditer(r, max(0, p - 400), p)]
-        ach = achievement_rows(ls, dt, blocks[0], teams, comps) if len(blocks) == 1 else []
+        plans = []
+        for x in career_plans(r, p):
+            if x["job_fm17"] in FM17_PLAN_JOB and x["condition_fm17"] in FM17_PLAN_CONDITION:
+                plans.append({"condition": FM17_PLAN_CONDITION[x["condition_fm17"]],
+                              "job": FM17_PLAN_JOB[x["job_fm17"]], "club": x["club"]})
+            else:
+                plans.append(dict(x, unmapped=True))
+        cands = []
+        for m in ACH_BLOCK_RE.finditer(r, max(0, p - 450), p):
+            v = struct.unpack("<I", m.group(1))[0]
+            if 0 < v < len(sizes) and sizes[v]:
+                cands.append(v)
+        ach_cands[pid] = cands
         player = {}
         if r[0] in (2, 3) and len(r) > 130:
             player["positions"] = {k: r[o] for k, o in FM17_POSITIONS.items()}
@@ -235,15 +277,23 @@ def decode_all(b, ls, dt):
             names_at = p - struct.unpack_from("<I", r, p - 4)[0] - 16
             if names_at >= 8:
                 word = int.from_bytes(r[names_at - 8:names_at], "little")
-                player["preferred_moves"] = [R.PREFERRED_MOVES[k] for k in range(len(R.PREFERRED_MOVES))
-                                             if word >> k & 1 and R.PREFERRED_MOVES[k]]
+                player["preferred_moves"] = [FM17_MOVES[k] for k in range(len(FM17_MOVES))
+                                             if word >> k & 1 and FM17_MOVES[k]]
             end = p + 25 + 12 * r[p + 24]
             m = PREF_NUMBER_RE.search(r, end, end + 80)
             if m:
                 player["Ppsq"] = m.group(1)[0]
-        people[pid] = {"player": player, "f": names[0].get(f), "s": names[1].get(su), "c": names[2].get(c), "career_plans": plans, "achievements": ach,
+        people[pid] = {"player": player, "f": names[0].get(f), "s": names[1].get(su), "c": names[2].get(c), "career_plans": plans, "achievements": [],
                        "dob": (datetime.date(year, 1, 1) + datetime.timedelta(days=day - 1)).isoformat(),
                        "personality": dict(zip(PERSONALITY, r[p + 11:p + 19])), "relations": rel}
+    claims = {}
+    for cands in ach_cands.values():
+        for v in cands:
+            claims[v] = claims.get(v, 0) + 1
+    for pid, cands in ach_cands.items():
+        own = [v for v in cands if claims[v] == 1] if len(cands) > 1 else cands
+        if len(own) == 1:
+            people[pid]["achievements"] = achievement_rows(ls, dt, own[0], teams, comps)
     return people
 
 
@@ -256,9 +306,10 @@ def real_dob(fm21_dob):
 
 
 def matcher(people):
-    by_key = {}
+    by_key, by_year = {}, {}
     for pid, q in people.items():
         by_key.setdefault((q["s"], q["dob"]), []).append(pid)
+        by_year.setdefault((q["s"], q["dob"][:4]), []).append(pid)
 
     def match(uid, p):
         """FM21 person → FM17 id or None."""
@@ -270,6 +321,14 @@ def matcher(people):
         if q and q["s"] == p["Psna"] and q["dob"] == dob:
             return eid
         cands = [pid for pid in by_key.get((p["Psna"], dob), [])
+                 if people[pid]["f"] == p.get("Pfna") or people[pid]["c"] == p.get("Pcna")]
+        if len(cands) == 1:
+            return cands[0]
+        if cands:
+            return None
+        # same surname, first/common name and birth YEAR, other day (user, 2026-12-05: Pelizzoli 18/01/1980 in
+        # the mod, 18/11/1980 in FM17 → FM17's date is taken, see main); unique on both sides only
+        cands = [pid for pid in by_year.get((p["Psna"], dob[:4]), [])
                  if people[pid]["f"] == p.get("Pfna") or people[pid]["c"] == p.get("Pcna")]
         return cands[0] if len(cands) == 1 else None
     return match
@@ -310,7 +369,13 @@ def main():
                     continue
                 x = dict(x, target=fm21_of[x["target"]])
             rel.append(x)
-        out[uid] = {"fm17_id": pid, "personality": q["personality"], "relations": rel,
+        if q["dob"] != real_dob(p["Pdob"]):     # matched on the birth year: FM17's date (mod's age shift kept)
+            d = datetime.date.fromisoformat(q["dob"])
+            out_dob = d.replace(year=d.year + AGE_SHIFT).isoformat()
+            print(f"  birth date from FM17: {p.get('Pfna')} {p['Psna']} {real_dob(p['Pdob'])} -> {q['dob']}")
+        else:
+            out_dob = None
+        out[uid] = {"fm17_id": pid, **({"Pdob": out_dob} if out_dob else {}), "personality": q["personality"], "relations": rel,
                     "career_plans": q["career_plans"], "achievements": q["achievements"], **q["player"]}
     path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_fm17.json")
     json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)

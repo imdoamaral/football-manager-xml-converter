@@ -218,6 +218,28 @@ class Builder:
             inner = f'<integer id="{kind}" value="{v}"/>'
         return [f'<record id="{tag}">', "	" + inner, "</record>"]
 
+    def delete_row(self, prop, row):
+        """Delete an existing row (lsop 2): olvl = the row exactly as stored."""
+        schema = self.LISTS[prop]
+        olvl = ['<record id="olvl">'] + ["\t" + x for c, t, k, d in schema for x in self._cell(t, k, row.get(c, d))] \
+            + ['</record>']
+        self.rec(prop, ['<record id="new_value">', '\t<integer id="lsop" value="2"/>'] + ["\t" + x for x in olvl]
+                 + ['</record>'])
+
+    def set_row(self, prop, current, new):
+        """Change columns of an existing row: one set per changed column, olvl = the row as it stands."""
+        schema = self.LISTS[prop]
+        state = {col: current.get(col, default) for col, _, _, default in schema}
+        for col, tag, kind, default in schema:
+            v = new.get(col, default)
+            if v == state[col]:
+                continue
+            olvl = ['<record id="olvl">'] + ["	" + x for c, t, k, _ in schema for x in self._cell(t, k, state[c])]                 + ['</record>']
+            self.rec(prop, ['<record id="new_value">', f'	<unsigned id="id" value="{fourcc(col)}"/>']
+                     + ["	" + x for x in self._cell("value", kind, v)] + ['	<integer id="lsop" value="1"/>']
+                     + ["	" + x for x in olvl] + ['</record>'])
+            state[col] = v
+
     def list_row(self, prop, values):
         schema = self.LISTS[prop]
         state = {col: default for col, _, _, default in schema}
@@ -312,10 +334,13 @@ def trained_in_rows(p, nation_id, nation_clubs):
     return out
 
 
-def fm17_rows(f17):
-    """FM17 relations as list rows (fm17_save_reader.py): added to the FM21 rows (user, 2026-12-05)."""
+def fm17_rows(f17, current_club=None):
+    """FM17 relations as list rows (fm17_save_reader.py): added to the FM21 rows (user, 2026-12-05). A disliked
+    club that is the person's 2001 club is left out (user: Cassano dislikes Roma in FM17)."""
     out = []
     for x in f17.get("relations") or []:
+        if x["list"] == "Pdsc" and current_club is not None and x["target"] == current_club:
+            continue
         row = {REL_COLUMN[x["list"]]: x["target"], "leve": x["level"]}
         if x["list"] in ("Pfvc", "Pfvp") and x["reason"]:
             row["rrea"] = x["reason"]
@@ -325,13 +350,22 @@ def fm17_rows(f17):
     return out
 
 
+def own_club_disliked(p):
+    """Disliked-club rows naming the person's 2001 club (user, 2026-12-05: removed for every person - FM21
+    rows too, e.g. Vieri / Inter)."""
+    club = (p.get("contract") or {}).get("Ttea")
+    return [(prop, row) for prop, row in relation_rows(p) if prop == "Pdsc" and club and row["club"] == club]
+
+
 def merge_rows(rows, extra):
-    """Add `extra` rows to `rows`; a target already listed keeps its row with the FM17 level."""
+    """Add `extra` rows to `rows`; a target listed in both takes the FM17 row (level, reason, permanent: the
+    most recent game wins, user 2026-12-05 - Cassano / Inter 100 in FM21, 75 in FM17)."""
     index = {(prop, row[REL_COLUMN[prop]]): row for prop, row in rows if prop in REL_COLUMN}
     for prop, row in extra:
         key = (prop, row[REL_COLUMN[prop]])
         if key in index:
-            index[key]["leve"] = row["leve"]
+            index[key].clear()
+            index[key].update(row)
         else:
             rows.append((prop, row))
             index[key] = row
@@ -389,10 +423,13 @@ def build_person(uid, p):
     f17 = p.get("fm17") or {}
     for prop, v in (f17.get("personality") or p.get("personality") or {}).items():   # FM17 replaces (user)
         b.integer(prop, v, 10)
-    for prop, row in merge_rows(relation_rows(p), fm17_rows(f17)):
+    club = (p.get("contract") or {}).get("Ttea")
+    rows = [(prop, row) for prop, row in relation_rows(p) if not (prop == "Pdsc" and club and row["club"] == club)]
+    for prop, row in merge_rows(rows, fm17_rows(f17, club)):
         b.list_row(prop, row)
     for plan in f17.get("career_plans") or []:
-        b.career_plan(plan)
+        if not plan.get("unmapped"):
+            b.career_plan(plan)
     for row in f17.get("achievements") or []:   # added to the mod's rows (FM17, seasons up to 2000/01)
         b.list_row("Pacl", row)
     for x in p.get("languages") or []:
