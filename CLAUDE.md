@@ -154,7 +154,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       Re-created persons: source = FM21 save `anexos-claude/The 2001 02 DB v5.fm` → `fm21_save_reader.py` →
       `output/fm21/italy_save_persons.json` → `person_builder.py` (via convert_to_fm24.py). New ids from
       **2002042191** (Italy 2002042191–2002043421; ranges per country in `reference/ids_confirmed.md`). Old FM24
-      versions are not deleted. Never written: hair length (Phln), wage unless the mod sets it, game-generated
+      versions are not deleted (user: the final merge — Empty Database + country .fmf — keeps only changed
+      entities, so the untouched old copies disappear; do not propose deleting them). Never written: hair length (Phln), wage unless the mod sets it, game-generated
       trained-in rows. "Valor estimado" (PbvE) = 0 for every created player. History of the work, tests and
       fixes: `reference/findings_2026-11.md` (sections from "FM21 save format" on).
       Small test file: `python person_builder.py italy --new-id-base 2002042191 --uids 8590222060456155507,53828825133301,86809879006964`
