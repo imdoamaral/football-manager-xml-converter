@@ -11,7 +11,7 @@ convert_to_fm24.py       # Step 2: FM 2021 → FM 2024 (output/fm24/<country>_fm
 build_checklist.py       # output/fm24/<country>_checklist.md (what to check/delete by hand after import)
 build_club_sheets.py     # output/fm24/<country>_club_sheets.md (per-club sheet: mod changes + expected squad, editor vs editor)
 fm21_save_reader.py      # person data (base + mod) from an FM21 save .fm → output/fm21/<country>_save_persons.json
-fm21_club_history.py     # club league history (Clhs) from the FM21 save (+ FM24 save: FM24-only rows to delete) → output/fm21/<country>_save_club_history.json
+fm21_club_history.py     # club league + competition history from the FM21/FM24 saves → output/fm21/<country>_save_{club,comp}_history.json
 person_builder.py        # re-creates FM21-base persons under NEW ids from that JSON (FM21 patch format; test mode)
 output/fm21/, output/fm24/
 reference/
@@ -121,8 +121,13 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
   user 2026-12-04: a clear wiped the FM21 rows the mod keeps; FM24-only rows by hand).
 - Never clear Plhs of persons with deletes (wipes real pre-2001 career — Montella) nor Clhs (wipes club history).
 - **User decision: deletes of FM24-only content are done BY HAND in the editor.** `--auto-deletes` gates the
-  generated ones: FM24-corrected chst variants, legend/icon ratio/name variants. Competition history rows
-  2021–2023 (FM24-only) are manual for now. Focus is on what must be CREATED or ALTERED.
+  generated ones: legend/icon ratio/name variants (and the old chst variants, now only for competitions absent
+  from the FM24 save). Focus is on what must be CREATED or ALTERED.
+- **Competition history (chst), since 2026-12-05: also from the saves** (same command, →
+  `<country>_save_comp_history.json`). The mod's chst deletes of those competitions are replaced by deletes of
+  the FM24 rows read from the save (FM24 stores them with season start = year-1, chtf 4…). The latest season
+  (2023) is not in the save: rebuilt from the FM24 league history when the top three clubs are identified
+  (Serie A), else manual. Cup rows with a venue (Coppa/Supercoppa) are manual. Checklist 2.2 lists the rest.
 - **Club league history (Clhs), since 2026-12-05: automatic from two saves.** `python fm21_club_history.py
   "<FM21 save>" <country> "<FM24 save>"` (FM24 save = new game on the FM24 database with the country's league
   loaded; Italy: `anexos-claude/<FM24 save>.fm`) → json with each club's FM21 rows and its FM24-only
@@ -201,6 +206,12 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       continental-level staff (coaching, tactical, man management… per real later career).
 - [ ] FUTURE (user, 2026-12-04): review competition / player records history (league goals, goals per club…)
       — often lost in conversions, important for immersion.
+- [ ] FUTURE (user, 2026-12-05): "treinado no país" / "treinado no clube" (trained at nation / club) computed
+      automatically from the career history (real ages), instead of FM21's game-generated rows.
+- [ ] FUTURE (user, 2026-12-05): personality attributes (Dados pessoais > Atributos) from **FM17**, which holds
+      most of these players in their mature, definitive state (the user has used it for 2000s saves for a long
+      time). Only players present in FM17 are updated (matched by name + birth date?); this also removes the
+      need to solve the "personality values generated at game start" item (deferred above).
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
       entity ids with uids, so these are never captured; capturing per country would duplicate list ops

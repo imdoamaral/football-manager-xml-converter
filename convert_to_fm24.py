@@ -1060,6 +1060,20 @@ def clhs_key(blob):
         return None
     return tuple(int(x) if x is not None else None for x in m.groups())
 
+
+# Competition history (chst): the FM24 rows to delete, read from the FM24 save (fm21_club_history.py →
+# <country>_save_comp_history.json). FM24 stores most rows differently from the mod's deletes (season start,
+# chtf, yror: the old "FM24 variant" guess), so the mod's deletes of these competitions are replaced by the
+# generated ones, except for seasons left to the user ("manual": fields not decoded, e.g. cup venues).
+CHST_DELETES, CHST_MANUAL_YEARS = {}, {}
+_cc_path = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_comp_history.json")
+if os.path.exists(_cc_path):
+    import fm21_club_history as _CH
+    for _c, _e in json.load(open(_cc_path, encoding="utf-8")).items():
+        CHST_DELETES[int(_c) * MULT] = _e["delete"]
+        CHST_MANUAL_YEARS[int(_c) * MULT] = {r["year"] for r in _e["manual"]}
+CHST_YEAR_RE = re.compile(r'<record id="olvl">\s*<integer id="year" value="(\d+)"')
+
 PROMOTE = plan_promotions(INPUT_PATH)
 for _u in REBUILD:
     PROMOTE.pop(_u, None)
@@ -1132,6 +1146,12 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
                 stats["clhs_mod_deletes_dropped"] += 1      # row not in FM24 (as written): would fail
                 continue
             clhs_covered.add((_cu, _k))
+        if um and _rt and _rt.group(1) == "25" and int(um.group(2)) in CHST_DELETES \
+                and PROP_RE.search(blob).group(1) == CHST_PROP and lsop_of(blob) == "2":
+            _y = CHST_YEAR_RE.search(blob)
+            if not _y or int(_y.group(1)) not in CHST_MANUAL_YEARS[int(um.group(2))]:
+                stats["chst_mod_deletes_replaced"] += 1
+                continue
         if src in PROMOTE and src not in promoted:
             promoted.add(src)
             fout.write(addr_record(remap_uid(src), PROMOTE[src]) + "\n")
@@ -1171,6 +1191,11 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
                 fout.write(convert(_CH.delete_record(_cu // MULT, _r)) + "\n")
                 records_written += 1
                 stats["clhs_deletes_added"] += 1
+    for _cu, _rows in CHST_DELETES.items():
+        for _r in _rows:
+            fout.write(convert(_CH.chst_delete_record(_cu // MULT, _r)) + "\n")
+            records_written += 1
+            stats["chst_deletes_added"] += 1
     division_fixes, division_sizes = division_reconciliation(INPUT_PATH)
     for rec in division_fixes:
         fout.write(rec + "\n")
@@ -1223,5 +1248,9 @@ if CLUB_HIST_DELETES:
     print(f"Club league history: {len(CLUB_HIST_DELETES)} clubs from the FM21/FM24 saves - mod deletes kept "
           f"{len(clhs_covered):,}, dropped {stats['clhs_mod_deletes_dropped']:,} (row not in FM24), FM24-only rows "
           f"deleted {stats['clhs_deletes_added']:,}")
+if CHST_DELETES:
+    print(f"Competition history: {len(CHST_DELETES)} competitions from the saves - mod deletes replaced "
+          f"{stats['chst_mod_deletes_replaced']:,}, FM24 rows deleted {stats['chst_deletes_added']:,}, left to the "
+          f"user {sum(map(len, CHST_MANUAL_YEARS.values())):,} seasons")
 print(f"Divisions: {len(division_fixes):,} Cdvi set back to the FM21 base division | expected clubs: "
       + ", ".join(f"{k} {v}" for k, v in division_sizes.items()))
