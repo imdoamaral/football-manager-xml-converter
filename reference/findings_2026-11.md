@@ -663,3 +663,11 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   1925 runner-up). Generated only when the five extra slots are -1 and flags in {0,2,4}; Coppa/Supercoppa rows
   with a venue (extra slot 4) → manual. Italy: 128 deletes (Serie A 22 incl. 2023 Napoli/Lazio/Inter from the
   league history), 43 seasons manual (2023 of B/C, most cup seasons). Test: `output/fm24/italy_chst_delete_test.xml`.
+- Cup venues (2026-12-05): save slot extra[3] (offset 36) = final venue, a STADIUM-table index (FM24 table of
+  25,168; 11/11 venues known from the MASTER's deletes agree, e.g. 506 → 1211 Olimpico). Written as
+  `<record id="host"><integer id="stad">`. Coppa Italia / Supercoppa now automatic except 2023 (Supercoppa 2019:
+  Lazio, Juventus, 22/12/2019, Riyadh). Italy: 163 chst deletes, 8 seasons manual (2023 of every competition but
+  Serie A). Test: `output/fm24/italy_cups_delete_test.xml` (41 changes).
+- The 17 "players without a save history block": all youngsters whose FM21 career was after 2001 (Palombo,
+  Matri, Cristiano Ronaldo…) - the mod deletes every row, the save history is empty, nothing is written. The
+  warning now only lists histories the mod ADDS to.

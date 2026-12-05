@@ -127,7 +127,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
   `<country>_save_comp_history.json`). The mod's chst deletes of those competitions are replaced by deletes of
   the FM24 rows read from the save (FM24 stores them with season start = year-1, chtf 4…). The latest season
   (2023) is not in the save: rebuilt from the FM24 league history when the top three clubs are identified
-  (Serie A), else manual. Cup rows with a venue (Coppa/Supercoppa) are manual. Checklist 2.2 lists the rest.
+  (Serie A), else manual. Cup final venues decoded (stadium table). Checklist 2.2 lists the rest.
 - **Club league history (Clhs), since 2026-12-05: automatic from two saves.** `python fm21_club_history.py
   "<FM21 save>" <country> "<FM24 save>"` (FM24 save = new game on the FM24 database with the country's league
   loaded; Italy: `anexos-claude/<FM24 save>.fm`) → json with each club's FM21 rows and its FM24-only
@@ -222,7 +222,6 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
       entity ids with uids, so these are never captured; capturing per country would duplicate list ops
 - [ ] Club affiliates (Cafl) and legend↔icon list switches — sample needed
-- [ ] Cups (Coppa Italia, Supercoppa…) competition history — finals, not tables (only if automated deletes return)
 - [ ] Foreign clubs that land in a country's file (e.g. Italy file has French/Greek/Spanish clubs) — review
 - [ ] Checklist: 51 Italian clubs still shown by id (not renamed by the mod) — names could come from an FM21 club export
 - [ ] Confirm "Serie C/A (v1) 23127172" (probably 43127172) in the editor
