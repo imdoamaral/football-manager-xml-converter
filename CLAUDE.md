@@ -65,7 +65,7 @@ of every target person/club.
 | Dropped properties | `DROP_PROPS` in convert_to_fm24.py: Phln (hair length; FM21/FM24 numbering differs, user chose "unknown" for all) |
 | Plhs `olvl` | add `<boolean id="trib" value="false"/>` after `onln`; history years copied unchanged |
 | Clhs `year` | `<integer>` in FM24 (`<unsigned>` in FM21) |
-| `is_client_field` | kept on ADDR and legend/icon records; elsewhere replaced by `<boolean id="odvl" value="false"/>`, or just dropped when the record already has an `odvl` (Cext, Cnam… — a second odvl broke them) |
+| `is_client_field` | kept on ADDR, person delete (DELE) and legend/icon records; elsewhere replaced by `<boolean id="odvl" value="false"/>`, or just dropped when the record already has an `odvl` (Cext, Cnam… — a second odvl broke them) |
 | Dates | +3 years on every `<date>` in person records (rtype=1), new value and olvl, not odvl, not 1900. olvl gets the shift only for patch-built rows (created persons, lists cleared earlier); base rows keep real dates |
 
 ### Entity IDs
@@ -146,11 +146,10 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 | Other countries | ⏳ pending | ⏳ pending | — | — |
 
 ## Next steps
-- [ ] **TOP PRIORITY (user, 2026-12-04) — person deletes (DELE) fail in FM24.** The editor shows the mod's
-      DELE as "Criado" → "Não" (e.g. Magnanelli 834770): the 287 persons the mod deletes in Italy (save type 16)
-      stay in FM24, and their preceding Pcti moves them to Italian clubs. Likely the odvl false that replaces
-      is_client_field. Waiting for an FM24 editor sample of a person delete (`anexos-claude/`); then fix the
-      format (and drop the Pcti/list ops before a delete).
+- [x] Person deletes (DELE) failed in FM24 (shown as "Criado" → "Não"): FM24 keeps `is_client_field` on DELE
+      (sample `anexos-claude/fm24_apagar_pessoa.xml`); the odvl false replacing it failed every delete. Fixed
+      2026-12-04; other changes to deleted persons (save type 16 / 5 + DELE; Italy 288) are dropped. To confirm
+      in the next import (Magnanelli 834770 gone).
 - [ ] **CURRENT WORK — Italy: finish and validate (state 2026-12-04)**
       Re-created persons: source = FM21 save `anexos-claude/The 2001 02 DB v5.fm` → `fm21_save_reader.py` →
       `output/fm21/italy_save_persons.json` → `person_builder.py` (via convert_to_fm24.py). New ids from
