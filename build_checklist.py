@@ -199,7 +199,7 @@ def main():
         txt = ("nenhuma" if not man else ", ".join(map(str, man))) if e is not None else \
             f"todas depois de 2001 (competição não estava no save do FM24; o mod exclui {min(ys)}–{max(ys)})"
         L.append(f"| {comp} | {comp_name.get(comp, 'desconhecida')} | {txt} |")
-    L.append("\nCompetições do país que o mod **não** limpa (ex.: Serie C – Grupo A) mantêm todo o histórico "
+    L.append("\nCompetições do país que o mod **não** limpa mantêm todo o histórico "
              "moderno do FM24.\n")
 
     L.append("### 2.3 Ícones e lendas\n")
