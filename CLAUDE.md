@@ -163,7 +163,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
 | Italy | ✅ regenerated (ADDR) | ⏳ 1,276 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 118,609 fm21 / 223,374 fm24 | 605 mod-created + 1,276 re-created persons; checklist `output/fm24/italy_checklist.md` |
-| Spain | ✅ regenerated 2026-12-05 | ⏳ import 2026-12-05 OK (nation transfer/wage tables fixed with `reference/nation_tables/spain.json`); merge + game test pending | 93,514 fm21 / 162,334 fm24 | 559 mod-created + 773 re-created persons (2002044070–2002044842); checklist `output/fm24/spain_checklist.md` |
+| Spain | ✅ regenerated 2026-12-05 | ✅ import + merge + game test OK 2026-12-05 (nation transfer/wage tables fixed with `reference/nation_tables/spain.json`) | 93,514 fm21 / 162,334 fm24 | 559 mod-created + 773 re-created persons (2002044070–2002044842); checklist `output/fm24/spain_checklist.md` |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |
 | Scotland | ✅ generated | ⏳ pending | 34,592 | predates the current pipeline; League Two mapped since; regenerate |
@@ -215,7 +215,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       split uses it as a fallback. Italy +59 (Spalletti, Sarri, Marotta, Baresi, De Laurentiis, Beghetto,
       Cervone…). Limit: the save's nation table only knows nations seen in the country's created persons
       (6,390 decoded, 265 nationalities) - each country's run adds its own nation.
-- [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
+- [x] **Spain** done 2026-12-05 (game test OK)
+- [ ] Next: England, Germany, Scotland, France (FM24 save 'Ligas Jogáveis' already covers them)
 - [ ] FUTURE (user, 2026-12-04): real-world values for fields such as staff attributes of ex-players
       (Guardiola player → coaching 20), career plans ("Planos carreira": condition/job/club/competition/nation),
       trained-in rows computed from REAL ages (FM21's game-generated ones are wrong, e.g. Cafu Roma/Italy) and
