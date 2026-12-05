@@ -641,3 +641,19 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   The MASTER has orde 1 on some 2005/2006 Italian deletes: kept as the mod wrote them; generated deletes use null.
 - Italy: mod deletes kept 888, dropped 1 (row not in FM24), added 143. Test: `output/fm24/italy_clhs_delete_test.xml`
   (Roma, Bologna, Torino, Messina; 90 deletes).
+
+## Competition history (chst) in the saves (2026-12-05, decoding in progress)
+- Files: `comp_history_dt.cmt` (header 8 bytes, rows 55 bytes) + `rgman/comp_history_ls.dat`: u32 at 8 = n
+  stray offsets (16 in FM21, 55 in FM24: leftover rows, not used), then u32 count (FM21 3,054, FM24 3,012), then
+  blocks [n][n u32], rows contiguous from the first value (as in the league history).
+- Row: u32 competition INDEX (the block names its competition: index 22 = 32 Serie A in both saves), u32 year
+  (= XML year, season end), u32 pla1, pla2, pla3, then 6 × u32 (first = plwn; the others -1 for Italian
+  leagues — host/stgn/hst1-3, order not confirmed), u8 yror, u8 flags = XML `chtf` (4 = acro, 2 = sing; 8 and
+  1 seen, meaning unknown), u8 (0/1, hjtw?), u16 chsy, u16 chey, u16 day of year + u16 year = dtdc (1/1900
+  default). Team references are TEAM-table indices: FM21 table of 35,296 (952 → 1099 Milan), FM24 table of 30,051
+  (855 → 1139 Juventus) — not the club table.
+- FM24 rows equal the converter's old "FM24-corrected variant" guess (chsy = year-1, chtf 4, yror 0): confirmed.
+- **The latest season is not in the block** in either save: FM21 Serie A ends 2000 (1999/2000; the database has
+  2000/01), FM24 ends 2022 (2021/22; the database has 2022/23). The game moves it somewhere at start (not found).
+  → the 2023 row cannot be read from the FM24 save; pla1-3 could come from the FM24 league history (positions
+  1-3), plwn (play-off winner, Serie B/C) not.
