@@ -37,8 +37,8 @@ _args = [a for a in sys.argv[1:] if not a.startswith("--")]
 TARGET = _args[0] if _args else "italy"
 
 # Extra deletes for FM24-only content (FM24-corrected variants of the mod's competition-history
-# deletes, legend/icon ratio and name variants). Club/competition history rows 2021–2023 are
-# deleted by hand (the generator that read them from Wikipedia was removed 2026-11-28).
+# deletes, legend/icon ratio and name variants). Club league history: automatic from the FM21/FM24
+# saves (fm21_club_history.py, see CLUB_HIST_DELETES); competition history rows 2021–2023 by hand.
 # OFF by default (user decision 2026-11-26): deleting is quick in the editor, so the XML stays
 # clean and these are done by hand. All of it was verified in the FM24 editor; enable with
 # --auto-deletes.

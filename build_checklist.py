@@ -12,6 +12,7 @@ Usage:
 """
 
 import glob
+import json
 import os
 import re
 import struct
@@ -168,12 +169,16 @@ def main():
 
     # ── 2. cosmetic ──────────────────────────────────────────────────────────
     L.append("\n## 2. Cosmético — exclusões à mão\n")
-    L.append("### 2.1 Histórico de clubes: temporadas 2021–2023 (só existem no FM24)\n")
-    L.append("O mod apaga o histórico moderno destes clubes, mas as temporadas **2021–2023** só existem no "
-             "FM24 e sobram. Apagar à mão no editor (Histórico do clube → anos 2021, 2022, 2023).\n")
-    if clhs_wiped:
-        L.append(", ".join(f"{cname(e)} ({e})" for e in sorted(clhs_wiped, key=lambda e: cname(e))) + "\n")
-    L.append("Além disso podem sobrar linhas de 2002–2020 cujo conteúdo mudou no FM24 (ex.: Catania 2021).\n")
+    # club league history is deleted automatically for the clubs found in the FM24 save (fm21_club_history.py)
+    ch = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_club_history.json")
+    auto = {int(c) for c, e in json.load(open(ch, encoding="utf-8")).items() if "fm24_extra" in e} \
+        if os.path.exists(ch) else set()
+    manual = clhs_wiped - auto
+    L.append("### 2.1 Histórico de clubes: temporadas depois de 2001 que sobram no FM24\n")
+    L.append(f"Automático para {len(clhs_wiped & auto)} clubes (lidos do save do FM24). Os clubes abaixo não "
+             "estavam no save do FM24: apagar à mão no editor as linhas depois de 2001 que sobrarem.\n")
+    if manual:
+        L.append(", ".join(f"{cname(e)} ({e})" for e in sorted(manual, key=lambda e: cname(e))) + "\n")
 
     L.append("### 2.2 Histórico de competições\n")
     L.append("O mod exclui as temporadas abaixo; no FM24 podem sobrar **2021–2023** e anos cujo conteúdo o FM24 "
@@ -218,7 +223,7 @@ def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     open(OUT, "w", encoding="utf-8").write("\n".join(L) + "\n")
     print(f"-> {OUT}  ({sum(len(v) for v in by_club.values())} players, {len(legends)} legends/icons, "
-          f"{len(clhs_wiped)} clubs with 2021–2023 history to delete)")
+          f"{len(manual)} clubs with club history to check by hand)")
 
 
 if __name__ == "__main__":
