@@ -162,12 +162,49 @@ class Builder:
         "PNRs": [("ntin", "ntin", "int", 80), ("nati", "nation", "Nnat", None)],
         "PElg": [("lang", "lang", "lang", None), ("prof", "prof", "int", 10), ("csln", "csln", "bool", False),
                  ("proe", "proe", "int", 2)],
+        # achievements ("Feitos", FM24 editor samples anexos-claude/fm24_planos_feitos.xml / fm24_feitos_tipos.xml):
+        # column ids = first 4 letters of the olvl tag ("comp" for competition); date / ajob left blank
+        "Pacl": [("team", "team", "Ttea", None), ("comp", "competition", "competition", None),
+                 ("plac", "plac", "int", 1), ("date", "date", "date", None), ("year", "year", "intn", None),
+                 ("ajob", "ajob", "intn", None), ("prom", "prom", "bool", False), ("otea", "otea", "Ttea", None),
+                 ("wgps", "wgps", "bool", False)],
     }
+
+    # career plans (Pcpl), FM24 form (editor sample anexos-claude/fm24_planos_feitos.xml): PcPt / PcPo (dref)
+    # are derived by the game from the reference column, so that column is set LAST and every olvl holds the
+    # blank state (PcPt -1, dref -8388609)
+    def career_plan(self, plan):
+        state = {"PcPj": None, "PcPc": 1, "PcPs": 1}
+
+        def olvl():
+            j = '<null id="PcPj"/>' if state["PcPj"] is None else f'<unsigned id="PcPj" value="{state["PcPj"]}"/>'
+            return (['<record id="olvl">', "\t" + j, f'\t<integer id="PcPc" value="{state["PcPc"]}"/>',
+                     '\t<integer id="PcPt" value="-1"/>', '\t<record id="PcPo">', '\t\t<integer id="dref" value="-8388609"/>',
+                     '\t</record>', f'\t<integer id="PcPs" value="{state["PcPs"]}"/>', '\t<null id="CPnt"/>',
+                     '\t<null id="CPco"/>', '\t<null id="CPcm"/>', '\t<null id="CPcl"/>', '</record>'])
+
+        self.rec("Pcpl", ['<record id="new_value">', '\t<integer id="lsop" value="0"/>', '</record>'])
+        for col, key in (("PcPj", "job"), ("PcPc", "condition")):
+            v = plan.get(key)
+            if v is None or v == state[col]:
+                continue
+            self.rec("Pcpl", ['<record id="new_value">', f'\t<unsigned id="id" value="{fourcc(col)}"/>',
+                              f'\t<integer id="value" value="{v}"/>', '\t<integer id="lsop" value="1"/>']
+                     + ["\t" + x for x in olvl()] + ['</record>'])
+            state[col] = v
+        for col, field, key in (("CPcl", "Cclu", "club"), ("CPcm", "competition", "competition"),
+                                ("CPnt", "Nnat", "nation")):
+            if plan.get(key) is not None:
+                self.rec("Pcpl", ['<record id="new_value">', f'\t<unsigned id="id" value="{fourcc(col)}"/>',
+                                  '\t<record id="value">', f'\t\t<integer id="{field}" value="{plan[key]}"/>',
+                                  '\t</record>', '\t<integer id="lsop" value="1"/>'] + ["\t" + x for x in olvl()]
+                         + ['</record>'])
+                break
 
     @staticmethod
     def _cell(tag, kind, v, value=False):
         """One column as XML lines: in olvl (tag = column name) or as the set value (tag 'value')."""
-        if kind == "int":
+        if kind == "int" or (kind == "intn" and v is not None):
             return [f'<integer id="{tag}" value="{v}"/>']
         if kind == "bool":
             return [f'<boolean id="{tag}" value="{str(v).lower()}"/>']
@@ -186,7 +223,8 @@ class Builder:
         state = {col: default for col, _, _, default in schema}
         self.rec(prop, ['<record id="new_value">', '	<integer id="lsop" value="0"/>', '</record>'])
         # reference column first (as the mod does), then the other non-default columns
-        order = [c for c in schema if c[2] not in ("int", "bool")] + [c for c in schema if c[2] in ("int", "bool")]
+        order = [c for c in schema if c[2] not in ("int", "intn", "bool")] + \
+            [c for c in schema if c[2] in ("int", "intn", "bool")]
         for col, tag, kind, default in order:
             v = values.get(col, default)
             if v == default:
@@ -274,6 +312,32 @@ def trained_in_rows(p, nation_id, nation_clubs):
     return out
 
 
+def fm17_rows(f17):
+    """FM17 relations as list rows (fm17_save_reader.py): added to the FM21 rows (user, 2026-12-05)."""
+    out = []
+    for x in f17.get("relations") or []:
+        row = {REL_COLUMN[x["list"]]: x["target"], "leve": x["level"]}
+        if x["list"] in ("Pfvc", "Pfvp") and x["reason"]:
+            row["rrea"] = x["reason"]
+        if x["list"] in ("Pfvp", "Pdsp"):
+            row["perm"] = x["perm"]
+        out.append((x["list"], row))
+    return out
+
+
+def merge_rows(rows, extra):
+    """Add `extra` rows to `rows`; a target already listed keeps its row with the FM17 level."""
+    index = {(prop, row[REL_COLUMN[prop]]): row for prop, row in rows if prop in REL_COLUMN}
+    for prop, row in extra:
+        key = (prop, row[REL_COLUMN[prop]])
+        if key in index:
+            index[key]["leve"] = row["leve"]
+        else:
+            rows.append((prop, row))
+            index[key] = row
+    return rows
+
+
 def to20(v):
     return max(1, min(20, round(v / 5)))
 
@@ -322,10 +386,15 @@ def build_person(uid, p):
     for prop, odvl in (("Peth", -1), ("Phcl", 0), ("Pskt", -1)):
         if p.get(prop) is not None:
             b.integer(prop, p[prop], odvl)
-    for prop, v in (p.get("personality") or {}).items():
+    f17 = p.get("fm17") or {}
+    for prop, v in (f17.get("personality") or p.get("personality") or {}).items():   # FM17 replaces (user)
         b.integer(prop, v, 10)
-    for prop, row in relation_rows(p):
+    for prop, row in merge_rows(relation_rows(p), fm17_rows(f17)):
         b.list_row(prop, row)
+    for plan in f17.get("career_plans") or []:
+        b.career_plan(plan)
+    for row in f17.get("achievements") or []:   # added to the mod's rows (FM17, seasons up to 2000/01)
+        b.list_row("Pacl", row)
     for x in p.get("languages") or []:
         b.list_row("PElg", {"lang": x["lang"], "prof": x["proficiency"]})
     if not is_player:
@@ -337,9 +406,12 @@ def build_person(uid, p):
     for prop in ("PCRP", "PHRP", "PWRP"):
         if p.get(prop) is not None:
             b.integer(prop, round(p[prop]))
-    positions = dict(p.get("positions") or {})
-    if p.get("Pgoa") is not None:
-        positions["Pgoa"] = p["Pgoa"]  # goalkeeper rating follows the same rule (user test 2026-11-30)
+    # FM17 (user, 2026-12-05): positions and feet replace the FM21 values, preferred moves are added,
+    # preferred number (Ppsq) set
+    src = f17 if f17.get("positions") else p
+    positions = dict(src.get("positions") or {})
+    if src.get("Pgoa") is not None:
+        positions["Pgoa"] = src["Pgoa"]  # goalkeeper rating follows the same rule (user test 2026-11-30)
     for prop, v in positions.items():
         b.integer(prop, 0 if v == 1 else v)  # the save stores an empty rating (editor 0) as 1 (Totti, FM21 editor)
     for prop, v in (p.get("international") or {}).items():
@@ -347,11 +419,17 @@ def build_person(uid, p):
             # Piap/Pigl caps and goals, Puia/Puig U21; odvl is <unsigned> in the mod's records
             b.rec(prop, [f'<integer id="new_value" value="{v}"/>', '<unsigned id="odvl" value="0"/>'])
     for group in ("attributes_ca_shifted_1_100", "attributes_non_ca_1_100"):
-        for prop, v in (p.get(group) or {}).items():
+        values = dict(p.get(group) or {})
+        if group == "attributes_non_ca_1_100":
+            values.update(f17.get("feet") or {})
+        for prop, v in values.items():
             b.attribute(prop, to20(v))
-    for prop in p.get("preferred_moves") or []:
-        if not prop.startswith("bit"):
-            b.boolean(prop)
+    moves = [m for m in p.get("preferred_moves") or [] if not m.startswith("bit")]
+    moves += [m for m in f17.get("preferred_moves") or [] if m not in moves]
+    for prop in moves:
+        b.boolean(prop)
+    if f17.get("Ppsq"):
+        b.integer("Ppsq", f17["Ppsq"], None)
     c = p.get("contract")
     if c and c.get("Ttea"):
         b.ref("Pcti", "Ttea", c["Ttea"])
@@ -381,6 +459,11 @@ def main():
     base = int(args[args.index("--new-id-base") + 1])
     uids = args[args.index("--uids") + 1].split(",")
     data = json.load(open(os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_persons.json"), encoding="utf-8"))
+    f17_path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_fm17.json")   # fm17_save_reader.py
+    if os.path.exists(f17_path):
+        for uid, f17 in json.load(open(f17_path, encoding="utf-8")).items():
+            if uid in data:
+                data[uid]["fm17"] = f17
     path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_rebuilt_test.xml")
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)

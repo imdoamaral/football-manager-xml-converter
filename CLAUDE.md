@@ -249,7 +249,35 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       default or retro databases, probably of little weight in careers. Post-2001 favourite clubs / relations
       from FM17 are WANTED (they play the career-plan role). Players later naturalised who played for the new
       national team (Camoranesi, Italy) get the second nationality (PNRs). FM17 hidden attributes may join the
-      personality item. After all these items: a game-attribute balancing pass (user).
+      personality item. Preferred moves from FM17 (added, never replacing): deferred to the balancing pass
+      (user, 2026-12-05). After all these items: a game-attribute balancing pass (user).
+      **FM17 work started 2026-12-05** (source: one FM17 save, `anexos-claude/Sem Título - Football Manager
+      17.fm`, user chose one save: values generated at start are accepted). Scope (user): personality, career
+      plans, achievements ("Feitos"), favourite/disliked persons and clubs ADDED to the retro rows (same target
+      in both → FM17 level), second nationality only for pertinent cases (Camoranesi); nothing else from FM17.
+      Save format: zlib container (FM21: zstd), game_db.dat 129 MB; person record like FM21 (identity, DOB,
+      nation u32 at DOB+7, personality DOB+11..18 in FM21 order, relations count DOB+24, 12-byte entries),
+      trailer [index][id][id]. FM17 ids = SI ids (Baresi 52 = FM21) except renumbered persons (Totti FM17
+      12230, FM21 2000066931): match by id, else name + real DOB. Totti decoded and checked against the FM17
+      editor (personality, 11 of 13 favourite persons - Musa and Del Piero missing in the save, open).
+      **Implemented 2026-12-05** (`fm17_save_reader.py` → `output/fm21/<country>_fm17.json`, used by
+      person_builder via convert_to_fm24.py): personality (replaces), favourite/disliked persons and clubs
+      (added; person targets only when the FM17 person is one of our FM21 persons), career plans (only the
+      "wants to be / player / club" layout decoded), achievements up to 2000/01 (types 1, 2, 51, 53; year only),
+      preferred number Ppsq, feet and positions (REPLACE, user: for everyone; CA effect noted, nothing done),
+      preferred moves (added; bit 49 = bicycle kick: FM24 has it, code unknown - editor sample needed). Totti test in the FM24 editor OK
+      (2026-12-05; favourite-person errors only because the isolated file lacks the re-created persons).
+      Persons without an FM17 match or without a field: nothing written (user). Pending: run for all of Italy,
+      Guardiola (player/staff), second nationality (Camoranesi), bicycle-kick code. Career history stays as in the mod (user, 2026-12-05; FM17 has Totti 1991/1992 and the mod lacks 1999/00).
+      Roma run done 2026-12-05 (19 of 44 matched), Italy file regenerated with it: user test, then all Italy.
+- [ ] FUTURE (user, 2026-12-05): **missing wonderkids**. Players absent from the retro DB, born up to
+      30/06/1987 (14+ at the 2001 start; 1988+ are under the minimum age), PA >= 160 in FM17 (list down to
+      >= 150 for the user to choose). Operation: candidate list from the FM17 save vs the full FM21 save person
+      list (name + real birth date) → user approves → created as new persons (NEW_ID_BASE) in the file of their
+      2001 club's country (FM17 "trained in club" relation; else a club chosen by the user); PA = FM17 value
+      (fixed, user); attributes = FM17 scaled down to a youth CA; personality etc. as the FM17 overlay. Other
+      FMs (03-04, 07-08, 12-13) only if FM17 is not enough. First count: ~20 per birth year with PA >= 160
+      (1986: Neuer, Lloris, Marchisio...; 1987: Higuaín, Benzema...).
 - [ ] **CURRENT (user, 2026-12-05): "treinado no país" / "treinado no clube"** computed from the career history
       (real ages) instead of FM21's game-generated rows. Start with Roma, mainly Italian players (needed for
       national/continental squad registration). Only level "3 anos entre os 15 e os 21" (hgty 1) for both

@@ -84,6 +84,7 @@ PNRS_PROP = "1347310195"   # FourCC 'PNRs' — person second nations
 NTIN_COL  = "1853122926"   # FourCC 'ntin' — PNRs nationality-info column (FM24)
 PBVE_PROP = "1348630085"   # FourCC 'PbvE' — estimated value ("Valor estimado")
 CLHS_PROP = "1131178099"   # FourCC 'Clhs' — club league history (year = season END year)
+PACL_PROP = "1348559724"   # FourCC 'Pacl' — person achievements ("Feitos"); year <integer> in FM24 (editor samples)
 
 IS_CLIENT  = '<boolean id="is_client_field" value="true"/>'
 ODVL_FALSE = '<boolean id="odvl" value="false"/>'
@@ -385,7 +386,7 @@ def convert(blob):
         stats["addr"] += 1
         return blob                 # creation record: same format in FM24, keeps is_client_field
 
-    if prop == CLHS_PROP:           # club history: FM21 <unsigned id="year"> → FM24 <integer id="year">
+    if prop in (CLHS_PROP, PACL_PROP):   # FM21 <unsigned id="year"> → FM24 <integer id="year">
         blob = blob.replace('<unsigned id="year"', '<integer id="year"')
 
     # references: DBID only in the new value, not in the old-state blocks (olvl / odvl)
@@ -852,6 +853,13 @@ def plan_rebuild(path):
         print(f"(no re-created persons: NEW_ID_BASE has no '{TARGET}' or {SAVE_JSON} is missing)")
         return {}, {}
     save = json.load(open(SAVE_JSON, encoding="utf-8"))
+    # FM17 overlay (fm17_save_reader.py → <country>_fm17.json): personality, relations, career plans
+    _f17 = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_fm17.json")
+    if os.path.exists(_f17):
+        for _u, _x in json.load(open(_f17, encoding="utf-8")).items():
+            if _u in save:
+                save[_u]["fm17"] = _x
+        stats["fm17_persons"] = sum(1 for _x in save.values() if "fm17" in _x)
     recs, deleted, created = {}, set(), set()
     for blob in stream_records(path):
         pm = PROP_RE.search(blob)
