@@ -56,9 +56,18 @@ as the new club. Never use `TTEA_RE.findall(blob)` length to distinguish these c
 TARGET club; clubs in a TARGET division or in the FM21 league rosters (`reference/rosters/`, catches clubs the mod only
 makes extinct — Cext); NO synthetic records (the old synthetic Cdvi from the last Clhs row invented divisions); nationality fallback;
 competition entity records (`rtype=25`); nation financial records NTRv/NWGv (`rtype=9`); the ADDR (rtype=55) record
-of every target person/club. Departures (FM21-base contract at a TARGET club, 2001/02 club elsewhere)
-only when no other configured country claims the person by club or nationality (2026-12-05: Ribéry was in
-italy.xml and 9 persons were re-created in both Italy and Spain).
+of every target person/club.
+
+**Person ownership (user, 2026-12-05):** every person the mod changes belongs to exactly ONE file — a
+country with its own file (configured competition, not in REGIONS: italy, spain, england, germany, scotland,
+france, portugal, netherlands, turkey, denmark, greece, brazil, argentina) or `rest_of_world` (all other
+nations, regions merged; persons only, no clubs/competitions). Owner = nation of the 2001/02 club
+(configured competitions first, else the FM21 save's club table: `python save_club_nations.py` →
+`output/fm21/save_club_nations.json`, 435/438 right on the Italy/Spain rosters); no club → nationality
+(patch, else the save); deleted persons without a new club → their FM21-base club (the delete removes that
+old person), only clubs of the configured competitions (user: fewer changes; with the save's club table Italy
+had 3,023 deletes instead of 293, mostly amateur/youth clubs). The old "departure" rule is gone (it created re-created persons twice: Ribéry in Italy, 9 persons
+in Italy and Spain). The split prints the persons left without owner (784 on 2026-12-05).
 
 ---
 
@@ -159,6 +168,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ---
 
 ## Per-country workflow (Italy is the reference, fully tested)
+0. Once (or after a new country's save run): `python save_club_nations.py` (club → nation from the FM21 save).
 1. `python check_country_ids.py <country>`; the user confirms only the flagged ids, and gives the next free person id
    in the FM24 editor (`NEW_ID_BASE`).
 2. `python split_fm_xml.py <country>` → `fm21_save_reader.py <save> <country> --uids-file output/fm21/unassigned_persons.txt`
@@ -170,12 +180,13 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
-| Italy | ✅ regenerated (ADDR) | ⏳ 1,276 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 116,431 fm21 / 219,846 fm24 | 604 mod-created + 1,245 re-created persons; checklist `output/fm24/italy_checklist.md` |
-| Spain | ✅ regenerated 2026-12-05 | ✅ import + merge + game test OK 2026-12-05 (nation transfer/wage tables fixed with `reference/nation_tables/spain.json`) | 91,390 fm21 / 157,556 fm24 | 556 mod-created + 746 re-created persons (2002044070–2002044815; regenerated 2026-12-05 after the departure fix, re-import pending); checklist `output/fm24/spain_checklist.md` |
+| Italy | ✅ regenerated (ADDR) | ⏳ 1,276 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 115,950 fm21 / 218,724 fm24 | 605 mod-created + 1,238 re-created persons, 293 person deletes (ownership rule 2026-12-05); checklist `output/fm24/italy_checklist.md` |
+| Spain | ✅ regenerated 2026-12-05 | ✅ import + merge + game test OK 2026-12-05 (nation transfer/wage tables fixed with `reference/nation_tables/spain.json`) | 91,379 fm21 / 157,812 fm24 | 556 mod-created + 749 re-created persons (2002044070–2002044818), 296 person deletes (ownership rule 2026-12-05; re-import pending); checklist `output/fm24/spain_checklist.md` |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |
 | Scotland | ✅ generated | ⏳ pending | 34,592 | predates the current pipeline; League Two mapped since; regenerate |
 | France | ✅ generated | ⏳ pending | 45,309 | predates the current pipeline; National 2 fully mapped since; regenerate |
+| Rest of world | ✅ generated 2026-12-05 | ⏳ needs NEW_ID_BASE (user, after Italy/Spain re-import) | 25,240 fm21 | 692 persons; persons only |
 | Other countries | ⏳ pending | ⏳ pending | — | — |
 
 ## Next steps
@@ -256,6 +267,12 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       time). Only players present in FM17 are updated (matched by name + birth date?); this also removes the
       need to solve the "personality values generated at game start" item (deferred above).
 - Competition reputation (`crep`): not our work, the retro DB author handles it (user, 2026-12-05).
+- [ ] FUTURE, low priority (user, 2026-12-05): reputation of the competitions the mod does not set (Belgium,
+      Switzerland, Brazil, Germany, France, Portugal…) from the CM/FM 2001-02 database itself.
+- [ ] FUTURE (user, 2026-12-05): new playable leagues (Brazil, maybe Argentina): the mod barely covers South
+      American clubs (Brazil file 175 persons, Argentina 265 vs England 2,079) - squads need a source beyond the
+      mod. Candidates by the mod's 2001/02 reputation: Mexico 140, Russia 137, Ukraine 130, Czech Rep. 129,
+      Austria 128, USA/Serbia 127, Croatia 126, Sweden 124, Norway 122, Chile 120.
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
       entity ids with uids, so these are never captured; capturing per country would duplicate list ops
