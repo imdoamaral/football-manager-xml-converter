@@ -679,7 +679,7 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   (2026-12-04). rtype 21 (stadium names) still matches either set.
 - Serie C/A was listed as 23127172 in COMP_NATION: that id exists nowhere (MASTER, both saves); 43127172 is in
   both saves and 153 MASTER rows. Fixed: +5 persons, +1 competition record, Serie C/A chst now from the saves.
-- Club names: in the save's club table each club's long/short name are the last two length-prefixed strings
+- Club names (country clubs + every Ttea the file references; 1,505 of 1,537): in the save's club table each club's long/short name are the last two length-prefixed strings
   before its [index][id][id] record (A.C. Milan / Milan). 336 of 350 Italy-file clubs named.
 - Italy after the fixes: 118,676 FM21 records, 223,447 FM24 changes, 1,276 re-created persons
   (2002042191–2002043466).
