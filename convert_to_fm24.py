@@ -101,6 +101,9 @@ UID_LINE_RE  = re.compile(r'(<large id="db_unique_id" value=")(\d+)(")')
 PROP_RE      = re.compile(r'<unsigned id="property" value="(\d+)"')
 ONLN_RE      = re.compile(r'(\t*)(<boolean id="onln" value="\w+"/>)')
 RTYPE_RE     = re.compile(r'<integer id="database_table_type" value="(\d+)"')
+# db_unique_id of a person: the nearest database_table_type before it is 1 (record or nested ADDR value)
+PERSON_UID_RE = re.compile(r'(<integer id="database_table_type" value="1"/>\s*(?:<unsigned id="dcty" value="\d+"/>\s*)?'
+                           r'<large id="db_unique_id" value=")(\d+)(")')
 LSOP_RE      = re.compile(r'<integer id="lsop" value="(\d+)"')
 DATE_RE      = re.compile(r'(<date id="\w+" day="\d+" month="\d+" year=")(\d+)(")')
 
@@ -375,7 +378,8 @@ def convert(blob):
         return nation_table_record(blob, prop)   # nothing else applies to these records
 
     # problematic-range base persons (record's own uid, and nested uids)
-    blob = UID_LINE_RE.sub(lambda m: f'{m.group(1)}{remap_uid(int(m.group(2)))}{m.group(3)}', blob)
+    # (person uids only: a club/competition with the same id has the same uid, see the main loop)
+    blob = PERSON_UID_RE.sub(lambda m: f'{m.group(1)}{remap_uid(int(m.group(2)))}{m.group(3)}', blob)
 
     if prop == ADDR_PROP:
         stats["addr"] += 1
@@ -1066,7 +1070,11 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
     fout = _Body(_fb)
     for blob in stream_records(INPUT_PATH):
         um = UID_LINE_RE.search(blob)
-        src = int(um.group(2)) if um else None
+        # person records only: base clubs / competitions / nations share the uid of the base person with the
+        # same id (club Cagliari 1114 = person 1114) - keyed on the uid alone, their records were swallowed
+        # by the person's rebuild (Italy: 1,059 records of 31 entities, e.g. Cagliari/Genoa/Perugia Cdvi)
+        _rt = RTYPE_RE.search(blob)
+        src = int(um.group(2)) if um and _rt and _rt.group(1) == "1" else None
         if src in REBUILD_RECS:
             if src not in rebuilt_done:
                 rebuilt_done.add(src)

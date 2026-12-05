@@ -590,3 +590,14 @@ re-created) with failed changes (Modica: Pacl deletes; Piazza: whole player hist
   is_client_field by `odvl false` ("only if not created yet") → fail. Fix: DELE keeps is_client_field.
 - Persons with DELE true and save type 16 (or 5, stub) = deleted (Italy 288): their other records (Pcti, list
   clears… 318) are dropped. DELE on persons alive in the save (Totti) is still never written (rebuild).
+
+### Merge: wrong league sizes (2026-12-04) — uid collision bug
+- Merge errors: Serie A 18 (needs 20), Serie C/A 18, Serie C/B 22. Cagliari, Genoa (mod: Serie B) stayed in
+  Serie A, Perugia (mod: Serie A) and Cesena (mod: C/A) stayed in C/B: the mod's Cdvi records were missing from
+  the FM24 file.
+- Cause: base entities of every table share the uid formula, so club 1114 (Cagliari) and person 1114 have the
+  same db_unique_id. The main loop keyed rebuilds on the uid alone → the club's records were swallowed by the
+  rebuild of person 1114, and convert() remapped any db_unique_id found in REBUILD. Italy: 1,059 records of 31
+  entities lost (clubs Cagliari, Genoa, Perugia, Cesena, Atalanta…; competitions 45, 60, 68; one nation).
+- Fix: main loop and uid remap only for person records (`database_table_type` 1, incl. the ADDR nested value,
+  `PERSON_UID_RE`). Italy file: 222,496 records (+1,059).
