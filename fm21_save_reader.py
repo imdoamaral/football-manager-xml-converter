@@ -819,6 +819,12 @@ def main():
         epath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_extra.json")
         json.dump(extra, open(epath, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
         print(f"written {epath}: {len(extra)} persons from {extra_file}")
+        # nationality of every decoded person, merged into the global file split_fm_xml.py reads
+        npath = os.path.join(BASE_DIR, "output", "fm21", "save_nationality.json")
+        nat = json.load(open(npath, encoding="utf-8")) if os.path.exists(npath) else {}
+        nat.update({u: o["Pnti"] for u, o in extra.items() if isinstance(o.get("Pnti"), int)})
+        json.dump(nat, open(npath, "w", encoding="utf-8"))
+        print(f"written {npath}: {len(nat)} nationalities")
 
     # validation against the patch values of mod-created persons
     stat = Counter()

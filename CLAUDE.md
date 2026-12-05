@@ -79,7 +79,7 @@ of every target person/club.
 
 ### Persons — hybrid strategy
 0. **FM21-base persons alive in the FM21 save (record type 1/2)** → RE-CREATED under NEW ids (since 2026-11-30,
-   `plan_rebuild` / `rebuild_records` in convert_to_fm24.py; Italy 1,231 persons, ids 2002042191–2002043421, map in
+   `plan_rebuild` / `rebuild_records` in convert_to_fm24.py; Italy 1,290 persons, ids 2002042191–2002043480, map in
    `output/fm24/<country>_new_ids.csv`). Data = person_builder.py from `output/fm21/<country>_save_persons.json`
    (run `fm21_save_reader.py` first) + the mod's scalar records the builder does not write (PPAR, Ppsq…) + mod list
    rows missing from the save (Giannini) + other lists' adds/sets (PNRs). Every Pers reference to them → new uid,
@@ -141,7 +141,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 
 ## Per-country workflow (Italy is the reference, fully tested)
 1. User confirms the minimum IDs in the FM21 editor (`reference/ids_confirmed.md`).
-2. `python split_fm_xml.py <country>` → (`fm21_save_reader.py`, `fm21_club_history.py`) → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
+2. `python split_fm_xml.py <country>` → `fm21_save_reader.py <save> <country> --uids-file output/fm21/unassigned_persons.txt`
+   → split again (save-nationality fallback) → `fm21_save_reader.py <save> <country>` → `fm21_club_history.py` → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
 3. User imports `<country>_fm24_final.xml` in FM24 (check the "Sucesso" column), checks 2–3 big squads, then works
    through `output/fm24/<country>_checklist.md` (essential: competitions active; cosmetic: manual deletes).
 4. Editor samples only when something in the checklist fails.
@@ -149,7 +150,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
-| Italy | ✅ regenerated (ADDR) | ⏳ 1,231 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK | 119,869 fm21 / 222,496 fm24 | 605 mod-created + 1,231 re-created persons; checklist `output/fm24/italy_checklist.md` |
+| Italy | ✅ regenerated (ADDR) | ⏳ 1,290 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 120,066 fm21 / 226,625 fm24 | 605 mod-created + 1,290 re-created persons; checklist `output/fm24/italy_checklist.md` |
 | Spain | ✅ generated | ⏳ pending | 91,597 | predates the current pipeline; regenerate |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |
@@ -165,7 +166,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 - [ ] **CURRENT WORK — Italy: finish and validate (state 2026-12-04)**
       Re-created persons: source = FM21 save `anexos-claude/The 2001 02 DB v5.fm` → `fm21_save_reader.py` →
       `output/fm21/italy_save_persons.json` → `person_builder.py` (via convert_to_fm24.py). New ids from
-      **2002042191** (Italy 2002042191–2002043421; ranges per country in `reference/ids_confirmed.md`). Old FM24
+      **2002042191** (Italy 2002042191–2002043480; ranges per country in `reference/ids_confirmed.md`). Old FM24
       versions are not deleted (user: the final merge — Empty Database + country .fmf — keeps only changed
       entities, so the untouched old copies disappear; do not propose deleting them). Never written: hair length (Phln), wage unless the mod sets it, game-generated
       trained-in rows. "Valor estimado" (PbvE) = 0 for every created player. History of the work, tests and
@@ -196,12 +197,12 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       (`reference/refcheck/italy_editor_2026-12-05.txt`): 62 of 464 referenced ids absent in FM24, mostly
       foreigners/ex-players named only as someone's favourite/disliked person; Nedved 8440 (the FM21-base
       director, besides the mod's player Nedved) discarded too.
-- [ ] Base persons the mod changes (age shift Pdob, Ptyp, Ptaj…) with no contract/nationality record land in NO
-      country file (split_fm_xml.py assigns by contract club / patch nationality): their changes are lost in FM24.
-      Italy: 59 Italians by the FM21 save nationality (2 players: Beghetto, Cervone; 57 staff/executives without
-      club in 2001: Spalletti, Sarri, Mazzarri, Zenga, Marotta, Agnelli, De Laurentiis…), 747 such persons in all
-      nations (372 are save stubs). Fix proposed: nationality fallback from the FM21 save (`fm21_save_reader.py
-      --uids-file` decodes any list of persons).
+- [x] Base persons the mod changes (age shift…) with no club/nationality in the patch landed in no country file.
+      Fixed 2026-12-05: split_fm_xml.py writes `output/fm21/unassigned_persons.txt`; `fm21_save_reader.py
+      --uids-file` decodes them and merges their nationality into `output/fm21/save_nationality.json`; the next
+      split uses it as a fallback. Italy +59 (Spalletti, Sarri, Marotta, Baresi, De Laurentiis, Beghetto,
+      Cervone…). Limit: the save's nation table only knows nations seen in the country's created persons
+      (6,390 decoded, 265 nationalities) - each country's run adds its own nation.
 - [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
 - [ ] FUTURE (user, 2026-12-04): real-world values for fields such as staff attributes of ex-players
       (Guardiola player → coaching 20), career plans ("Planos carreira": condition/job/club/competition/nation),

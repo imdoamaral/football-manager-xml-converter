@@ -499,6 +499,9 @@ ttea_best_year    = {}   # Ttea str → best year int       (for recency tie-bre
 club_uid_nation   = {}   # club db_unique_id → nation str  (from Cdvi)
 club_clhs_entries = {}   # club uid → {year: comp_id}        (from Clhs)
 
+person_changed    = set()  # person uids with a record other than a delete
+DELE_PROP_P1      = str(int.from_bytes(b"DELE", "big"))
+
 n = 0
 for rtype, prop, uid, blob in stream_records(filepath):
     n += 1
@@ -508,6 +511,8 @@ for rtype, prop, uid, blob in stream_records(filepath):
               f"  clubs={len(club_uid_nation):,}", flush=True)
 
     if rtype == "1":
+        if uid and prop != DELE_PROP_P1:
+            person_changed.add(uid)
         if prop == PCTI_PROP:
             if uid:
                 # Parse new_value and odvl separately so <null id="new_value"/> cases
@@ -576,6 +581,29 @@ for uid, nnat in uid_nnat.items():
         nat = NNAT_NATION.get(nnat)
         if nat:
             uid_nation[uid] = nat
+
+# Fallback 2: nationality in the FM21 save, for base persons the patch gives neither a club nor a nationality
+# (Italy: Spalletti, Sarri, Marotta… - the mod only shifts their age; without this they land in no file and
+# keep their modern age in FM24). Written by `fm21_save_reader.py <save> <country> --uids-file
+# output/fm21/unassigned_persons.txt` from the list this script writes below.
+SAVE_NAT_PATH = os.path.join(output_dir, "save_nationality.json")
+unassigned = sorted(u for u in person_changed if u not in uid_nation and u not in uid_prev_ttea
+                    and int(u) % MULT == 0)
+with open(os.path.join(output_dir, "unassigned_persons.txt"), "w", encoding="utf-8") as f:
+    f.write("\n".join(unassigned))
+if os.path.exists(SAVE_NAT_PATH):
+    import json
+    save_nat = json.load(open(SAVE_NAT_PATH, encoding="utf-8"))
+    added = 0
+    for uid in unassigned:
+        nat = NNAT_NATION.get(save_nat.get(uid))
+        if nat:
+            uid_nation[uid] = nat
+            added += 1
+    print(f"  save nationality fallback: {added:,} of {len(unassigned):,} unassigned persons")
+else:
+    print(f"  {len(unassigned):,} base persons with changes but no club/nationality in the patch: run "
+          f"fm21_save_reader.py --uids-file output/fm21/unassigned_persons.txt, then split again")
 
 target_person_uids = frozenset(u for u, nat in uid_nation.items() if nat in TARGET_NATIONS)
 
