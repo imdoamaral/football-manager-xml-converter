@@ -25,6 +25,8 @@ This is not a plug-and-play tool — it is a **reference implementation**. The s
    - **FM 2021**: start a game with the retro database and save it on day one.
    - **FM 2024**: start a game on the standard FM 2024 database with the country's league loaded and save it on day one.
 3. `python split_fm_xml.py <country>`
+   → `python fm21_save_reader.py "<FM21 save>" <country> --uids-file output/fm21/unassigned_persons.txt` (nationality of persons the patch gives no club/nationality)
+   → `python split_fm_xml.py <country>` again
    → `python fm21_save_reader.py "<FM21 save>" <country>`
    → `python fm21_club_history.py "<FM21 save>" <country> "<FM24 save>"`
    → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>` (→ `build_club_sheets.py`).
