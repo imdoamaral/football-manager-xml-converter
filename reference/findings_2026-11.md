@@ -581,3 +581,12 @@ re-created) with failed changes (Modica: Pacl deletes; Piazza: whole player hist
   `<country>_save_refs.json`: full data of the 470 referenced persons outside the patch that are alive in the
   save (Italy: 187 Italian). Test file `output/fm24/italy_refcheck_fm24.xml` (464 base persons, one height
   change each, no ADDR) to find which exist in FM24: a change on an absent person should fail.
+
+### Person deletes (2026-12-04)
+- Every mod DELE failed in the FM24 import (editor label "Criado", Sucesso "Não"; Magnanelli 834770 and the
+  other persons the mod deletes stayed, moved to Italian clubs by the preceding Pcti).
+- FM24 editor sample `anexos-claude/fm24_apagar_pessoa.xml` (delete Magnanelli): identical to the FM21 record
+  — `<boolean new_value true>` + `is_client_field true`, version 3569. Our conversion had replaced
+  is_client_field by `odvl false` ("only if not created yet") → fail. Fix: DELE keeps is_client_field.
+- Persons with DELE true and save type 16 (or 5, stub) = deleted (Italy 288): their other records (Pcti, list
+  clears… 318) are dropped. DELE on persons alive in the save (Totti) is still never written (rebuild).

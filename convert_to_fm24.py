@@ -12,7 +12,7 @@ and the Vincent Candela import test — see CLAUDE.md "Findings 2026-11-26"):
     FM21 refs already in <large> form (mod-created entities, full uid) keep the uid
     and get DBID = uid & 0xFFFFFFFF in the new value.
   - player history (Plhs): <boolean id="trib" value="false"/> added after onln
-  - ADDR creation records keep is_client_field; other records: is_client_field → odvl=false
+  - ADDR creation, person delete (DELE) and legend/icon records keep is_client_field; others → odvl=false
   - player_ids 2,000,040,000–2,000,070,000 that are FM21 BASE entities (uid = id*MULT)
     are remapped with player_id_fm24 = player_id_retro - 60238 / ID_OVERRIDE.
 
@@ -426,7 +426,9 @@ def convert(blob):
         tail = shift_dates(tail[:i]) + tail[i:]   # olvl shifted only for patch-built rows; odvl kept
 
     blob = head + tail
-    if IS_CLIENT in blob and prop not in LEGEND_PROPS:   # legend/icon records keep it (FM24 editor samples)
+    # legend/icon records and person deletes keep it (FM24 editor samples; DELE with odvl false read as
+    # "only if not created" and failed for every person: anexos-claude/fm24_apagar_pessoa.xml)
+    if IS_CLIENT in blob and prop not in LEGEND_PROPS and prop != DELE_PROP:
         if re.search(r'<\w+ id="odvl"', blob):
             # the record already carries its old value (e.g. Cext odvl=true, Cnam odvl="old name"):
             # a second odvl=false broke it (revived clubs stayed extinct → Serie C groups short)
@@ -1017,6 +1019,14 @@ NO_HISTORY = []
 SAVE, REBUILD_RECS = plan_rebuild(INPUT_PATH)
 rebuilt_done = set()
 CREATED_HIST = plan_created_history(INPUT_PATH)
+# persons the mod deletes: a DELE record AND record type 16 (or a type-5 stub) in the save (a DELE alone is not a delete: Totti)
+DELETED_PERSONS = set()
+for _blob in stream_records(INPUT_PATH):
+    _pm = PROP_RE.search(_blob)
+    if _pm and _pm.group(1) == DELE_PROP and '<boolean id="new_value" value="true"/>' in _blob:
+        _u = int(UID_LINE_RE.search(_blob).group(2))
+        if (SAVE.get(str(_u)) or {}).get("rtype") in (5, 16):    # 5 = stub left by a delete
+            DELETED_PERSONS.add(_u)
 created_hist_done = set()
 
 PROMOTE = plan_promotions(INPUT_PATH)
@@ -1065,6 +1075,9 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
                     if out is not None:
                         fout.write(out + "\n")
                         records_written += 1
+            continue
+        if src in DELETED_PERSONS and PROP_RE.search(blob).group(1) != DELE_PROP:
+            stats["deleted_person_ops_dropped"] += 1   # the person is deleted: its other changes are moot
             continue
         if src in CREATED_HIST and PROP_RE.search(blob).group(1) == PLHS_PROP:
             if src not in created_hist_done:
@@ -1123,6 +1136,7 @@ os.remove(BODY_PATH)
 
 print(f"Input  : {INPUT_PATH}")
 print(f"Output : {OUTPUT_PATH}")
+print(f"Person deletes: {len(DELETED_PERSONS):,} persons (other changes to them dropped: {stats['deleted_person_ops_dropped']:,})")
 print(f"Records: {records_written:,}  (ADDR {stats['addr']:,}, estimated value cleared {stats['pbve']:,}, history ops {stats['plhs']:,}, "
       f"references converted {stats['refs']:,}, person dates +{DATE_SHIFT_YEARS}y {stats['dates']:,})")
 print(f"History: {stats['clears']:,} base persons cleared (lsop=3), "
