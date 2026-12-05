@@ -26,9 +26,12 @@ ROSTERS = os.path.join(BASE_DIR, "reference", "rosters", f"{TARGET}.json")
 OUT = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_club_sheets.md")
 MULT, LOW32 = 2 ** 32 + 1, 0xFFFFFFFF
 
-DEFAULT_COMPS = {"italy": [32, 33]}
+DEFAULT_COMPS = {"italy": [32, 33], "spain": [67, 68]}
 COMP_NAMES = {"italy": {32: "Serie A", 33: "Serie B", 43127172: "Serie C – Grupo A",
-                        43127173: "Serie C – Grupo B", 43127174: "Serie C – Grupo C"}}
+                        43127173: "Serie C – Grupo B", 43127174: "Serie C – Grupo C"},
+              "spain": {67: "Primera División", 68: "Segunda División", 69: "Segunda B – Grupo I",
+                        70: "Segunda B – Grupo II", 71: "Segunda B – Grupo III", 72: "Segunda B – Grupo IV",
+                        2000032789: "Segunda B – Grupo V"}}
 # club short names as shown by the FM24 editor (screenshots 2026-12-04); others by id / the mod's Cnam
 CLUB_NAMES = {"italy": {
     1099: "Milan", 1100: "Roma", 1106: "Atalanta", 1111: "Bologna", 1114: "Cagliari", 1129: "Fiorentina",
@@ -79,7 +82,8 @@ def main():
             names.setdefault(int(k), v[1])
     R = json.load(open(ROSTERS, encoding="utf-8"))
     div = {int(c): int(comp) for comp, clubs in R["fm21"].items() for c in clubs}
-    div.update({int(c): int(a["comp"]) for c, a in R.get("adjustments", {}).items()})
+    adjust = {int(c): (int(a["comp"]) if a["comp"] else None) for c, a in R.get("adjustments", {}).items()}
+    div.update(adjust)
 
     changes = defaultdict(list)          # club id → [(fourcc, text)]
     created_persons = set()
@@ -122,6 +126,7 @@ def main():
                 text = (f"{int(float(val)):,} (valor guardado; o editor mostra em €)" if p in MONEY and val not in (None, "?")
                         else f"→ {val}")
         changes[cid].append((p, text))
+    div.update(adjust)       # user decisions win over the mod's Cdvi (the converter writes them after it)
 
     save = json.load(open(SAVE, encoding="utf-8"))
     squads = defaultdict(list)

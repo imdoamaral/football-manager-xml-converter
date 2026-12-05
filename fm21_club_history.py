@@ -58,15 +58,33 @@ def records(path):
                     buf = []
 
 
-def clhs_clubs(path):
-    """Base club ids with Clhs row deletes in an XML (country file or MASTER) → {club id: n deletes}."""
+def clhs_clubs(path, comps=None):
+    """Base club ids with Clhs row deletes in an XML (country file or MASTER) → {club id: n deletes}.
+    With `comps` (a Counter), also counts the competition ids of every Clhs record."""
     out = Counter()
     for r in records(path):
-        if f'property" value="{CLHS_PROP}"' in r and 'lsop" value="2"' in r:
+        if f'property" value="{CLHS_PROP}"' not in r:
+            continue
+        if comps is not None:
+            comps.update(int(c) for c in re.findall(r'id="competition" value="(\d+)"', r))
+        if 'lsop" value="2"' in r:
             u = int(re.search(r'db_unique_id" value="(\d+)"', r).group(1))
             if u % MULT == 0:
                 out[u // MULT] += 1
     return out
+
+
+def competition_table(b, ids, anchors, exclude=()):
+    """The save's competition table: the candidate holding most of `ids`, smallest first. Small competition
+    ids (Spain 67-72) are also club / city ids, so the search from them alone only finds those tables, and
+    walks from some competitions stop early (big records): `anchors` (the Clhs competition ids of the whole
+    MASTER, most used first) give the walk other starting points. Tables of the sizes in `exclude` (the club
+    table) are never taken."""
+    cands = [t for t in entity_tables(b, sorted(ids, reverse=True) + list(anchors), limit=len(ids) + 60)
+             if len(t) not in exclude]
+    if not cands:
+        return {}
+    return max(cands, key=lambda t: (sum(1 for x in ids if x in set(t.values())), -len(t)))
 
 
 def read_blocks(save_path):
@@ -242,7 +260,9 @@ def main():
     want = clhs_clubs(country_xml)
     print(f"{country}: {len(want)} clubs with Clhs deletes")
     print("reading the MASTER's Clhs deletes (all countries)...")
-    everywhere = clhs_clubs(master)
+    master_comps = Counter()
+    everywhere = clhs_clubs(master, master_comps)
+    anchors = [c for c, _ in master_comps.most_common(60)]
 
     b = R.load_game_db(save_path)
     clubs = entity_table(b, sorted(want))
@@ -263,7 +283,7 @@ def main():
     print(f"club names: {len(names)} of {len(ids)} → {npath}")
     comp_ids = sorted({int(c) for r in records(country_xml) if f'property" value="{CLHS_PROP}"' in r
                        for c in re.findall(r'id="competition" value="(\d+)"', r)})
-    comps = entity_table(b, comp_ids, prefer_small=True)
+    comps = competition_table(b, comp_ids, anchors, exclude={len(clubs)})
     print("competition table:", len(comps))
 
     blocks = read_blocks(save_path)

@@ -89,10 +89,10 @@ COMP_NATION = {
     121091: "spain",      # Segunda B (generic)
     1301422: "spain",     # Copa del Rey
     1301423: "spain",     # Supercopa de España
-    20000032789: "spain", # Segunda B5
-    20000048840: "spain", # Second Division Pro
-    20000048844: "spain", # Second Division Pro A
-    20000048846: "spain", # Second Division Pro B
+    2000032789: "spain", # Segunda B5
+    2000048840: "spain", # Second Division Pro
+    2000048844: "spain", # Second Division Pro A
+    2000048846: "spain", # Second Division Pro B
     # England (IDs confirmed in the editor)
     11: "england",        # Premier League
     12: "england",        # Sky Bet Championship

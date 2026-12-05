@@ -106,13 +106,24 @@ of every target person/club.
 The mod writes Cdvi only for clubs whose division differs from the FM21 base (2020/21). Untouched clubs stay where
 the FM24 base (2023/24) puts them → wrong league sizes ("Requer 20 equipas para a Serie B, foram encontradas 21").
 `reference/rosters/<country>.json` holds each club's division in FM21 and FM24 (sortitoutsi.net "Teams in FM2x"
-lists + club-page "Division" field, read through the user's Chrome; direct HTTP gets 403). convert_to_fm24.py sets
+lists + club-page "Division" field, read through the user's Chrome; direct HTTP gets 403).
+**Internal source first (user, 2026-12-05):** each save holds the club list of the top competitions in
+`rgman/comp_<id>.dat` (tag `ytCC`: `01 0a`, u32 n, then n × [u32 club id][01 11 00]). FM21 save = the mod's 2001/02
+list (Primera/Segunda, Serie A/B…, top 2 levels only); FM24 save "Ligas Jogáveis" (all FM21-playable nations,
+deepest level) = 36 lists, Spain down to Segunda Federación (checked equal to sortitoutsi). Below that, and the
+FM21 third level, still sortitoutsi (lists + club-page Division). One FM24 save for every country: Italy's history
+from it equals the Roma save's. convert_to_fm24.py sets
 every club not touched by the mod back to its FM21 division (null = none) when it differs and either side is a
 tracked division. Reserve/B teams are not in those lists. sortitoutsi club/competition ids = FM ids (checked).
 Reserve teams are added by hand from the editors; FM24 ignores Cdvi changes of B teams (Juve U23 / Atalanta U23
 stay where FM24 puts them — user accepted for Italy). Where FM24's division sizes differ from the mod's (FM21 rules), the
 json's `adjustments` hold user decisions (rule: fill with the best-placed club of the division below in 2000/01; same
-level → move by geography). The converter prints the expected size of every tracked division: check it against the
+level → move by geography). Json keys added 2026-12-05: `fixed` (B teams: no Cdvi, counted where FM24 has them);
+an adjustment of a club the mod moves is written after the mod's Cdvi, also when it only undoes the move.
+**Spain (user, 2026-12-05): FM24's structure is kept below the Segunda** (Primera Federación 2×20, Segunda
+Federación 5×18; no league activated/deactivated — last resort only). The mod never rebuilt Spain's Segunda B
+(FM21 base 2020/21 groups, no rules changed), so its groups 69–72/B5 get no club; the 13 Segunda↔lower swaps are
+absorbed by Primera/Segunda Federación (geography, surplus down by 2000/01 level, details in the json). The converter prints the expected size of every tracked division: check it against the
 FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is expensive for the user.
 
 ### Deletes and history
@@ -152,7 +163,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
 | Italy | ✅ regenerated (ADDR) | ⏳ 1,276 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 118,609 fm21 / 223,374 fm24 | 605 mod-created + 1,276 re-created persons; checklist `output/fm24/italy_checklist.md` |
-| Spain | ✅ generated | ⏳ pending | 91,597 | predates the current pipeline; regenerate |
+| Spain | ✅ regenerated 2026-12-05 | ⏳ import 2026-12-05 OK (nation transfer/wage tables fixed with `reference/nation_tables/spain.json`); merge + game test pending | 93,514 fm21 / 162,334 fm24 | 559 mod-created + 773 re-created persons (2002044070–2002044842); checklist `output/fm24/spain_checklist.md` |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |
 | Scotland | ✅ generated | ⏳ pending | 34,592 | predates the current pipeline; League Two mapped since; regenerate |
@@ -219,6 +230,9 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       most of these players in their mature, definitive state (the user has used it for 2000s saves for a long
       time). Only players present in FM17 are updated (matched by name + birth date?); this also removes the
       need to solve the "personality values generated at game start" item (deferred above).
+- [ ] FUTURE (user, 2026-12-05): competition reputation. The mod sets `crep` for ~100 competitions (Serie A
+      167→195, Primera 182→190, Premier 177→180) and the converter carries them; the others keep FM24's 2023/24
+      value. Calibrate those from a 2003/04 save (user's idea).
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
       entity ids with uids, so these are never captured; capturing per country would duplicate list ops

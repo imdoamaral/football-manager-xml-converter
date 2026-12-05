@@ -1,0 +1,57 @@
+{
+  "_source": "FM24 editor, Spain (796) > Transferências e Contratos > Valores de Transferência / Valores Salariais Semanais, euro amounts as displayed (user screenshots 2026-12-05, after importing spain_fm24_final.xml - all Spanish sets had failed). Row index = reputation band (0 = 1-10 … 19 = 191-200). Rate as italy.json (editor-wide).",
+  "nation": 796,
+  "rate_euro_per_stored": [
+    100000004,
+    85746464
+  ],
+  "NTRv": [
+    0,
+    0,
+    700,
+    3500,
+    7499,
+    20000,
+    29999,
+    44999,
+    89999,
+    199999,
+    300000,
+    749999,
+    2000000,
+    5999999,
+    15000000,
+    30000000,
+    54999998,
+    65000000,
+    74999998,
+    90000001
+  ],
+  "NWGv": [
+    5,
+    5,
+    8,
+    14,
+    24,
+    49,
+    98,
+    155,
+    330,
+    500,
+    1537,
+    3080,
+    5289,
+    14425,
+    28849,
+    53849,
+    76924,
+    134615,
+    288466,
+    480770
+  ],
+  "stored_overrides": {
+    "NTRv:17": 55735200,
+    "NTRv:18": 64309844
+  },
+  "_overrides": "Same euro amounts as Italy's bands 17/18 (65,000,000 / 74,999,998 €); confirmed by the Spain import 2026-12-05 (all transfer/wage sets succeeded; bands 16/19, ambiguous, are sent twice and one copy fails as expected). After the import the FM24 editor shows the mod's values ~6.6% higher than the FM21 editor (e.g. 191-200: 46,649,156 vs 43,771,601 €): same stored values, different display exchange rate."
+}

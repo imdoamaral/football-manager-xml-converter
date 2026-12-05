@@ -43,12 +43,13 @@ Confirmed 2026-11-29 in the FM24 editor: Totti = 2002042189, Montella = 20020421
 editor gets **2002042191** (next free id). person_builder.py allocates from 2002042191 upward. The MASTER's
 highest person id is 2000070947 and the remap formula ends at ~2000009693, so no overlap. The range is shared by
 ALL countries: each country continues after the last id the previous one used (record it here). Next free id confirmed in the FM24 editor 2026-12-05 (database with the Italy file imported):
-**2002044084** → Spain starts there (the editor renumbers created persons, so the next free id is read in the
-editor, not computed).
+**2002044070** (corrected by the user 2026-12-05; 2002044084 was an earlier reading) → Spain starts there (the
+editor renumbers created persons, so the next free id is read in the editor, not computed).
 
 | Country | First id | Last id |
 |---|---|---|
 | Italy (`NEW_ID_BASE` in convert_to_fm24.py; 1,276 persons since 2026-12-05 (+59 by save nationality, −15 foreigners swallowed by a uid collision); earlier test files used 2002042191–193 too) | 2002042191 | 2002043466 |
+| Spain (`NEW_ID_BASE`; 773 persons, run 2026-12-05) | 2002044070 | 2002044842 |
 
 ## Nations (Nnat field / NNAT_NATION)
 | Nation | ID |
@@ -313,7 +314,9 @@ Serie C Group A = 43127172, B = 43127173, C = 43127174 (confirmed in the editors
 | Segunda B (generic) | 121091 |
 | Copa del Rey | 1301422 |
 | Supercopa de España | 1301423 |
-| Segunda B5 | 20000032789 |
-| Second Division Pro | 20000048840 |
-| Second Division Pro A | 20000048844 |
-| Second Division Pro B | 20000048846 |
+| Segunda B5 | 2000032789 |
+| Second Division Pro | 2000048840 |
+| Second Division Pro A | 2000048844 |
+| Second Division Pro B | 2000048846 |
+
+(2026-12-05: the Segunda B5 and Second Division Pro ids were written with an extra zero (20000032789…); the corrected ids are in the MASTER (B5: Cdvi rows) and all four are in the FM21 save's competition table.)
