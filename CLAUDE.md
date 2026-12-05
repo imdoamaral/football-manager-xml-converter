@@ -163,7 +163,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       Full Italy import 2026-12-04 (after the ADDR-first / PNRs / cash / PbvE fixes): few change errors left.
       **Immediate plan, in order:**
       1. **Remaining import errors** — user sends one example per error type (name, field, description) → fix.
-      2. **Personality values generated at FM21 game start** — Batistuta: Controvérsia 0 in the FM21 editor, 7 in
+      2. *(DEFERRED by the user 2026-12-04: keep registered, not a priority; resume only if a solution appears)*
+         **Personality values generated at FM21 game start** — Batistuta: Controvérsia 0 in the FM21 editor, 7 in
          the save (FM24). User wants 0 kept so FM24 draws it at game start. Ground truth for the research: the 604
          mod-created persons (patch = database value, save = after start; e.g. Pcvy: 498 generated). Look for a
          save marker of generated values (relations have one: extra 255). Found → write 0 for those; not found →
