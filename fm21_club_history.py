@@ -395,6 +395,23 @@ def comp_history(country_xml, save21, b21, comps21, save24, b24, comps24, club_o
     i24 = {v: k for k, v in comps24.items()}
     pairs = [(i21[c], i24[c]) for c in cids if c in i21 and c in i24]
     t21, t24 = team_tables(b21, b24, club_ids, h21, h24, pairs)
+    # final venue (host = stadium; save slot extra[3], a stadium-table index): table anchored on the mod's
+    # deletes that name a host (FM21 base rows 2002-2020) matched by season (Coppa Italia: Olimpico 1211)
+    host_pairs = Counter()
+    for r in records(country_xml):
+        if f'property" value="{CHST_PROP}"' in r and 'id="stad"' in r:
+            c = int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) & NONE32
+            y = int(re.search(r'id="year" value="(\d+)"', r).group(1))
+            st = int(re.search(r'id="stad" value="(\d+)"', r).group(1))
+            for row in h24.get(i24.get(c), []):
+                if row["year"] == y and row["extra"][3] != NONE32:
+                    host_pairs[row["extra"][3], st] += 1
+    hp = {}
+    for (i, st), _ in host_pairs.most_common():
+        hp.setdefault(i, st)
+    stadiums = entity_table(b24, sorted(set(hp.values())), pairs=hp, prefer_small=True) if hp else {}
+    print(f"stadium table: {len(stadiums)} ({sum(1 for i, st in hp.items() if stadiums.get(i) == st)}/{len(hp)} "
+          f"known venues agree)")
 
     def team(t, x):
         return None if x == NONE32 else t.get(x, -1)          # -1: index not in the table (manual)
@@ -419,9 +436,11 @@ def comp_history(country_xml, save21, b21, comps21, save24, b24, comps24, club_o
             dt = datetime.date(dy, 1, 1) + datetime.timedelta(days=doy - 1)    # day of year, 1 = 1 January
             row = {"year": r["year"], "pla": [team(t24, x) for x in r["pla"]], "plwn": team(t24, r["plwn"]),
                    "yror": r["yror"], "chtf": r["chtf"], "chsy": r["chsy"], "chey": r["chey"],
-                   "dtdc": [dt.day, dt.month, dt.year]}
-            ok = (all(x == NONE32 for x in r["extra"]) and r["b46"] == 0 and r["chtf"] in (0, 2, 4)
-                  and -1 not in row["pla"] and row["plwn"] != -1)
+                   "dtdc": [dt.day, dt.month, dt.year],
+                   "host": None if r["extra"][3] == NONE32 else stadiums.get(r["extra"][3], -1)}
+            ok = (all(x == NONE32 for k, x in enumerate(r["extra"]) if k != 3) and r["b46"] == 0
+                  and r["chtf"] in (0, 2, 4) and -1 not in row["pla"] and row["plwn"] != -1
+                  and row["host"] != -1)
             (dels if ok else manual).append(row)
         # latest season: from the league history (positions 1-3)
         last = max((r["year"] for r in h24[i24[c]]), default=0) + 1
@@ -449,7 +468,11 @@ def chst_delete_record(comp_id, r, version=2959):
     for slot, tid in zip(("pla1", "pla2", "pla3"), r["pla"]):
         lines += ref(slot, tid)
     lines += ref("plwn", r["plwn"])
-    lines += ['\t<null id="host"/>', '\t<null id="stgn"/>', f'\t<integer id="yror" value="{r["yror"]}"/>',
+    if r.get("host") is None:
+        lines.append('\t<null id="host"/>')
+    else:
+        lines += ['\t<record id="host">', f'\t\t<integer id="stad" value="{r["host"]}"/>', "\t</record>"]
+    lines += ['\t<null id="stgn"/>', f'\t<integer id="yror" value="{r["yror"]}"/>',
               '\t<null id="hst1"/>', '\t<null id="hst2"/>', '\t<null id="hst3"/>',
               '\t<boolean id="hjtw" value="false"/>',
               '\t<date id="dtdc" day="{}" month="{}" year="{}" time="0"/>'.format(*r["dtdc"]),
