@@ -642,7 +642,7 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
 - Italy: mod deletes kept 888, dropped 1 (row not in FM24), added 143. Test: `output/fm24/italy_clhs_delete_test.xml`
   (Roma, Bologna, Torino, Messina; 90 deletes).
 
-## Competition history (chst) in the saves (2026-12-05, decoding in progress)
+## Competition history (chst) in the saves (2026-12-05)
 - Files: `comp_history_dt.cmt` (header 8 bytes, rows 55 bytes) + `rgman/comp_history_ls.dat`: u32 at 8 = n
   stray offsets (16 in FM21, 55 in FM24: leftover rows, not used), then u32 count (FM21 3,054, FM24 3,012), then
   blocks [n][n u32], rows contiguous from the first value (as in the league history).
@@ -657,3 +657,9 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   2000/01), FM24 ends 2022 (2021/22; the database has 2022/23). The game moves it somewhere at start (not found).
   → the 2023 row cannot be read from the FM24 save; pla1-3 could come from the FM24 league history (positions
   1-3), plwn (play-off winner, Serie B/C) not.
+- Implemented (`comp_history` in fm21_club_history.py): team tables picked as the pair agreeing most on seasons
+  both saves hold (1,483 placings). dtdc = day of year (1 = 1 January) + year: Serie A 2014/15 → 31/05/2015, Coppa
+  final 2015 → 20/05/2015 (real dates). Only seasons after 2001 (older differences were team-table gaps: Serie A
+  1925 runner-up). Generated only when the five extra slots are -1 and flags in {0,2,4}; Coppa/Supercoppa rows
+  with a venue (extra slot 4) → manual. Italy: 128 deletes (Serie A 22 incl. 2023 Napoli/Lazio/Inter from the
+  league history), 43 seasons manual (2023 of B/C, most cup seasons). Test: `output/fm24/italy_chst_delete_test.xml`.

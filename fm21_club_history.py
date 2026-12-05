@@ -28,6 +28,7 @@ FM24 rows absent from its FM21 history are stored as "fm24_extra" - the converte
 Usage: python fm21_club_history.py "<FM21 save.fm>" <country> ["<FM24 save.fm>"]
 """
 
+import datetime
 import json
 import os
 import re
@@ -271,10 +272,17 @@ def main():
     print(f"{len(out)} clubs; no confident block (kept as the mod's deletes): {skipped}")
 
     if fm24_save:
-        add_fm24_extras(out, fm24_save)
+        b24, comps24, blocks24, found = add_fm24_extras(out, fm24_save)
     path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_club_history.json")
     json.dump(out, open(path, "w", encoding="utf-8"), indent=0)
     print(f"written {path}")
+    if fm24_save:
+        chst = comp_history(country_xml, save_path, b, comps, fm24_save, b24, comps24,
+                            {j: int(c) for c, j in found.items()},
+                            blocks24, sorted(want))
+        path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_comp_history.json")
+        json.dump(chst, open(path, "w", encoding="utf-8"), indent=0)
+        print(f"written {path}")
 
 
 def row_key(r):
@@ -326,6 +334,138 @@ def add_fm24_extras(out, fm24_save):
         out[c]["fm24_block"], out[c]["fm24_extra"] = j, extra
     print("FM24-only rows to delete:", dict(stat), "| clubs without an FM24 block:",
           sorted(set(out) - set(found)))
+    return b24, comps, blocks, found
+
+
+# ── Competition history (chst) ─────────────────────────────────────────────
+CHST_PROP = "1667789684"
+NONE32 = 0xFFFFFFFF
+
+
+def read_comp_history(save_path):
+    """{competition index: [rows]} from comp_history_dt.cmt / rgman/comp_history_ls.dat (55-byte rows)."""
+    files, d = R.read_container(save_path)
+    ls = R.extract(d, files["rgman/comp_history_ls.dat"])
+    dt = R.extract(d, files["comp_history_dt.cmt"])
+    k = 12 + 4 * struct.unpack_from("<I", ls, 8)[0]       # skip the stray-offset list
+    out = {}
+    for _ in range(struct.unpack_from("<I", ls, k)[0] if k + 4 <= len(ls) else 0):
+        n = struct.unpack_from("<I", ls, k + 4)[0]
+        first = struct.unpack_from("<I", ls, k + 8)[0] if n else 0
+        for i in range(n):
+            o = 8 + first + 55 * i
+            ci, year, p1, p2, p3, plwn, *extra = struct.unpack_from("<11I", dt, o)
+            yror, chtf, b46 = dt[o + 44], dt[o + 45], dt[o + 46]
+            chsy, chey, doy, dyear = struct.unpack_from("<4H", dt, o + 47)
+            out.setdefault(ci, []).append({"year": year, "pla": [p1, p2, p3], "plwn": plwn, "extra": extra,
+                                           "yror": yror, "chtf": chtf, "b46": b46, "chsy": chsy,
+                                           "chey": chey, "dtdc": [doy, dyear]})
+        k += 4 + 4 * n
+    return out
+
+
+def team_tables(b21, b24, ids, h21, h24, pairs):
+    """Team index → team id tables of both saves (pla/plwn are TEAM indices; a club's first team has the club's
+    id): the candidate pair agreeing most on the seasons both saves hold (same competition, year <= 2000)."""
+    c21 = [t for t in entity_tables(b21, ids) if len(t) > 1000]
+    c24 = [t for t in entity_tables(b24, ids) if len(t) > 1000]
+    same = [(r21, r24) for ci21, ci24 in pairs for r21 in h21.get(ci21, []) for r24 in h24.get(ci24, [])
+            if r21["year"] == r24["year"] <= 2000]
+    best, score = ({}, {}), -1
+    for t21 in c21:
+        for t24 in c24:
+            s = sum(1 for a, b in same for x, y in zip(a["pla"], b["pla"])
+                    if x != NONE32 and t21.get(x) is not None and t21.get(x) == t24.get(y))
+            if s > score:
+                best, score = (t21, t24), s
+    print(f"team tables: FM21 {len(best[0])}, FM24 {len(best[1])} ({score} placings agree)")
+    return best
+
+
+def comp_history(country_xml, save21, b21, comps21, save24, b24, comps24, club_of_block24, blocks24, club_ids):
+    """For each competition whose history the mod cuts (chst row deletes in the country file): the FM24 rows
+    to delete (absent from the FM21 history, after 2001 or a season FM21 has with other content), each with
+    the fields of the editor's row. Rows with fields not decoded with confidence go to "manual".
+    The latest season (FM24: 2023) is not in the save's history (moved by the game at start): it is rebuilt
+    from the FM24 league history (positions 1-3, competition with all three clubs identified), else manual."""
+    cids = sorted({int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) & NONE32
+                   for r in records(country_xml) if f'property" value="{CHST_PROP}"' in r and 'lsop" value="2"' in r})
+    h21, h24 = read_comp_history(save21), read_comp_history(save24)
+    i21 = {v: k for k, v in comps21.items()}
+    i24 = {v: k for k, v in comps24.items()}
+    pairs = [(i21[c], i24[c]) for c in cids if c in i21 and c in i24]
+    t21, t24 = team_tables(b21, b24, club_ids, h21, h24, pairs)
+
+    def team(t, x):
+        return None if x == NONE32 else t.get(x, -1)          # -1: index not in the table (manual)
+
+    def key(r, t):
+        return (r["year"], *[team(t, x) for x in r["pla"]], team(t, r["plwn"]), r["yror"], r["chtf"], r["b46"],
+                r["chsy"], r["chey"], tuple(r["dtdc"]), tuple(x == NONE32 for x in r["extra"]))
+
+    out = {}
+    for c in cids:
+        if c not in i24 or i24[c] not in h24:
+            continue
+        rows21 = h21.get(i21.get(c), [])
+        have = {key(r, t21) for r in rows21}
+        dels, manual = [], []
+        for r in h24[i24[c]]:
+            # only after 2001: older seasons differing between the saves were team-table gaps (Serie A 1925
+            # runner-up: an index absent from the FM21 table), not content
+            if key(r, t24) in have or r["year"] <= 2001:
+                continue
+            doy, dy = r["dtdc"]
+            dt = datetime.date(dy, 1, 1) + datetime.timedelta(days=doy - 1)    # day of year, 1 = 1 January
+            row = {"year": r["year"], "pla": [team(t24, x) for x in r["pla"]], "plwn": team(t24, r["plwn"]),
+                   "yror": r["yror"], "chtf": r["chtf"], "chsy": r["chsy"], "chey": r["chey"],
+                   "dtdc": [dt.day, dt.month, dt.year]}
+            ok = (all(x == NONE32 for x in r["extra"]) and r["b46"] == 0 and r["chtf"] in (0, 2, 4)
+                  and -1 not in row["pla"] and row["plwn"] != -1)
+            (dels if ok else manual).append(row)
+        # latest season: from the league history (positions 1-3)
+        last = max((r["year"] for r in h24[i24[c]]), default=0) + 1
+        top = {}
+        for j, rows in enumerate(blocks24):
+            for r in rows:
+                if r["year"] == last and r["comp_index"] == i24[c] and r["posi"] <= 3:
+                    top[r["posi"]] = club_of_block24.get(j)
+        row = {"year": last, "pla": [top.get(1), top.get(2), top.get(3)], "plwn": None, "yror": 0, "chtf": 4,
+               "chsy": last - 1, "chey": last, "dtdc": [1, 1, 1900], "built": "league history"}
+        (dels if len(top) == 3 and None not in row["pla"] else manual).append(row)
+        out[str(c)] = {"delete": dels, "manual": manual}
+        print(f"  competition {c}: {len(dels)} deletes, {len(manual)} manual "
+              f"({', '.join(str(r['year']) for r in manual)})")
+    return out
+
+
+def chst_delete_record(comp_id, r, version=2959):
+    """FM21-format delete of an FM24 competition-history row (field order of the MASTER's chst deletes)."""
+    def ref(slot, tid):
+        if tid is None:
+            return [f'\t<null id="{slot}"/>']
+        return [f'\t<record id="{slot}">', f'\t\t<integer id="Ttea" value="{tid}"/>', "\t</record>"]
+    lines = ['<integer id="lsop" value="2"/>', '<record id="olvl">', f'\t<integer id="year" value="{r["year"]}"/>']
+    for slot, tid in zip(("pla1", "pla2", "pla3"), r["pla"]):
+        lines += ref(slot, tid)
+    lines += ref("plwn", r["plwn"])
+    lines += ['\t<null id="host"/>', '\t<null id="stgn"/>', f'\t<integer id="yror" value="{r["yror"]}"/>',
+              '\t<null id="hst1"/>', '\t<null id="hst2"/>', '\t<null id="hst3"/>',
+              '\t<boolean id="hjtw" value="false"/>',
+              '\t<date id="dtdc" day="{}" month="{}" year="{}" time="0"/>'.format(*r["dtdc"]),
+              f'\t<integer id="chsy" value="{r["chsy"]}"/>', f'\t<integer id="chey" value="{r["chey"]}"/>',
+              f'\t<integer id="chtf" value="{r["chtf"]}"/>', '\t<boolean id="cnod" value="false"/>',
+              '\t<boolean id="cdnt" value="false"/>',
+              f'\t<boolean id="sing" value="{"true" if r["chtf"] & 2 else "false"}"/>',
+              f'\t<boolean id="acro" value="{"true" if r["chtf"] & 4 else "false"}"/>',
+              '\t<boolean id="cdnf" value="false"/>', "</record>"]
+    return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="25"/>',
+                      f'\t\t\t<large id="db_unique_id" value="{comp_id * MULT}"/>',
+                      f'\t\t\t<unsigned id="property" value="{CHST_PROP}"/>',
+                      '\t\t\t<record id="new_value">', *["\t\t\t\t" + x for x in lines], "\t\t\t</record>",
+                      f'\t\t\t<integer id="version" value="{version}"/>',
+                      f'\t\t\t<integer id="db_random_id" value="{__import__("random").randint(1, 999_999_999)}"/>',
+                      "\t\t</record>"])
 
 
 if __name__ == "__main__":

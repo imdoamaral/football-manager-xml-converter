@@ -181,13 +181,21 @@ def main():
         L.append(", ".join(f"{cname(e)} ({e})" for e in sorted(manual, key=lambda e: cname(e))) + "\n")
 
     L.append("### 2.2 Histórico de competições\n")
-    L.append("O mod exclui as temporadas abaixo; no FM24 podem sobrar **2021–2023** e anos cujo conteúdo o FM24 "
-             "corrigiu (Itália: Serie A 2005, 2012, 2016; Serie B 2020 — vencedor do playoff).\n")
-    L.append("| ID | Competição | Anos excluídos pelo mod |\n|---|---|---|")
+    cc = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_comp_history.json")
+    chst_auto = json.load(open(cc, encoding="utf-8")) if os.path.exists(cc) else {}
+    L.append("Lidas do save do FM24, as temporadas que sobram são apagadas automaticamente. Ficam à mão as "
+             "listadas abaixo (campos não decodificados — sede/estádio das taças — ou a última temporada, 2023, "
+             "quando os três primeiros não puderam ser identificados). Apagar no editor só as linhas desses "
+             "anos que sobrarem.\n")
+    L.append("| ID | Competição | Temporadas à mão |\n|---|---|---|")
     for comp, ys in sorted(chst_years.items()):
         if comp in FOREIGN_HINT:
             continue
-        L.append(f"| {comp} | {comp_name.get(comp, 'desconhecida')} | {min(ys)}–{max(ys)} |")
+        e = chst_auto.get(str(comp))
+        man = sorted(r["year"] for r in e["manual"]) if e else None
+        txt = ("nenhuma" if not man else ", ".join(map(str, man))) if e is not None else \
+            f"todas depois de 2001 (competição não estava no save do FM24; o mod exclui {min(ys)}–{max(ys)})"
+        L.append(f"| {comp} | {comp_name.get(comp, 'desconhecida')} | {txt} |")
     L.append("\nCompetições do país que o mod **não** limpa (ex.: Serie C – Grupo A) mantêm todo o histórico "
              "moderno do FM24.\n")
 
