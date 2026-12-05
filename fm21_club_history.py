@@ -21,7 +21,11 @@ that have Clhs deletes anywhere in the MASTER (all countries), the club index ga
 consecutive matches. Validated on the 16 Serie A 2000/01 clubs identified by their statistics (all correct).
 Only matches whose block ends in 2000/2001 are kept (a cut history ends at 2001).
 
-Usage: python fm21_club_history.py "<save.fm>" <country>
+FM24 save (optional 3rd argument; a new game on the FM24 database, the country's league loaded): each club's
+FM24 rows absent from its FM21 history are stored as "fm24_extra" - the converter then deletes only those
+(far fewer changes than clearing and re-adding the list).
+
+Usage: python fm21_club_history.py "<FM21 save.fm>" <country> ["<FM24 save.fm>"]
 """
 
 import json
@@ -74,33 +78,42 @@ def read_blocks(save_path):
         start = struct.unpack_from("<I", ls, k + 4)[0] if n else 0
         rows = []
         for i in range(n):
-            (y, comp, pos, teams, _b1, _b2, _x, play, won, drawn, lost, gf, ga,
+            (y, comp, pos, teams, _b1, _b2, x, play, won, drawn, lost, gf, ga,
              pts) = struct.unpack_from("<HHBBBBiHBBHHHH", dt, 8 + start + 24 * i)
             rows.append({"year": y, "comp_index": comp, "posi": pos + 1, "teams": teams, "play": play,
-                         "wins": won, "draw": drawn, "lost": lost, "gfor": gf, "gaga": ga, "poin": pts})
+                         "wins": won, "draw": drawn, "lost": lost, "gfor": gf, "gaga": ga, "poin": pts, "x": x})
         blocks.append(rows)
         k += 4 + 4 * n
     return blocks
 
 
-def entity_table(b, ids, start=0):
-    """index → id table ([u32 index][u32 id][u32 id] records) holding most of `ids`."""
-    best = {}
-    for eid in ids[:15]:
+def entity_tables(b, ids, start=0, limit=15):
+    """Candidate index → id tables ([u32 index][u32 id][u32 id] records) holding some of `ids`."""
+    seen, out = set(), []
+    for eid in ids[:limit]:
         k = b.find(struct.pack("<II", eid, eid), start)
         tries = 0
         while k >= 0 and tries < 40:
             tries += 1
-            if k < 4 or struct.unpack_from("<I", b, k - 4)[0] > 1_000_000:   # not an [index][id][id] record
-                k = b.find(struct.pack("<II", eid, eid), k + 1)
-                continue
-            t = R.walk_index_table(b, k - 4)
-            if sum(1 for x in ids if x in set(t.values())) > sum(1 for x in ids if x in set(best.values())):
-                best = t
-            if sum(1 for x in ids if x in set(best.values())) >= 0.9 * len(ids):
-                return best
+            if k >= 4 and struct.unpack_from("<I", b, k - 4)[0] <= 1_000_000:   # [index][id][id] record
+                t = R.walk_index_table(b, k - 4)
+                key = (len(t), next(iter(t.items()), None))
+                if t and key not in seen:
+                    seen.add(key)
+                    out.append(t)
             k = b.find(struct.pack("<II", eid, eid), k + 1)
-    return best
+    return out
+
+
+def entity_table(b, ids, start=0, pairs=None, prefer_small=False):
+    """The candidate table holding most of `ids`; with `pairs` ({index: id} known from the data) the one
+    agreeing with most of them (FM24: a larger table also holds the competition ids, with other indices)."""
+    def score(t):
+        vals = set(t.values())
+        agree = sum(1 for i, x in (pairs or {}).items() if t.get(i) == x)
+        return agree, sum(1 for x in ids if x in vals), -len(t) if prefer_small else len(t)
+    cands = entity_tables(b, ids, start)
+    return max(cands, key=score) if cands else {}
 
 
 def align(club_index_with_deletes, cut_blocks, window=40):
@@ -188,10 +201,39 @@ def build_records(club_id, rows, version=2961):
     return out
 
 
+def delete_record(club_id, r, version=2961):
+    """FM21-format row delete (lsop 2) of an FM24 row; the olvl must equal the stored row (orde null: not in
+    the save row; the MASTER's matching deletes have it null except a few 2005/2006 rows, kept as the mod's)."""
+    lines = ['<integer id="lsop" value="2"/>', '<record id="olvl">', f'\t<unsigned id="year" value="{r["year"]}"/>']
+    if r.get("competition") is None:
+        lines.append('\t<null id="divi"/>')
+    else:
+        lines += ['\t<record id="divi">', f'\t\t<integer id="competition" value="{r["competition"]}"/>', "\t</record>"]
+    vals = dict(r, maximum_number_teams=r["teams"])
+    lines += [f'\t<integer id="{c}" value="{vals[c]}"/>' for c in CLHS_COLUMNS[2:]]
+    lines += ['\t<null id="orde"/>', "</record>"]
+    return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="3"/>',
+                      f'\t\t\t<large id="db_unique_id" value="{club_id * MULT}"/>',
+                      f'\t\t\t<unsigned id="property" value="{CLHS_PROP}"/>',
+                      '\t\t\t<record id="new_value">', *["\t\t\t\t" + x for x in lines], "\t\t\t</record>",
+                      f'\t\t\t<integer id="version" value="{version}"/>',
+                      f'\t\t\t<integer id="db_random_id" value="{__import__("random").randint(1, 999_999_999)}"/>',
+                      "\t\t</record>"])
+
+
+def plan_deletes(entry):
+    """FM24 rows to delete for one club of the json: every FM24-only row after 2001, and older FM24 rows whose
+    season the FM21 history has with other content (FM24-only older seasons are kept: real history the
+    FM21 database lacked, e.g. 1945/46 Serie A)."""
+    years = {r["year"] for r in entry["rows"]}
+    return [r for r in entry.get("fm24_extra", []) if r["year"] > 2001 or r["year"] in years]
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     save_path, country = sys.argv[1], sys.argv[2].lower()
+    fm24_save = sys.argv[3] if len(sys.argv) > 3 else None
     master = next((p for p in MASTER_CANDIDATES if os.path.exists(p)), None)
     if not master:
         sys.exit("MASTER not found")
@@ -207,7 +249,7 @@ def main():
     print("club table:", len(clubs))
     comp_ids = sorted({int(c) for r in records(country_xml) if f'property" value="{CLHS_PROP}"' in r
                        for c in re.findall(r'id="competition" value="(\d+)"', r)})
-    comps = entity_table(b, comp_ids)
+    comps = entity_table(b, comp_ids, prefer_small=True)
     print("competition table:", len(comps))
 
     blocks = read_blocks(save_path)
@@ -226,9 +268,64 @@ def main():
         for r in rows:
             r["competition"] = comps.get(r.pop("comp_index"))
         out[str(c)] = {"block": j, "rows": rows}
+    print(f"{len(out)} clubs; no confident block (kept as the mod's deletes): {skipped}")
+
+    if fm24_save:
+        add_fm24_extras(out, fm24_save)
     path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_club_history.json")
     json.dump(out, open(path, "w", encoding="utf-8"), indent=0)
-    print(f"written {path}: {len(out)} clubs; no confident block (kept as the mod's deletes): {skipped}")
+    print(f"written {path}")
+
+
+def row_key(r):
+    return tuple(r[k] for k in ROW_KEY)
+
+
+ROW_KEY = ["year", "posi", "play", "wins", "draw", "lost", "gfor", "gaga", "poin"]
+
+
+def add_fm24_extras(out, fm24_save):
+    """FM24 save (new game, FM24 database): find each club's FM24 block by its rows (every FM21 row up to
+    2001 is in FM24 unchanged - Italy: 2,373 of 2,373) and store the FM24 rows absent from the club's FM21
+    final history ("fm24_extra": FM24-only seasons 2021-2023, 2002-2020 rows the mod cuts, the odd older
+    row) with their FM24 competition id. The converter deletes exactly those rows (olvl = the FM24 row)."""
+    blocks = read_blocks(fm24_save)
+    where = {}
+    for j, rows in enumerate(blocks):
+        for r in rows:
+            where.setdefault(row_key(r), Counter())[j] += 1
+    pairs, found = {}, {}
+    for c, x in out.items():
+        cnt = Counter(j for r in x["rows"] for j in where.get(row_key(r), ()))
+        if not cnt:
+            continue
+        j, n = cnt.most_common(1)[0]
+        if n < 0.9 * len(x["rows"]):
+            continue
+        found[c] = j
+        by_key = {row_key(r): r for r in x["rows"]}
+        for r in blocks[j]:
+            if row_key(r) in by_key and by_key[row_key(r)]["competition"] is not None:
+                pairs[r["comp_index"]] = by_key[row_key(r)]["competition"]
+    b24 = R.load_game_db(fm24_save)
+    comps = entity_table(b24, sorted(set(pairs.values())), pairs=pairs, prefer_small=True)
+    agree = sum(1 for i, cid in pairs.items() if comps.get(i) == cid)
+    print(f"FM24 save: {len(blocks)} blocks, {len(found)} clubs found; competition table {len(comps)} "
+          f"({agree}/{len(pairs)} known indices agree)")
+    stat = Counter()
+    for c, j in found.items():
+        mine = {row_key(r) for r in out[c]["rows"]}
+        extra = []
+        for r in blocks[j]:
+            if row_key(r) in mine:
+                continue
+            r = dict(r)
+            r["competition"] = comps.get(r.pop("comp_index"))
+            extra.append(r)
+            stat["<=2001" if r["year"] <= 2001 else "2002-2020" if r["year"] <= 2020 else ">=2021"] += 1
+        out[c]["fm24_block"], out[c]["fm24_extra"] = j, extra
+    print("FM24-only rows to delete:", dict(stat), "| clubs without an FM24 block:",
+          sorted(set(out) - set(found)))
 
 
 if __name__ == "__main__":
