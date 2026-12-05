@@ -687,3 +687,7 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   Primeira Liga (60) and Segunda División (68) into the Italy file (rtype 25, 58 records). Person/club uids no
   longer select rtype 25/9 records; competitions only through COMP_NATION. Italy: 118,609 FM21 records,
   223,374 FM24 changes, chst from the saves for 7 Italian competitions (6 seasons manual, all 2023).
+- Reserve teams (2026-12-05 import): the Cdvi changes of B teams do NOT apply. Juve U23 43457016 stays in
+  Girone B (FM24 base; "Última Divisão" Girone A), Atalanta U23 2000277208 stays in Girone A instead of no
+  division. Sizes still right (A 20, game started after the merge). User: keep it as it is (both U23 teams are
+  anachronistic in 2001/02 anyway). For other countries: B-team divisions are not reliable through Cdvi.
