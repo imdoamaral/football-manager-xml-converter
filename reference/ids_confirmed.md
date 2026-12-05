@@ -1,12 +1,17 @@
 # IDs confirmed in the FM 2021 editor
 
 Read this before generating or regenerating any country.
-**NEVER guess IDs for competitions, nations, clubs, or any FM entity** — ask the user to confirm in the FM 2021 editor.
+**NEVER guess IDs for competitions, nations, clubs, or any FM entity** — they come from the data or the editor.
 
 ## Minimum ID standard per nation (required before generating any new XML)
 
-The user **must confirm in the FM 2021 editor** the IDs below. Request them explicitly if they are not yet in
-`COMP_NATION` / `NNAT_NATION`.
+Since 2026-12-05 (user): `python check_country_ids.py <country>` checks the configured ids against the MASTER
+(Cdvi / Clhs / chst of the country's clubs) and the FM21 save (competition table, top-competition club lists),
+with names from `reference/comp_names.json` (sortitoutsi titles). The user confirms in the FM 2021 editor only
+what it flags: MISSING (used by the country's clubs, not configured), NOT IN SAVE (configured id absent from the
+save — the Serie C/A and Segunda B5 typos would have been caught), UNUSED (configured, referenced nowhere),
+NATION ID (shares the integer with a nation). INTERNATIONAL / OTHER COUNTRY lines are information. Every item
+below must be covered (configured, or explained) before splitting.
 
 ### REQUIRED
 | Item | Reason |

@@ -6,6 +6,7 @@ and convert them to the FM 2024 format.
 
 ## Project structure
 ```
+check_country_ids.py     # Step 0: automated check of a country's competition / nation ids (flags only)
 split_fm_xml.py          # Step 1: output/fm21/<country>.xml from the FM 2021 master
 convert_to_fm24.py       # Step 2: FM 2021 → FM 2024 (output/fm24/<country>_fm24_final.xml)
 build_checklist.py       # output/fm24/<country>_checklist.md (what to check/delete by hand after import)
@@ -29,9 +30,13 @@ anexos-claude/           # editor samples + FM21 exports (gitignored)
   closing `</list>` / `</record>` on the last two lines.
 
 ## Critical rules
-- **NEVER guess IDs for competitions, nations, clubs, or any FM entity.** Ask the user to confirm in the FM 2021 editor.
-- Before generating (or regenerating) a nation, the user must confirm: nation ID, divisions 1–3, main national cup
-  (details and recommended extras in `reference/ids_confirmed.md`).
+- **NEVER guess IDs for competitions, nations, clubs, or any FM entity.** IDs come from the data (MASTER, saves) or
+  the editor — never from memory or a pattern alone.
+- Before generating (or regenerating) a nation: `python check_country_ids.py <country>` (since 2026-12-05, user).
+  It checks the configured ids (`COMP_NATION` / `NNAT_NATION`) against the MASTER and the FM21 save's competition
+  table and lists the competitions the country's clubs use. The user confirms in the editor **only what it flags**
+  (MISSING, NOT IN SAVE, UNUSED, NATION ID) — details in `reference/ids_confirmed.md`. The next free person id
+  in the FM24 editor (`NEW_ID_BASE`) is still read by the user (the editor renumbers created persons).
 - Competition IDs and nation IDs share the same integer namespace (e.g. 34 = Serie C1/A and Morocco). Competitions are
   captured via `rtype=25`, nations via `rtype=9` — never add a shared ID to both sets.
 
@@ -152,7 +157,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ---
 
 ## Per-country workflow (Italy is the reference, fully tested)
-1. User confirms the minimum IDs in the FM21 editor (`reference/ids_confirmed.md`).
+1. `python check_country_ids.py <country>`; the user confirms only the flagged ids, and gives the next free person id
+   in the FM24 editor (`NEW_ID_BASE`).
 2. `python split_fm_xml.py <country>` → `fm21_save_reader.py <save> <country> --uids-file output/fm21/unassigned_persons.txt`
    → split again (save-nationality fallback) → `fm21_save_reader.py <save> <country>` → `fm21_club_history.py` → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
 3. User imports `<country>_fm24_final.xml` in FM24 (check the "Sucesso" column), checks 2–3 big squads, then works
@@ -216,7 +222,12 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       Cervone…). Limit: the save's nation table only knows nations seen in the country's created persons
       (6,390 decoded, 265 nationalities) - each country's run adds its own nation.
 - [x] **Spain** done 2026-12-05 (game test OK)
-- [ ] Next: England, Germany, Scotland, France (FM24 save 'Ligas Jogáveis' already covers them)
+- [ ] Next: England, Germany, Scotland, France (FM24 save 'Ligas Jogáveis' already covers them).
+      **England, paused 2026-12-05 — pending user answers:** (1) add National League North 5123054 / South
+      5123055 to COMP_NATION? (`check_country_ids.py england` flags North as MISSING: the mod swaps 3 clubs
+      League Two ↔ North; South is the same level; both have club lists in the FM24 save); (2) next free person id
+      in the FM24 editor with Spain imported (Spain used 2002044070–2002044842). Other flags are known/harmless:
+      11 = Cameroon nation id; FA Trophy 109202 and Papa John's Trophy 1301429 have no mod records.
 - [ ] FUTURE (user, 2026-12-04): real-world values for fields such as staff attributes of ex-players
       (Guardiola player → coaching 20), career plans ("Planos carreira": condition/job/club/competition/nation),
       trained-in rows computed from REAL ages (FM21's game-generated ones are wrong, e.g. Cafu Roma/Italy) and
