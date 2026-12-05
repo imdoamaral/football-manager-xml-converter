@@ -9,6 +9,7 @@ and convert them to the FM 2024 format.
 split_fm_xml.py          # Step 1: output/fm21/<country>.xml from the FM 2021 master
 convert_to_fm24.py       # Step 2: FM 2021 → FM 2024 (output/fm24/<country>_fm24_final.xml)
 build_checklist.py       # output/fm24/<country>_checklist.md (what to check/delete by hand after import)
+build_club_sheets.py     # output/fm24/<country>_club_sheets.md (per-club sheet: mod changes + expected squad, editor vs editor)
 fm21_save_reader.py      # person data (base + mod) from an FM21 save .fm → output/fm21/<country>_save_persons.json
 person_builder.py        # re-creates FM21-base persons under NEW ids from that JSON (FM21 patch format; test mode)
 output/fm21/, output/fm24/
