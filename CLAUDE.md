@@ -11,7 +11,7 @@ convert_to_fm24.py       # Step 2: FM 2021 → FM 2024 (output/fm24/<country>_fm
 build_checklist.py       # output/fm24/<country>_checklist.md (what to check/delete by hand after import)
 build_club_sheets.py     # output/fm24/<country>_club_sheets.md (per-club sheet: mod changes + expected squad, editor vs editor)
 fm21_save_reader.py      # person data (base + mod) from an FM21 save .fm → output/fm21/<country>_save_persons.json
-fm21_club_history.py     # club league history (Clhs) from the FM21 save → output/fm21/<country>_save_club_history.json (+ FM21-format row builder)
+fm21_club_history.py     # club league history (Clhs) from the FM21 save (+ FM24 save: FM24-only rows to delete) → output/fm21/<country>_save_club_history.json
 person_builder.py        # re-creates FM21-base persons under NEW ids from that JSON (FM21 patch format; test mode)
 output/fm21/, output/fm24/
 reference/
@@ -121,17 +121,22 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
   user 2026-12-04: a clear wiped the FM21 rows the mod keeps; FM24-only rows by hand).
 - Never clear Plhs of persons with deletes (wipes real pre-2001 career — Montella) nor Clhs (wipes club history).
 - **User decision: deletes of FM24-only content are done BY HAND in the editor.** `--auto-deletes` gates the
-  generated ones: FM24-corrected chst variants, legend/icon ratio/name variants. Club/competition history rows
-  2021–2023 (FM24-only) are always manual: their generator read Wikipedia tables and was removed 2026-11-28 (user
-  goal: minimum external sources; the checklist lists the clubs from the MASTER's Clhs deletes). Focus is on what
-  must be CREATED or ALTERED.
+  generated ones: FM24-corrected chst variants, legend/icon ratio/name variants. Competition history rows
+  2021–2023 (FM24-only) are manual for now. Focus is on what must be CREATED or ALTERED.
+- **Club league history (Clhs), since 2026-12-05: automatic from two saves.** `python fm21_club_history.py
+  "<FM21 save>" <country> "<FM24 save>"` (FM24 save = new game on the FM24 database with the country's league
+  loaded; Italy: `anexos-claude/Israel Amaral - Roma.fm`) → json with each club's FM21 rows and its FM24-only
+  rows. convert_to_fm24.py then deletes exactly the FM24 rows the FM21 history lacks (olvl = FM24 row): the
+  mod's deletes that match are kept as they are, the others dropped, the rest added (2021–2023 etc.). Older
+  FM24-only seasons (1945/46) are kept. User chose this over clear + re-add (tested OK, ~30,000 changes vs ~1,000:
+  fewer changes = faster editor). Clubs absent from the FM24 save (foreign clubs) keep the mod's deletes.
 - **User decision: keep FM24-only legends/icons** (clearing would remove classic legends the mod kept, e.g. Maradona).
 
 ---
 
 ## Per-country workflow (Italy is the reference, fully tested)
 1. User confirms the minimum IDs in the FM21 editor (`reference/ids_confirmed.md`).
-2. `python split_fm_xml.py <country>` → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
+2. `python split_fm_xml.py <country>` → (`fm21_save_reader.py`, `fm21_club_history.py`) → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
 3. User imports `<country>_fm24_final.xml` in FM24 (check the "Sucesso" column), checks 2–3 big squads, then works
    through `output/fm24/<country>_checklist.md` (essential: competitions active; cosmetic: manual deletes).
 4. Editor samples only when something in the checklist fails.

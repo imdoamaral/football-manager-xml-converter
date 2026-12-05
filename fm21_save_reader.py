@@ -175,8 +175,13 @@ def read_container(path):
     return files, d
 
 
-def extract(d, entry, base=0x1A):
+ZSTD_MAGIC = bytes([0x28, 0xB5, 0x2F, 0xFD])
+
+
+def extract(d, entry, base=None):
     off, stored, orig = entry
+    if base is None:   # data start: 0x1A in FM21 saves, 0x16 in FM24 saves (shorter header)
+        base = next(b for b in (0x1A, 0x16, *range(64)) if d[b + off + 4:b + off + 8] == ZSTD_MAGIC)
     p, end, out = base + off, base + off + stored, bytearray()
     while p < end:
         n = struct.unpack_from("<I", d, p)[0]

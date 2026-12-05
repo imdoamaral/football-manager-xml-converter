@@ -1033,6 +1033,33 @@ for _blob in stream_records(INPUT_PATH):
             DELETED_PERSONS.add(_u)
 created_hist_done = set()
 
+# Club league history (Clhs): delete exactly the FM24 rows the FM21 history (mod applied) does not have -
+# FM24-only seasons 2021-2023 included - from fm21_club_history.py run with an FM24 save. The mod's own row
+# deletes that match one of those rows are kept as they are (same row, incl. orde); the others name rows
+# FM24 does not have (would fail) and are dropped. Clubs absent from the json: the mod's deletes as before.
+CLUB_HIST_DELETES = {}       # club uid → {row key: FM24 row}
+_ch_path = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_club_history.json")
+if os.path.exists(_ch_path):
+    import fm21_club_history as _CH
+    for _c, _e in json.load(open(_ch_path, encoding="utf-8")).items():
+        if "fm24_extra" in _e:
+            CLUB_HIST_DELETES[int(_c) * MULT] = {
+                (r["year"], r["competition"], r["posi"], r["poin"], r["play"], r["wins"], r["draw"], r["lost"],
+                 r["gfor"], r["gaga"], r["teams"]): r for r in _CH.plan_deletes(_e)}
+CLHS_KEY_RE = re.compile(r'id="year" value="(\d+)"/>\s*(?:<null id="divi"/>|<record id="divi">\s*'
+                         r'<integer id="competition" value="(\d+)"/>\s*</record>)' +
+                         "".join(rf'\s*<integer id="{c}" value="(-?\d+)"/>' for c in
+                                 ("posi", "poin", "play", "wins", "draw", "lost", "gfor", "gaga",
+                                  "maximum_number_teams")))
+clhs_covered = set()
+
+
+def clhs_key(blob):
+    m = CLHS_KEY_RE.search(blob)
+    if not m:
+        return None
+    return tuple(int(x) if x is not None else None for x in m.groups())
+
 PROMOTE = plan_promotions(INPUT_PATH)
 for _u in REBUILD:
     PROMOTE.pop(_u, None)
@@ -1098,6 +1125,13 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
                     fout.write(convert(rec) + "\n")
                     records_written += 1
             continue
+        if um and _rt and _rt.group(1) == "3" and int(um.group(2)) in CLUB_HIST_DELETES \
+                and PROP_RE.search(blob).group(1) == CLHS_PROP and lsop_of(blob) == "2":
+            _cu, _k = int(um.group(2)), clhs_key(blob)
+            if _k not in CLUB_HIST_DELETES[_cu] or (_cu, _k) in clhs_covered:
+                stats["clhs_mod_deletes_dropped"] += 1      # row not in FM24 (as written): would fail
+                continue
+            clhs_covered.add((_cu, _k))
         if src in PROMOTE and src not in promoted:
             promoted.add(src)
             fout.write(addr_record(remap_uid(src), PROMOTE[src]) + "\n")
@@ -1131,6 +1165,12 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
             '\t\t\t<integer id="odvl" value="0"/>', "\t\t</record>"]) + "\n")
         records_written += 1
         stats["pbve"] += 1
+    for _cu, _rows in CLUB_HIST_DELETES.items():
+        for _k, _r in _rows.items():
+            if (_cu, _k) not in clhs_covered:
+                fout.write(convert(_CH.delete_record(_cu // MULT, _r)) + "\n")
+                records_written += 1
+                stats["clhs_deletes_added"] += 1
     division_fixes, division_sizes = division_reconciliation(INPUT_PATH)
     for rec in division_fixes:
         fout.write(rec + "\n")
@@ -1179,5 +1219,9 @@ print(f"FM21 export: {len(EXPORT):,} persons, {len(NAT_CODES)} nation codes lear
       f"({stats['nation_code_unknown']:,} without a known nation code)")
 print(f"Legends/icons: {stats['legend_variants']:,} extra ratio variants of the mod's deletes")
 print(f"Competition history: {stats['chst_variants']:,} FM24-corrected variants of the mod's deletes")
+if CLUB_HIST_DELETES:
+    print(f"Club league history: {len(CLUB_HIST_DELETES)} clubs from the FM21/FM24 saves - mod deletes kept "
+          f"{len(clhs_covered):,}, dropped {stats['clhs_mod_deletes_dropped']:,} (row not in FM24), FM24-only rows "
+          f"deleted {stats['clhs_deletes_added']:,}")
 print(f"Divisions: {len(division_fixes):,} Cdvi set back to the FM21 base division | expected clubs: "
       + ", ".join(f"{k} {v}" for k, v in division_sizes.items()))
