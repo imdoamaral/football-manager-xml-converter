@@ -228,23 +228,32 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       League Two ↔ North; South is the same level; both have club lists in the FM24 save); (2) next free person id
       in the FM24 editor with Spain imported (Spain used 2002044070–2002044842). Other flags are known/harmless:
       11 = Cameroon nation id; FA Trophy 109202 and Papa John's Trophy 1301429 have no mod records.
-- [ ] FUTURE (user, 2026-12-04): real-world values for fields such as staff attributes of ex-players
-      (Guardiola player → coaching 20), career plans ("Planos carreira": condition/job/club/competition/nation),
-      trained-in rows computed from REAL ages (FM21's game-generated ones are wrong, e.g. Cafu Roma/Italy) and
-      new relations from interviews/statements (reliable sources only). Map the fields first (editor samples).
-- [ ] FUTURE (user, 2026-12-04): staff attributes for players about to become staff, or who became world/
-      continental-level staff (coaching, tactical, man management… per real later career).
+- [ ] FUTURE (user, revised 2026-12-05): **FM17 as the source for "real-world" person values** (no external
+      sources). Favourite clubs (shape the person's later path), relations, staff attributes and job preferences
+      ("Preferências de trabalho": Treinador, Adjunto, Olheiro, Director Desportivo…). Older players who became
+      real staff (Guardiola) → player/staff with FM17's staff values; younger ones → only job preferences.
+      Open point: WHO gets this (selection criteria). Career plans ("Planos carreira") dropped: rarely filled in
+      default or retro databases, probably of little weight in careers. Post-2001 favourite clubs / relations
+      from FM17 are WANTED (they play the career-plan role). Players later naturalised who played for the new
+      national team (Camoranesi, Italy) get the second nationality (PNRs). FM17 hidden attributes may join the
+      personality item. After all these items: a game-attribute balancing pass (user).
+- [ ] **CURRENT (user, 2026-12-05): "treinado no país" / "treinado no clube"** computed from the career history
+      (real ages) instead of FM21's game-generated rows. Start with Roma, mainly Italian players (needed for
+      national/continental squad registration). Only level "3 anos entre os 15 e os 21" (hgty 1) for both
+      nation (Phgn) and club (Phgc). Implemented: `person_builder.trained_in_rows` (UEFA count: season Y/Y+1
+      when he turns 15..21, real birth year = save − 19, loans count for the loan club, any-country clubs,
+      nation row only for the file's nation), `TRAINED_IN_SCOPE` in convert_to_fm24.py (Italy = {1100} Roma
+      while testing; None = all). Roma: 12 rows (Totti, Tommasi, De Vezze, Cassano club + Italy; Emerson,
+      Candela, Cufré, Samuel club). Roma editor test OK, no change errors (user, 2026-12-05) → scope = all Italy:
+      400 rows (283 club, 117 nation; 19 from histories matched by order only, 25 to clubs without a name in
+      the save's club list). Pending: Italy import, FM24 game start (does it add wrong rows on top?), Spain.
 - [ ] FUTURE (user, 2026-12-04): review competition / player records history (league goals, goals per club…)
       — often lost in conversions, important for immersion.
-- [ ] FUTURE (user, 2026-12-05): "treinado no país" / "treinado no clube" (trained at nation / club) computed
-      automatically from the career history (real ages), instead of FM21's game-generated rows.
 - [ ] FUTURE (user, 2026-12-05): personality attributes (Dados pessoais > Atributos) from **FM17**, which holds
       most of these players in their mature, definitive state (the user has used it for 2000s saves for a long
       time). Only players present in FM17 are updated (matched by name + birth date?); this also removes the
       need to solve the "personality values generated at game start" item (deferred above).
-- [ ] FUTURE (user, 2026-12-05): competition reputation. The mod sets `crep` for ~100 competitions (Serie A
-      167→195, Primera 182→190, Premier 177→180) and the converter carries them; the others keep FM24's 2023/24
-      value. Calibrate those from a 2003/04 save (user's idea).
+- Competition reputation (`crep`): not our work, the retro DB author handles it (user, 2026-12-05).
 - [ ] Generate FM21 XMLs for remaining countries (minimum ID standard first)
 - [ ] Shared records file for award history (rtype 0: Ballon d'Or etc.) — `PERS_RE` in split_fm_xml.py compares
       entity ids with uids, so these are never captured; capturing per country would duplicate list ops

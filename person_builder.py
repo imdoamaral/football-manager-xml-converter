@@ -240,6 +240,40 @@ def relation_rows(p):
     return out
 
 
+AGE_SHIFT = 19   # the mod's birth dates are the real ones + 19 years (Totti 1976 → 1995 in the FM21 save)
+
+
+def trained_in_rows(p, nation_id, nation_clubs):
+    """Trained-in rows (hgty 1 = "3 anos entre os 15 e os 21") computed from the career history with the
+    REAL age (user, 2026-12-05), for rows the person does not have yet (database rows, extra 0).
+    UEFA-style count: season Y/Y+1 counts when the player turns 15..21 during it (age on 30 June Y+1).
+    Club: 3+ seasons with rows of that club (a loan counts for the club he was loaned to; several rows in
+    one year count once per club), any country. Nation: 3+ seasons at clubs of `nation_id` (nation_clubs);
+    trained-in rows for other nations are not computed (club nations of foreign clubs are not known here).
+    → [(prop, row)]."""
+    import datetime
+    if not p.get("Pdob") or p.get("rtype") not in (2, 3):
+        return []
+    dob = datetime.date.fromisoformat(p["Pdob"])
+    real_year = dob.year - AGE_SHIFT
+    late = (dob.month, dob.day) > (6, 30)
+    club_years, nation_years = {}, set()
+    for r in (p.get("history") or {}).get("rows") or []:
+        club = r.get("Ttea")
+        if club in (None, -1) or not 15 <= (r["year"] + 1) - real_year - late <= 21:
+            continue
+        club_years.setdefault(club, set()).add(r["year"])
+        if club in nation_clubs:
+            nation_years.add(r["year"])
+    have = {(x["list"], x["target"]) for x in p.get("relations") or []
+            if x["list"] in ("Phgc", "Phgn") and x["extra"] != 255}
+    out = [("Phgc", {"club": c, "hgty": 1}) for c, ys in sorted(club_years.items())
+           if len(ys) >= 3 and ("Phgc", c) not in have]
+    if len(nation_years) >= 3 and ("Phgn", nation_id) not in have:
+        out.append(("Phgn", {"nati": nation_id, "hgty": 1}))
+    return out
+
+
 def to20(v):
     return max(1, min(20, round(v / 5)))
 
