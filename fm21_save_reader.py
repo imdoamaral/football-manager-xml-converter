@@ -692,6 +692,7 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     save_path, country = sys.argv[1], sys.argv[2].lower()
+    extra_file = sys.argv[sys.argv.index("--uids-file") + 1] if "--uids-file" in sys.argv else None
     xml_path = os.path.join(BASE_DIR, "output", "fm21", f"{country}.xml")
     print("reading", xml_path)
     vals, created = read_patch_persons(xml_path)
@@ -808,6 +809,16 @@ def main():
     opath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_refs.json")
     json.dump(others, open(opath, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print(f"written {opath}: {len(others)} referenced persons outside the patch (alive)")
+    if extra_file:   # decode any other persons (one uid per line): --uids-file <path>
+        extra = {}
+        for line in open(extra_file, encoding="utf-8"):
+            u = int(line.split()[0]) if line.strip() else None
+            if u in records:
+                extra[str(u)] = dict(decode(b[records[u][0]:records[u][1]], names, tables),
+                                     rtype=b[records[u][0]])
+        epath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_extra.json")
+        json.dump(extra, open(epath, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+        print(f"written {epath}: {len(extra)} persons from {extra_file}")
 
     # validation against the patch values of mod-created persons
     stat = Counter()
