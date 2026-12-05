@@ -72,7 +72,11 @@ def records(path):
 
 def main():
     comps = [int(x) for x in sys.argv[2:]] or DEFAULT_COMPS.get(TARGET, [])
-    names = CLUB_NAMES.get(TARGET, {})
+    names = dict(CLUB_NAMES.get(TARGET, {}))
+    sn = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_club_names.json")
+    if os.path.exists(sn):    # short names from the FM21 save (fm21_club_history.py); editor names win
+        for k, v in json.load(open(sn, encoding="utf-8")).items():
+            names.setdefault(int(k), v[1])
     R = json.load(open(ROSTERS, encoding="utf-8"))
     div = {int(c): int(comp) for comp, clubs in R["fm21"].items() for c in clubs}
     div.update({int(c): int(a["comp"]) for c, a in R.get("adjustments", {}).items()})

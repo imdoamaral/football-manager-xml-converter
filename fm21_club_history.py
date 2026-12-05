@@ -248,6 +248,18 @@ def main():
     clubs = entity_table(b, sorted(want))
     inv = {v: k for k, v in clubs.items()}
     print("club table:", len(clubs))
+    # club names (checklist / club sheets): every base club of the country file + the league rosters
+    ids = {int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) // MULT for r in records(country_xml)
+           if '"database_table_type" value="3"' in r[:120]
+           and int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) % MULT == 0}
+    rpath = os.path.join(BASE_DIR, "reference", "rosters", f"{country}.json")
+    if os.path.exists(rpath):
+        ros = json.load(open(rpath, encoding="utf-8"))
+        ids |= {int(c) for side in ("fm21", "fm24") for cl in ros.get(side, {}).values() for c in cl}
+    names = club_names(b, clubs, sorted(ids))
+    npath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_club_names.json")
+    json.dump(names, open(npath, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    print(f"club names: {len(names)} of {len(ids)} → {npath}")
     comp_ids = sorted({int(c) for r in records(country_xml) if f'property" value="{CLHS_PROP}"' in r
                        for c in re.findall(r'id="competition" value="(\d+)"', r)})
     comps = entity_table(b, comp_ids, prefer_small=True)
@@ -283,6 +295,35 @@ def main():
         path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_comp_history.json")
         json.dump(chst, open(path, "w", encoding="utf-8"), indent=0)
         print(f"written {path}")
+
+
+def club_names(b, clubs, ids):
+    """{club id: [full name, short name]} from the save's club table (names as the mod leaves them: A.C. Milan /
+    Milan). A club's two names are the last two length-prefixed strings before its record ([index][id][id])."""
+    inv = {v: k for k, v in clubs.items()}
+
+    def start(i):
+        return b.find(struct.pack("<III", i, clubs[i], clubs[i])) if i in clubs else -1
+
+    out = {}
+    for c in ids:
+        i = inv.get(c)
+        if i is None or i == 0:
+            continue
+        lo, hi = start(i - 1), start(i)
+        if lo < 0 or hi < 0 or not 0 < hi - lo < 100_000:
+            continue
+        r, strs = b[lo:hi], []
+        for m in re.finditer(rb"([\x02-\x60])\x00\x00\x00", r):
+            s = r[m.end():m.end() + m.group(1)[0]]
+            if len(s) == m.group(1)[0] and all(c >= 32 for c in s) and not s.isdigit():
+                try:
+                    strs.append(s.decode("utf-8"))
+                except UnicodeDecodeError:
+                    strs.append(s.decode("latin1"))
+        if len(strs) >= 2:
+            out[str(c)] = strs[-2:]
+    return out
 
 
 def row_key(r):

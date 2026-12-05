@@ -140,8 +140,11 @@ def main():
     def pname(uid):
         return person_name.get(uid) or names.get(uid & LOW32) or f"id {uid & LOW32}"
 
+    sn = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_club_names.json")
+    save_names = {int(k): v[1] for k, v in json.load(open(sn, encoding="utf-8")).items()}         if os.path.exists(sn) else {}     # short names from the FM21 save (fm21_club_history.py)
+
     def cname(eid):
-        return club_name.get(eid) or f"clube {eid}"
+        return club_name.get(eid) or save_names.get(eid) or f"clube {eid}"
 
     L = []
     L.append(f"# Conferência manual — {TARGET.capitalize()} (FM24)\n")

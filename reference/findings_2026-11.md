@@ -671,3 +671,15 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
 - The 17 "players without a save history block": all youngsters whose FM21 career was after 2001 (Palombo,
   Matri, Cristiano Ronaldo…) - the mod deletes every row, the save history is empty, nothing is written. The
   warning now only lists histories the mod ADDS to.
+
+## Italy technical leftovers (2026-12-05)
+- split_fm_xml.py: `uid in target_person_uids` also selected CLUB records with the same uid (club 826 Monaco =
+  person 826; Betis, Badajoz, 967/969…) and `uid in target_club_uids` selected PERSON records (persons 1106,
+  1114… = Atalanta, Cagliari): −10 clubs, −15 persons, −1,406 records. Same bug class as the converter's
+  (2026-12-04). rtype 21 (stadium names) still matches either set.
+- Serie C/A was listed as 23127172 in COMP_NATION: that id exists nowhere (MASTER, both saves); 43127172 is in
+  both saves and 153 MASTER rows. Fixed: +5 persons, +1 competition record, Serie C/A chst now from the saves.
+- Club names: in the save's club table each club's long/short name are the last two length-prefixed strings
+  before its [index][id][id] record (A.C. Milan / Milan). 336 of 350 Italy-file clubs named.
+- Italy after the fixes: 118,676 FM21 records, 223,447 FM24 changes, 1,276 re-created persons
+  (2002042191–2002043466).

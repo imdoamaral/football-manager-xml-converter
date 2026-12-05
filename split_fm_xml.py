@@ -73,7 +73,7 @@ COMP_NATION = {
     145430: "italy",    # Serie C2
     1301412: "italy",   # Coppa Italia
     1301414: "italy",   # Supercoppa Italiana
-    23127172: "italy",  # Serie C/A (v1)
+    43127172: "italy",  # Serie C/A (v1) - was 23127172, an id that exists nowhere (MASTER, both saves); 43127172 is in both saves
     43121712: "italy",  # Serie C/A (v2)
     43121713: "italy",  # Serie C/B (v1)
     43127173: "italy",  # Serie C/B (v2)
@@ -684,9 +684,12 @@ def is_target(rtype, prop, uid, blob):
         # editor drops every property record of a mod-created person/club.
         created = UID_RE.findall(blob)[-1]
         return created in target_person_uids or created in target_club_uids
-    if uid in target_person_uids:
+    # base entities of every table share uid = id × MULT (club 826 Monaco = person 826): person uids only
+    # select person records, club uids only club records (Monaco, Betis, Badajoz… were swallowed into the
+    # Italy file through Italian persons with the same id)
+    if uid in target_person_uids and rtype != "3":
         return True
-    if uid in target_club_uids:
+    if uid in target_club_uids and rtype != "1":
         return True
     if rtype == "25":
         # Direct competition entity records (uid IS the competition's own UID)
