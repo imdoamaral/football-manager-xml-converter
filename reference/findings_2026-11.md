@@ -601,3 +601,26 @@ re-created) with failed changes (Modica: Pacl deletes; Piazza: whole player hist
   entities lost (clubs Cagliari, Genoa, Perugia, Cesena, Atalanta…; competitions 45, 60, 68; one nation).
 - Fix: main loop and uid remap only for person records (`database_table_type` 1, incl. the ADDR nested value,
   `PERSON_UID_RE`). Italy file: 222,496 records (+1,059).
+
+## Club league history from the FM21 save (2026-12-05) — `fm21_club_history.py`
+Goal (user, option A): rewrite the Clhs list of the clubs whose history the mod cuts (clear + add the FM21
+rows), so FM24-only rows (2021-2023, corrected years) disappear automatically, for every country.
+- Files: `tc_league_history_ls.dat` / `tc_league_history_dt.cmt` (cup history: tc_cup_history_*, competition
+  history: comp_history_dt + rgman/comp_history_ls — not decoded yet).
+- Row (24 bytes): u16 year (season end), u16 competition INDEX, u8 position 0-based, u8 teams, 2 bytes 0,
+  i32 (mostly -1, unknown), u16 played, u8 won, u8 drawn, u16 lost, u16 GF, u16 GA, u16 points. Checked: Roma
+  2000/01 1st 22-9-3 68-33 75; Celtic 2000/01 0 → champion, 97 pts; Torino 1947-49 champions.
+- ls: count at 12, blocks [n][n u32], first value = dt offset. No club id: blocks follow the club table index
+  order (game_db [index][id][id] table, 73,602 clubs), one per club with a non-empty history. A bit near the
+  end of the club record matched locally (clubs 775-851) but not globally (variable record layout).
+- Block → club: monotonic alignment of the 690 blocks ending <= 2001 with the 405 clubs that have Clhs deletes
+  in the whole MASTER (club gap >= block gap). Validated: the 16 Serie A 2000/01 clubs identified by their
+  statistics, plus Serie B 2000/01 (Torino 1st, Piacenza 2nd, Chievo 3rd, Venezia 4th), Palermo C1/B 1st,
+  Crotone (B 2000/01 9th = Piazza's FM21 history). Italy: all 55 clubs with deletes matched, 2,710 rows.
+  Clubs whose FM21 history only started after 2001 (all rows deleted) have no block.
+- Competition index → id: game_db competition table (6,176; index 22 → 32).
+- Row builder (format of the MASTER's only added Clhs row, a created club): clear (lsop 3), then per row
+  add → year → numbers → division last (an FM21 competition absent in FM24 then only empties the division);
+  blank row = year 0, divi null, numbers 0, maximum_number_teams 24, orde null.
+- Test file for the user: `output/fm24/italy_clhs_test_fm24_final.xml` (Bologna 1111, Torino 1174; 1,322
+  changes). Not yet in convert_to_fm24.py.

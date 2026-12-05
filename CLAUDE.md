@@ -11,6 +11,7 @@ convert_to_fm24.py       # Step 2: FM 2021 → FM 2024 (output/fm24/<country>_fm
 build_checklist.py       # output/fm24/<country>_checklist.md (what to check/delete by hand after import)
 build_club_sheets.py     # output/fm24/<country>_club_sheets.md (per-club sheet: mod changes + expected squad, editor vs editor)
 fm21_save_reader.py      # person data (base + mod) from an FM21 save .fm → output/fm21/<country>_save_persons.json
+fm21_club_history.py     # club league history (Clhs) from the FM21 save → output/fm21/<country>_save_club_history.json (+ FM21-format row builder)
 person_builder.py        # re-creates FM21-base persons under NEW ids from that JSON (FM21 patch format; test mode)
 output/fm21/, output/fm24/
 reference/
