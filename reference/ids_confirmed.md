@@ -33,7 +33,7 @@ The user **must confirm in the FM 2021 editor** the IDs below. Request them expl
 | Country | What still needs confirmation in the editor |
 |---|---|
 | Greece | 3rd Division - North (level 3) — confirm whether it exists in the database |
-| Italy | "Serie C/A (v1) 23127172" — probably a typo for 43127172 (the id learned from the mod's 2020 rows) |
+| Italy | Serie C/A = **43127172** (2026-12-05: 23127172 was a typo — absent from the MASTER and from both saves' competition tables; 43127172 is in both and in 153 MASTER rows) |
 | Other countries | All IDs — no new nation should be generated without confirming the minimum required |
 
 ---
@@ -48,7 +48,7 @@ editor, not computed).
 
 | Country | First id | Last id |
 |---|---|---|
-| Italy (`NEW_ID_BASE` in convert_to_fm24.py; 1,290 persons since 2026-12-05 (+59 by save nationality); earlier test files used 2002042191–193 too) | 2002042191 | 2002043480 |
+| Italy (`NEW_ID_BASE` in convert_to_fm24.py; 1,276 persons since 2026-12-05 (+59 by save nationality, −15 foreigners swallowed by a uid collision); earlier test files used 2002042191–193 too) | 2002042191 | 2002043466 |
 
 ## Nations (Nnat field / NNAT_NATION)
 | Nation | ID |
@@ -144,7 +144,7 @@ Full Italian club lists per division: `reference/rosters/italy.json`.
 | Serie C2 | 145430 |
 | Coppa Italia | 1301412 |
 | Supercoppa Italiana | 1301414 |
-| Serie C/A (v1) | 23127172 (see pending — probably 43127172) |
+| Serie C/A (v1) | 43127172 |
 | Serie C/A (v2) | 43121712 |
 | Serie C/B (v1) | 43121713 |
 | Serie C/B (v2) | 43127173 |
