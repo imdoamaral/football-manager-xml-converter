@@ -691,3 +691,61 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   Girone B (FM24 base; "Última Divisão" Girone A), Atalanta U23 2000277208 stays in Girone A instead of no
   division. Sizes still right (A 20, game started after the merge). User: keep it as it is (both U23 teams are
   anachronistic in 2001/02 anyway). For other countries: B-team divisions are not reliable through Cdvi.
+
+## FM17 save format (2026-12-05, Totti test; source `anexos-claude/Sem Título - Football Manager 17.fm`)
+- Container: `02 01 fmf.` header, zlib streams (FM21: zstd). Trailer `02 01 fmf.` + zlib TOC: per file
+  [name][ext][u32 off][u32 stored][u32 orig][16 bytes]; data at 18 + off, one zlib stream per file.
+  game_db.dat 33 MB → 129 MB (cached in output/fm21/save_cache/fm17_game_db.dat).
+- Person records: trailer [u32 index][u32 id][u32 id] after each record (FM21: [index][u64 uid]); 107,324
+  records walked from Totti, 88,292 with an identity (FM21 `find_name_tables` / `locate_identity` work as is).
+  FM17 ids = SI ids for persons kept continuously (Franco Baresi 52 = FM21); renumbered ones differ (Totti
+  FM17 12230, FM21 2000066931) → match by id, else name + real birth date.
+- Identity layout (P = DOB position): [first][surname][common][u32 full-name length][text][u16 day][u16 year];
+  P+4..6 three bytes, nation index u32 at P+7, personality P+11..18 in the FM21 order
+  (Pada Pamb Ploy Ppre Ppro Pspo Ptem Pcvy; Totti 5 13 20 10 16 9 9 13 = FM17 editor), u32 at P+19 (city?),
+  relation count at P+24, 12-byte entries from P+25 as in FM21 ([u32 ref][reason][?][kind][sub][level][extra]
+  [?][ff]); kinds: (1,3) favourite club, (1,4) disliked club, (3,1) favourite person, (3,2) disliked person,
+  (1,72)/(2,70) trained in club/nation (extra 255 = generated at start). Person refs = person index (trailer
+  index), club refs = club table index (Roma 777 → 1100; table anchored on [777][1100][1100]).
+  Totti: 11 of the editor's 13 favourite persons (Silio Musa 85 and Del Piero 75 missing - open).
+- Preferred moves: u64 right before the first-name id, same bits as FM21 (Totti: 6 bits = 6 ticks).
+- Job preferences: Totti's are the game defaults (not useful for him); bytes near record offset 509.
+- Team table (Ttea): Roma 954, Brescia 967 (FM21 contract team_index is the same kind of index).
+- Achievements ("Feitos"): `person_record_history_ls.dat` (header 13 bytes, u32 block count, per block
+  [u32 n][n u32 offsets]) + `person_record_history_dt.cmt` (rows at those offsets). The person record holds
+  its block index (Totti: 1578 at record offset 389). Row: [3 bytes][u16 kind][ff×4][00][u32 team][00]
+  [u32 opponent][ff×4][u16 competition index][u16 ?][u16 day][u16 year][flags…, placing byte at row+36
+  (1 winner, 2 runner-up…)]. Kind 0x7a + placing 0 = senior debut / first goal (Brescia 28/3/1993, Foggia
+  1994); kind 0x20 rows (15 for Totti) are season records, not achievements.
+- FM24 formats (editor sample `anexos-claude/fm24_planos_feitos.xml`):
+  career plans `Pcpl`: add row, then columns PcPj (job, 1 player), PcPc (condition, 1 wants to be / 2 does not),
+  PcPs (scope, 1 club), CPcl club / CPcm competition / CPnt nation / CPco continent ("contents"); PcPt + PcPo
+  (dref = type<<24 | FM24 table index) are DERIVED from the reference column → set the reference column LAST
+  so every olvl holds the blank state (PcPt -1, dref -8388609).
+  achievements `Pacl` (1348559724): olvl columns team, competition, plac (1 Vencedor), date, year, ajob,
+  prom, otea (opponent), wgps (won on penalties); column ids seen: 'team', 'comp'; the others presumed the
+  first four letters of the olvl tag (to confirm in the import test).
+- Achievement types (FM24 sample `anexos-claude/fm24_feitos_tipos.xml`, 2026-12-05): plac 1 Vencedor, 2 Vice,
+  51 Estreia no Clube Sénior, 53 Primeiro objectivo do Clube Sénior. The editor writes date/year sets with value
+  1900 while the stored row (next olvl) holds the typed 2000: the set's value is not reliable → only `year`
+  written (integer, real year), date left blank; "won on penalties" could not be ticked in the editor (not used).
+  FM17 → FM24 mapping in fm17_save_reader.achievement_rows; FM17 tables: teams anchored on [954][1100][1100],
+  competitions on [22][32][32] (Coppa Italia 599 → 1301412, Supercoppa 601 → 1301414 as in ids_confirmed.md).
+  Totti up to 2000/01: 8 rows (debut v Brescia 1993, Coppa vice 1993, first goal v Foggia 1994, Italy U21
+  vice 1995 / winner 1996, Mediterranean Games 1997, Euro 2000 vice, Serie A 2001) = FM17 editor.
+  The mod's own Pacl rows have `<unsigned id="year">` (FM21); converted to `<integer>` like Clhs since this
+  date (Modica's failed Pacl deletes in the 2026-12-04 import may come from that).
+- FM17 player block (2026-12-05): FM21 save offsets - 1 (positions 26..39, GK 25, feet PDlf/PDri 64/65; Buffon
+  feet 35/100 and Pirlo positions agree with the FM21 save). Preferred moves: same u64 and bits as FM21 (Totti
+  bits 7 8 21 36 47 49; bit 49 = "Tenta Pontapés de Bicicleta", which FM24 has too: code unknown, editor
+  sample needed). Preferred number (Ppsq, FM21 form `<integer new_value>`
+  + `<null odvl>`): pattern after the relations, see fm17_save_reader.PREF_NUMBER_RE (equal pairs only).
+  User decision: FM17 positions and feet REPLACE the FM21 values, preferred moves are ADDED.
+- Isolated Totti test file: FM17 favourite persons point at the FM21 ids (Montella 12533...), which in an FM24
+  database without the Italy file are the FM24/FM17 persons; Lippi (mod-created 2000068809) does not exist
+  there → empty rows. In the full Italy file the converter remaps them to the re-created ids (checked:
+  Scala 2002043139, De Rossi 2002042829, Montella 2002042445, Buffon 2002042385...).
+- FM17 Roma run (2026-12-05): 19 of the 44 Roma persons matched (Totti, De Rossi, Montella, Panucci, Samuel,
+  Cassano, Aquilani...). The rest are not in FM17 (retired: Batistuta, Aldair, Cafu, Tommasi...) or differ
+  (Pelizzoli: born 18/01/1980 in the mod, 18/11/1980 in FM17 - strict match, not taken). The person walk is
+  now merged from several anchors (one walk had given Panucci and 237 others wrong bounds).
