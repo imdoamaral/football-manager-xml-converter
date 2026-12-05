@@ -42,8 +42,9 @@ The user **must confirm in the FM 2021 editor** the IDs below. Request them expl
 Confirmed 2026-11-29 in the FM24 editor: Totti = 2002042189, Montella = 2002042190, a new player created in the
 editor gets **2002042191** (next free id). person_builder.py allocates from 2002042191 upward. The MASTER's
 highest person id is 2000070947 and the remap formula ends at ~2000009693, so no overlap. The range is shared by
-ALL countries: each country continues after the last id the previous one used (record it here). Spain would
-start at 2002043481 — confirm the range is still free in the FM24 editor first.
+ALL countries: each country continues after the last id the previous one used (record it here). Next free id confirmed in the FM24 editor 2026-12-05 (database with the Italy file imported):
+**2002044084** → Spain starts there (the editor renumbers created persons, so the next free id is read in the
+editor, not computed).
 
 | Country | First id | Last id |
 |---|---|---|

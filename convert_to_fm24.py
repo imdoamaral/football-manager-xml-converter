@@ -1012,7 +1012,9 @@ def rebuild_records(old, p, blobs):
                     stats["rebuild_scalars"] += 1
     out.extend(extra.out)
     if p.get("rtype") in (2, 3) and not (p.get("history") or {}).get("rows") and "Plhs" in by_prop \
-            and not any(lsop_of(b) == "3" for b in by_prop["Plhs"]):
+            and not any(lsop_of(b) in ("2", "3") for b in by_prop["Plhs"]):
+        # a history the mod only deletes (youngsters whose FM21 career was all after 2001: Palombo, Matri,
+        # Cristiano Ronaldo) is empty in the save, as expected; only adds without a save block are suspicious
         NO_HISTORY.append(old)
     # the mod's records name the person by its old uid: UID_LINE_RE remaps them in convert()
     return out
