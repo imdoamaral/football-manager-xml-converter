@@ -252,6 +252,7 @@ def main():
     ids = {int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) // MULT for r in records(country_xml)
            if '"database_table_type" value="3"' in r[:120]
            and int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) % MULT == 0}
+    ids |= {int(t) for t in re.findall(r'id="Ttea" value="(\d+)"', open(country_xml, encoding="utf-8").read())}
     rpath = os.path.join(BASE_DIR, "reference", "rosters", f"{country}.json")
     if os.path.exists(rpath):
         ros = json.load(open(rpath, encoding="utf-8"))
