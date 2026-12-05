@@ -11,35 +11,47 @@ This is not a plug-and-play tool — it is a **reference implementation**. The s
 | Script | What it does |
 |---|---|
 | `split_fm_xml.py <country>` | Streams the FM 2021 master patch and writes `output/fm21/<country>.xml` with the records of that country's persons, clubs and competitions (including `ADDR` creation records). |
-| `convert_to_fm24.py <country>` | Converts it to `output/fm24/<country>_fm24_final.xml` for the FM 2024 editor (record format, references, history, dates, person creation — see below). `--auto-deletes` also deletes FM24-only history/legend rows (off by default). |
-| `build_checklist.py <country>` | Writes `output/fm24/<country>_checklist.md`: what to check and what to delete by hand in the FM 2024 editor after importing. |
+| `fm21_save_reader.py "<FM21 save>" <country>` | Reads the persons of the country file from an FM 2021 save (`.fm`, mod database loaded): base data + the mod's changes (attributes, personality, positions, contract, career history…) → `output/fm21/<country>_save_persons.json`. |
+| `fm21_club_history.py "<FM21 save>" <country> ["<FM24 save>"]` | Club league history ("Historial") from the FM 2021 save; with an FM 2024 save, also each club's FM 2024-only rows → `output/fm21/<country>_save_club_history.json`. |
+| `person_builder.py` | Writes FM 2021 base persons as new persons (FM 2021 patch format) from the save JSON; used by the converter. |
+| `convert_to_fm24.py <country>` | Converts the country file to `output/fm24/<country>_fm24_final.xml` for the FM 2024 editor (see below). `--auto-deletes` also deletes some FM24-only competition-history/legend rows (off by default). |
+| `build_checklist.py <country>` | `output/fm24/<country>_checklist.md`: what to check and delete by hand in the FM 2024 editor after importing. |
+| `build_club_sheets.py <country>` | `output/fm24/<country>_club_sheets.md`: one sheet per club of the playable divisions (the mod's changes + expected squad) to compare the FM 2021 and FM 2024 editors side by side. |
 
 ## Workflow per country
 
-1. Confirm in the FM 2021 editor the minimum IDs: nation + divisions 1–3 + main cup (never guess IDs).
-2. `python split_fm_xml.py <country>` → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
-3. Import `<country>_fm24_final.xml` in the FM 2024 editor, check a few squads, then work through the checklist.
-
-**FM 2021 export (recommended):** start a game in FM 2021 with the retro database, and save with Ctrl+P (text) the player search and the staff search with all players/staff, using a view with the *Unique ID*, *Name* and *Nationality* columns, as `anexos-claude/fm21_*.rtf`. The club you manage in that game is excluded from the searches — export its squad and staff screens too. The converter uses it to name persons the patch only partially describes.
+1. Confirm in the FM 2021 editor the minimum IDs: nation + divisions 1–3 + main cup (never guess IDs). Pick a range of new person ids that is free in the FM 2024 editor (`reference/ids_confirmed.md`).
+2. Saves (put them in `anexos-claude/`):
+   - **FM 2021**: start a game with the retro database and save it on day one.
+   - **FM 2024**: start a game on the standard FM 2024 database with the country's league loaded and save it on day one.
+3. `python split_fm_xml.py <country>`
+   → `python fm21_save_reader.py "<FM21 save>" <country>`
+   → `python fm21_club_history.py "<FM21 save>" <country> "<FM24 save>"`
+   → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>` (→ `build_club_sheets.py`).
+4. Import `<country>_fm24_final.xml` in the FM 2024 editor (check the *Success* column), then merge as usual (Empty Database + the country `.fmf`), check the league sizes and a few squads, then work through the checklist.
 
 ## What the converter does (FM 2021 → FM 2024)
 
-- **Record format**: version 3569, header/footer as saved by the FM 2024 editor; entity references become `<large>` uid + `DBID` (no `DBID` in old-value blocks).
-- **Mod-created persons**: copied with their `ADDR` creation record (they include players and staff such as managers).
-- **Persons that exist only in the FM 2021 base**: a creation record is added for every FM 2021 base person in the patch — harmless for persons that already exist in FM 2024, and it creates the ones FM 2024 removed. Missing name/nationality are filled from the FM 2021 export.
-- **Player history**: FM 2024 list format (`trib` field); histories the mod builds from scratch are cleared first.
+- **Record format**: version 3569, header/footer as saved by the FM 2024 editor; entity references become `<large>` uid + `DBID` (no `DBID` in old-value blocks); `is_client_field` kept only where FM 2024 keeps it (creation records, person deletes, legends/icons).
+- **FM 2021 base persons → new persons**: FM 2024 editor merges reject identity changes (name, birth date, nationality) on persons that already exist, so every FM 2021 base person alive in the save is re-created under a new id with its full FM 2021 data (from the save) plus the mod's changes. Every reference to them is moved to the new id; a CSV maps old → new ids.
+- **Mod-created persons**: copied with their `ADDR` creation record (players and staff such as managers); creation records go first in the file so relations between created persons resolve.
+- **Person deletes**: applied for persons the mod really deletes (delete flag + deleted in the save); their other changes are dropped.
+- **Player history**: FM 2024 list format (`trib` field); built from the save when the mod's own operations would not reproduce it; club set last in each row (an absent club then only blanks that cell).
+- **Club league history**: the FM 2024 rows the FM 2021 history lacks (seasons 2021–2023, rows the mod cuts) are deleted exactly as FM 2024 stores them, read from the FM 2024 save — a few hundred changes per country instead of rebuilding the lists.
+- **Divisions**: clubs the mod does not move are set back to their FM 2021 division (`reference/rosters/<country>.json`), so league sizes match the mod.
+- **Nation transfer/wage tables**: converted to FM 2024's stored values (`reference/nation_tables/`).
 - **Dates**: the mod shifts person dates +19 years so FM 2021's 2020 start represents 2001; the converter adds +3 years for FM 2024's 2023 start.
-- **Club relations**: favourite/disliked person lists that the mod edits are cleared (FM 2024's entries are modern-era).
+- **Club relations**: favourite/disliked person rows are applied as the mod writes them (no clear).
 
 ## Limitations
 
-- **Manual deletes**: FM 2024's base contains content that did not exist in FM 2021 (club and competition history 2021–2023, newer legends/icons) or that changed (some history rows, legend ratings). The mod's row-by-row deletes cannot match it, so leftovers remain; deleting is quick in the editor and the checklist lists them.
-- **Pre-2001 history of recreated persons**: for FM 2021 base persons that FM 2024 removed, the patch only holds what the mod changed, so their career history before 2001 is not recreated. Persons with no name anywhere (patch or export) are not created.
+- **Manual deletes**: FM 2024-only content outside club league history (competition history 2021–2023, newer legends/icons, changed legend ratings) is listed in the checklist and deleted by hand.
+- **Values generated at game start**: the FM 2021 save holds some values the game draws at start (e.g. personality attributes that are 0 in the database); they are copied as they are.
+- **Not written**: hair length (numbering differs), game-generated wages and trained-in rows; estimated value is cleared for created players.
+- **Relations to persons outside the country file**: rows naming a person another country's file creates are not resolved yet.
 - **Competition record display**: some competition records (e.g. all-time top scorer) may show current-era players. Cosmetic.
-- **ID remapping (legacy)**: FM 2021 base persons with IDs 2,000,040,000–2,000,070,000 are mapped to FM 2024 with `retro_id − 60238` plus `ID_OVERRIDE` exceptions (verified for Italy). Formula collisions are blocked.
-- **Inherent entity conflicts**: a person who exists in both databases with a different role (e.g. player who became a manager) gets the retro data applied over the FM 2024 entity.
 - **Not automatic**: nation and competition IDs must be confirmed in the FM editor for each country.
-- **Not handled yet**: award history shared by all countries (Ballon d'Or etc.), cup competition history.
+- **Not handled yet**: award history shared by all countries (Ballon d'Or etc.), competition and cup history from the saves.
 
 ---
 

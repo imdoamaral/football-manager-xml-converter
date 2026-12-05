@@ -628,7 +628,7 @@ rows), so FM24-only rows (2021-2023, corrected years) disappear automatically, f
 ### FM24 save: delete only the FM24-only rows (2026-12-05)
 User preferred fewer changes (editor speed) to clear + re-add (the clear test passed: Bologna/Torino identical to
 the FM21 editor; one editor crash on opening Bologna's history, not reproduced after a restart).
-- FM24 save (`Israel Amaral - Roma.fm`, new game, large database, Italian league only): container header 4
+- FM24 save (the FM24 save, new game, large database, Italian league only): container header 4
   bytes shorter (data base 0x16, FM21 0x1A; `extract` detects it). Same 24-byte league history rows; ls values
   are [n][n u32] with the block's rows contiguous from the first value (the values are pairs, not row offsets).
   2,771 blocks. Competition table: index 22 → 32 again, but a larger table also holds the ids with other indices

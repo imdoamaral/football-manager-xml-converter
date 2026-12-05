@@ -125,7 +125,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
   2021–2023 (FM24-only) are manual for now. Focus is on what must be CREATED or ALTERED.
 - **Club league history (Clhs), since 2026-12-05: automatic from two saves.** `python fm21_club_history.py
   "<FM21 save>" <country> "<FM24 save>"` (FM24 save = new game on the FM24 database with the country's league
-  loaded; Italy: `anexos-claude/Israel Amaral - Roma.fm`) → json with each club's FM21 rows and its FM24-only
+  loaded; Italy: `anexos-claude/<FM24 save>.fm`) → json with each club's FM21 rows and its FM24-only
   rows. convert_to_fm24.py then deletes exactly the FM24 rows the FM21 history lacks (olvl = FM24 row): the
   mod's deletes that match are kept as they are, the others dropped, the rest added (2021–2023 etc.). Older
   FM24-only seasons (1945/46) are kept. User chose this over clear + re-add (tested OK, ~30,000 changes vs ~1,000:
