@@ -109,7 +109,8 @@ the FM24 base (2023/24) puts them → wrong league sizes ("Requer 20 equipas par
 lists + club-page "Division" field, read through the user's Chrome; direct HTTP gets 403). convert_to_fm24.py sets
 every club not touched by the mod back to its FM21 division (null = none) when it differs and either side is a
 tracked division. Reserve/B teams are not in those lists. sortitoutsi club/competition ids = FM ids (checked).
-Reserve teams are added by hand from the editors. Where FM24's division sizes differ from the mod's (FM21 rules), the
+Reserve teams are added by hand from the editors; FM24 ignores Cdvi changes of B teams (Juve U23 / Atalanta U23
+stay where FM24 puts them — user accepted for Italy). Where FM24's division sizes differ from the mod's (FM21 rules), the
 json's `adjustments` hold user decisions (rule: fill with the best-placed club of the division below in 2000/01; same
 level → move by geography). The converter prints the expected size of every tracked division: check it against the
 FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is expensive for the user.
