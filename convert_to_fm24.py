@@ -557,8 +557,11 @@ def division_reconciliation(path):
     d21, d24 = divisions("fm21"), divisions("fm24")
     # user decisions where FM24's division sizes differ from the mod's (see "_adjustments" in the json):
     # treated as the club's target division, on top of FM21 + mod
-    adjust = {int(c): str(a["comp"]) for c, a in R.get("adjustments", {}).items()}
+    adjust = {int(c): (str(a["comp"]) if a["comp"] else None) for c, a in R.get("adjustments", {}).items()}
     d21.update(adjust)
+    # reserve/B teams: FM24 ignores their Cdvi (Juve U23, Atalanta U23), so none is written and the size count
+    # keeps them where FM24 has them
+    fixed = {int(c) for c in R.get("fixed", [])}
 
     mod, extinct = {}, {}                       # entity id → last Cdvi (None = null) / last Cext
     for blob in stream_records(path):
@@ -582,6 +585,8 @@ def division_reconciliation(path):
 
     out, unknown = [], []
     for c in sorted(set(d21) | set(d24)):
+        if c in fixed:
+            continue
         if c in mod and c not in adjust:
             continue
         if extinct.get(c):
@@ -595,7 +600,12 @@ def division_reconciliation(path):
                 unknown.append(c)
             continue
         t, n = d21[c], d24[c]
-        if t == n or not (t in tracked or n in tracked):
+        if c in mod and c in adjust:
+            # a user decision overriding the mod's own Cdvi: written after it (records at the end of the
+            # file win), also when the target is the club's FM24 division (undoes the mod's move)
+            if t == mod[c]:
+                continue
+        elif t == n or not (t in tracked or n in tracked):
             continue
         out.append("\n".join([
             "\t\t<record>",
@@ -611,7 +621,9 @@ def division_reconciliation(path):
 
     # expected FM24 roster sizes after the patch: clubs the mod makes extinct (Cext) leave their
     # division; reserve/B teams are not in the source lists
-    final = {**d24, **{c: d21[c] for c in d21 if c not in mod and c in d24}, **mod}
+    final = {**d24, **{c: d21[c] for c in d21 if c not in mod and c in d24}, **mod,
+             **{c: t for c, t in adjust.items() if c in mod or c in d24}}
+    final.update({c: d24.get(c) for c in fixed})
     sizes = {comp: sum(1 for c, v in final.items() if v == comp and not extinct.get(c))
              for comp in sorted(tracked)}
     if unknown:
@@ -821,7 +833,7 @@ def addr_record(uid, dcty):
 # New ids: NEW_ID_BASE[country] + n in uid order (n = 0, 1, ...), high word seeded by the old uid, so
 # every run gives the same ids. Ranges must be confirmed free in the FM24 editor
 # (reference/ids_confirmed.md) and must not overlap between countries.
-NEW_ID_BASE = {"italy": 2002042191}
+NEW_ID_BASE = {"italy": 2002042191, "spain": 2002044070}
 BUILDER_LISTS = {"Pfvc", "Pdsc", "Pfvp", "Pdsp", "Phgc", "Phgn", "PElg", "PNRs"}
 SAVE_JSON = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_persons.json")
 # save record type of every person a relation names (fm21_save_reader.py): 1/2 alive, 16 deleted, 5 stub

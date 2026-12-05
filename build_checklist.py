@@ -44,11 +44,24 @@ COMP_NAMES = {
         38: "Serie C2/C (formato antigo)", 39: "Serie C1/C (formato antigo)", 1301412: "Coppa Italia",
         1301414: "Supercoppa Italiana",
     },
+    "spain": {
+        67: "Primera División", 68: "Segunda División", 69: "Segunda B – Grupo I", 70: "Segunda B – Grupo II",
+        71: "Segunda B – Grupo III", 72: "Segunda B – Grupo IV", 2000032789: "Segunda B – Grupo V",
+        121091: "Segunda B (genérica)", 1301422: "Copa del Rey", 1301423: "Supercopa de España",
+        2000048840: "Primera Federación (FM24)", 2000048844: "Primera Federación – Grupo I (FM24)",
+        2000048846: "Primera Federación – Grupo II (FM24)",
+        2000099903: "Segunda Federación – Grupo I (FM24)", 2000099904: "Segunda Federación – Grupo II (FM24)",
+        2000099905: "Segunda Federación – Grupo III (FM24)", 2000099906: "Segunda Federación – Grupo IV (FM24)",
+        2000099907: "Segunda Federación – Grupo V (FM24)",
+        **{67023609 + g: f"Tercera – Grupo {g}" for g in range(1, 19)},   # 67023610-627 (sortitoutsi FM21)
+    },
 }
 # Ids seen in club divisions that belong to other countries (foreign clubs present in the file).
 FOREIGN_HINT = {16: "Ligue 1", 67: "LaLiga", 68: "Segunda División", 72: "Segunda B4", 109201: "National League",
                 129650: "Super League Greece"}
 
+# country-aware: a competition of the target country is never "foreign" (Spain: 67/68/72 are domestic)
+FOREIGN = {k: v for k, v in FOREIGN_HINT.items() if k not in COMP_NAMES.get(TARGET, {})}
 
 def fcc(p):
     return struct.pack(">I", int(p)).decode("latin1")
@@ -159,16 +172,16 @@ def main():
              "Os números contam só clubes que **mudam** de divisão no patch.\n")
     L.append("| ID | Competição | Clubes | Atenção |\n|---|---|---|---|")
     for comp, n in Counter(div.values()).most_common():
-        if comp in FOREIGN_HINT:
+        if comp in FOREIGN:
             continue
         nm = comp_name.get(comp, "desconhecida")
         warn = "formato antigo — provavelmente inativa" if "antigo" in nm else \
                ("ID desconhecido — conferir" if nm == "desconhecida" else "")
         L.append(f"| {comp} | {nm} | {n} | {warn} |")
-    foreign = Counter(c for c in div.values() if c in FOREIGN_HINT)
+    foreign = Counter(c for c in div.values() if c in FOREIGN)
     if foreign:
         L.append("\nClubes estrangeiros presentes no arquivo (ignorar aqui): " +
-                 ", ".join(f"{FOREIGN_HINT[c]} ({n})" for c, n in foreign.items()) + ".\n")
+                 ", ".join(f"{FOREIGN[c]} ({n})" for c, n in foreign.items()) + ".\n")
 
     # ── 2. cosmetic ──────────────────────────────────────────────────────────
     L.append("\n## 2. Cosmético — exclusões à mão\n")
@@ -192,7 +205,7 @@ def main():
              "anos que sobrarem.\n")
     L.append("| ID | Competição | Temporadas à mão |\n|---|---|---|")
     for comp, ys in sorted(chst_years.items()):
-        if comp in FOREIGN_HINT:
+        if comp in FOREIGN:
             continue
         e = chst_auto.get(str(comp))
         man = sorted(r["year"] for r in e["manual"]) if e else None
@@ -208,7 +221,7 @@ def main():
              "(ex.: Zielinski no Napoli) — esses não aparecem nesta lista.\n")
     L.append("| Clube | Tipo | Nome | Nota no FM21 |\n|---|---|---|---|")
     for club, kind, nm, ratio in sorted(legends, key=lambda x: (cname(x[0]), x[1], x[2])):
-        if club in div and div[club] in FOREIGN_HINT:
+        if club in div and div[club] in FOREIGN:
             continue
         L.append(f"| {cname(club)} | {kind} | {nm} | {ratio} |")
 
