@@ -192,11 +192,16 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       u32 before the caps block, unmapped record regions. Type-5 stubs (Italy: 9 base persons) have no data.
 - [x] (superseded) partial person-data sources (RTF exports, Genie Scout CSVs) — history moved to
       `reference/findings_2026-11.md`, "Partial person-data sources (superseded 2026-11-29)".
-- [ ] PENDING (user: later): relation rows to persons outside the country file (Italy ~490: some exist in
-      FM24, some not — van Basten 852152, Spinelli 705176, Beretta 3803643 confirmed absent). Plan: test
-      whether a reference to a person created in an EARLIER import survives the editor's renumbering; then
-      either "deferred relations" (row emitted in the later country's file) or one persons file for all
-      countries. Possibly keep a deferred list instead of writing rows that fail.
+- [x] Relation rows to persons outside the country file: NOT worth recovering (user, 2026-12-05). Editor check
+      (`reference/refcheck/italy_editor_2026-12-05.txt`): 62 of 464 referenced ids absent in FM24, mostly
+      foreigners/ex-players named only as someone's favourite/disliked person; Nedved 8440 (the FM21-base
+      director, besides the mod's player Nedved) discarded too.
+- [ ] Base persons the mod changes (age shift Pdob, Ptyp, Ptaj…) with no contract/nationality record land in NO
+      country file (split_fm_xml.py assigns by contract club / patch nationality): their changes are lost in FM24.
+      Italy: 59 Italians by the FM21 save nationality (2 players: Beghetto, Cervone; 57 staff/executives without
+      club in 2001: Spalletti, Sarri, Mazzarri, Zenga, Marotta, Agnelli, De Laurentiis…), 747 such persons in all
+      nations (372 are save stubs). Fix proposed: nationality fallback from the FM21 save (`fm21_save_reader.py
+      --uids-file` decodes any list of persons).
 - [ ] **Spain** next (IDs confirmed), then England, Germany, Scotland, France
 - [ ] FUTURE (user, 2026-12-04): real-world values for fields such as staff attributes of ex-players
       (Guardiola player → coaching 20), career plans ("Planos carreira": condition/job/club/competition/nation),
