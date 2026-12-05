@@ -150,7 +150,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|
-| Italy | ✅ regenerated (ADDR) | ⏳ 1,276 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 118,676 fm21 / 223,447 fm24 | 605 mod-created + 1,276 re-created persons; checklist `output/fm24/italy_checklist.md` |
+| Italy | ✅ regenerated (ADDR) | ⏳ 1,276 base persons re-created under new ids; import + merge 2026-12-04: league sizes OK, person deletes OK; club/competition history from the saves 2026-12-05 | 118,609 fm21 / 223,374 fm24 | 605 mod-created + 1,276 re-created persons; checklist `output/fm24/italy_checklist.md` |
 | Spain | ✅ generated | ⏳ pending | 91,597 | predates the current pipeline; regenerate |
 | England | ✅ generated | ⏳ pending | 144,808 | predates the current pipeline; regenerate |
 | Germany | ✅ generated | ⏳ pending | 38,862 | predates the current pipeline; regenerate |

@@ -687,9 +687,10 @@ def is_target(rtype, prop, uid, blob):
     # base entities of every table share uid = id × MULT (club 826 Monaco = person 826): person uids only
     # select person records, club uids only club records (Monaco, Betis, Badajoz… were swallowed into the
     # Italy file through Italian persons with the same id)
-    if uid in target_person_uids and rtype != "3":
+    # (and competitions: persons 45/60/68 brought the Scottish, Portuguese and Spanish leagues' history in)
+    if uid in target_person_uids and rtype not in ("3", "25", "9"):
         return True
-    if uid in target_club_uids and rtype != "1":
+    if uid in target_club_uids and rtype not in ("1", "25", "9"):
         return True
     if rtype == "25":
         # Direct competition entity records (uid IS the competition's own UID)

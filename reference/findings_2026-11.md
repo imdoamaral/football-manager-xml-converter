@@ -683,3 +683,7 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   before its [index][id][id] record (A.C. Milan / Milan). 336 of 350 Italy-file clubs named.
 - Italy after the fixes: 118,676 FM21 records, 223,447 FM24 changes, 1,276 re-created persons
   (2002042191–2002043466).
+- Same collision for competitions: persons 45, 60, 68 pulled the history of the Scottish Premiership (45),
+  Primeira Liga (60) and Segunda División (68) into the Italy file (rtype 25, 58 records). Person/club uids no
+  longer select rtype 25/9 records; competitions only through COMP_NATION. Italy: 118,609 FM21 records,
+  223,374 FM24 changes, chst from the saves for 7 Italian competitions (6 seasons manual, all 2023).
