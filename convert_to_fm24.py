@@ -995,6 +995,7 @@ def rebuild_records(old, p, blobs):
     for blob in blobs:
         by_prop.setdefault(fourcc_name(PROP_RE.search(blob).group(1)), []).append(blob)
     extra = Builder(new)
+    patch_added = set()
     for prop, pb in by_prop.items():
         if prop in DROP_NAMES:
             continue
@@ -1008,6 +1009,7 @@ def rebuild_records(old, p, blobs):
                     stats["rebuild_rows_missing_person"] += 1
                     continue
                 if row.get(key) is not None and row[key] not in have:
+                    patch_added.add((prop, row[key]))
                     extra.list_row(prop, row)
                     stats["rebuild_list_rows"] += 1
         elif lists:
@@ -1022,6 +1024,10 @@ def rebuild_records(old, p, blobs):
                 if '<null id="new_value"/>' not in b:
                     out.append(b)
                     stats["rebuild_scalars"] += 1
+    for prop, row in trained_in_for(p):
+        if (prop, row[REL_COLUMN[prop]]) not in patch_added:
+            extra.list_row(prop, row)
+            stats["trained_in_rows"] += 1
     out.extend(extra.out)
     if p.get("rtype") in (2, 3) and not (p.get("history") or {}).get("rows") and "Plhs" in by_prop \
             and not any(lsop_of(b) in ("2", "3") for b in by_prop["Plhs"]):
@@ -1032,10 +1038,36 @@ def rebuild_records(old, p, blobs):
     return out
 
 
+# "Treinado no clube / no pais" computed from the career history with the real age (person_builder.
+# trained_in_rows, user 2026-12-05): re-created and mod-created players whose current club is in the
+# country's scope set (None = every player of the file). Roma tested OK in the editor (user, 2026-12-05).
+TRAINED_IN_SCOPE = {"italy": None}
+try:
+    from check_country_ids import split_config as _split_config
+    _COMP_NAT, _NNAT = _split_config()
+except Exception:
+    _COMP_NAT, _NNAT = {}, {}
+TRAINED_IN_NATION = next((n for n, c in _NNAT.items() if c == TARGET), None)
+TRAINED_IN_COMPS = {c for c, n in _COMP_NAT.items() if n == TARGET}
+TRAINED_IN_CLUBS = set()   # clubs of the country: history rows in one of its competitions (filled below)
+
+
+def trained_in_for(p):
+    if TARGET not in TRAINED_IN_SCOPE or TRAINED_IN_NATION is None:
+        return []
+    scope = TRAINED_IN_SCOPE[TARGET]
+    if scope is not None and (p.get("contract") or {}).get("Ttea") not in scope:
+        return []
+    from person_builder import trained_in_rows
+    return trained_in_rows(p, TRAINED_IN_NATION, TRAINED_IN_CLUBS)
+
+
 DROP_NAMES = {"DELE", "Phln"}
 NO_HISTORY = []
 SAVE, REBUILD_RECS = plan_rebuild(INPUT_PATH)
 rebuilt_done = set()
+TRAINED_IN_CLUBS.update(r["Ttea"] for _p in SAVE.values() for r in (_p.get("history") or {}).get("rows") or []
+                        if r.get("competition") in TRAINED_IN_COMPS)
 CREATED_HIST = plan_created_history(INPUT_PATH)
 # persons the mod deletes: a DELE record AND record type 16 (or a type-5 stub) in the save (a DELE alone is not a delete: Totti)
 DELETED_PERSONS = set()
@@ -1178,6 +1210,19 @@ with open(BODY_PATH, "w", encoding="utf-8") as _fb:
             continue
         fout.write(out + "\n")
         records_written += out.count("\n\t\t<record>") + out.startswith("\t\t<record>")
+    # trained-in rows of the mod-created players in scope (the save holds their full relation lists)
+    from person_builder import Builder as _B
+    for _u in sorted(CREATED_HERE):
+        _rows = trained_in_for(SAVE.get(str(_u)) or {})
+        if not _rows:
+            continue
+        _tb = _B(_u)
+        for _prop, _row in _rows:
+            _tb.list_row(_prop, _row)
+            stats["trained_in_rows"] += 1
+        for rec in _tb.out:
+            fout.write(convert(rec) + "\n")
+            records_written += 1
     # "Valor estimado" (PbvE) empty for every created PLAYER (user, 2026-12-04): FM24 fills ~610 on persons
     # created through the patch; new_value 0 with odvl 0 clears it (test: Batistuta OK; without odvl also OK).
     # Not for promoted persons (they may already exist in FM24 with a real value → odvl mismatch).
@@ -1256,6 +1301,7 @@ print(f"Promoted FM21-base persons (ADDR added): {len(promoted):,} "
 print(f"FM21 export: {len(EXPORT):,} persons, {len(NAT_CODES)} nation codes learned | filled: "
       f"{stats['filled_names']:,} names, {stats['filled_nations']:,} nationalities "
       f"({stats['nation_code_unknown']:,} without a known nation code)")
+print(f"Trained in club/nation: {stats['trained_in_rows']:,} rows computed from the history (scope: {TRAINED_IN_SCOPE.get(TARGET)})")
 print(f"Legends/icons: {stats['legend_variants']:,} extra ratio variants of the mod's deletes")
 print(f"Competition history: {stats['chst_variants']:,} FM24-corrected variants of the mod's deletes")
 if CLUB_HIST_DELETES:
