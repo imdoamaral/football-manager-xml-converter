@@ -17,6 +17,7 @@ Usage: python save_club_nations.py ["<FM21 save .fm>"]  → output/fm21/save_clu
 import glob
 import json
 import os
+import db_profile as DB
 import struct
 import sys
 
@@ -24,13 +25,13 @@ import fm21_club_history as CH
 import fm21_save_reader as R
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_SAVE = os.path.join(BASE_DIR, "anexos-claude", "The 2001 02 DB v5.fm")
-OUT_PATH = os.path.join(BASE_DIR, "output", "fm21", "save_club_nations.json")
+DEFAULT_SAVE = DB.SAVE
+OUT_PATH = DB.src("save_club_nations.json")
 
 
 def build(save_path):
     pairs = []
-    for path in glob.glob(os.path.join(BASE_DIR, "output", "fm21", "*_save_persons.json")):
+    for path in glob.glob(DB.src("*_save_persons.json")):
         for p in json.load(open(path, encoding="utf-8")).values():
             if p.get("Pnti") and p.get("Pnti_index") is not None:
                 pairs.append((p["Pnti_index"], p["Pnti"]))
@@ -39,7 +40,7 @@ def build(save_path):
     b = R.load_game_db(save_path)
     nations = R.table_from_pairs(b, pairs)
     roster_ids = []
-    for path in glob.glob(os.path.join(BASE_DIR, "reference", "rosters", "*.json")):
+    for path in glob.glob(DB.ref("rosters", "*.json")):
         roster_ids += [int(x) for cl in json.load(open(path, encoding="utf-8")).get("fm21", {}).values() for x in cl]
     clubs = CH.entity_table(b, sorted(set(roster_ids)))
     out, pos = {}, 0

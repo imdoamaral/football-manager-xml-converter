@@ -171,6 +171,9 @@ def load_file(save_path, name):
     trailer = d.rfind(b"\x02\x01fmf.")
     toc = zlib.decompress(d[d.find(b"\x78\x9c", trailer):])
     files = {}
+    # container version d[6]: 06 = FM17 (toc entries u32 x 3 + 16 bytes, data from 0x12); 07 = FM19 (u64 x 3 +
+    # 16 bytes, data from 0x1A - the FM19 2003/04 save, 2026-12-06)
+    fmt, size, base = ("<QQQ", 40, 0x1A) if d[6] >= 7 else ("<III", 28, 18)
 
     def rs(i):
         n = struct.unpack_from("<I", toc, i)[0]
@@ -180,7 +183,7 @@ def load_file(save_path, name):
         n = struct.unpack_from("<I", toc, i)[0]; i += 4
         for _ in range(n):
             name, i = rs(i); ext, i = rs(i)
-            files[prefix + name + ext] = struct.unpack_from("<III", toc, i); i += 28
+            files[prefix + name + ext] = struct.unpack_from(fmt, toc, i); i += size
         m = struct.unpack_from("<I", toc, i)[0]; i += 4
         for _ in range(m):
             name, i = rs(i); i = pdir(i, prefix + name + "/")
@@ -189,7 +192,7 @@ def load_file(save_path, name):
     pdir(rs(0)[1], "")
     key = next(k for k in files if k == name or k.endswith("/" + name))
     off, stored, _ = files[key]
-    b = zlib.decompress(d[18 + off:18 + off + stored])
+    b = zlib.decompress(d[base + off:base + off + stored])
     os.makedirs(os.path.dirname(cache), exist_ok=True)
     open(cache, "wb").write(b)
     return b

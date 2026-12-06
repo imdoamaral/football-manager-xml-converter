@@ -23,6 +23,7 @@ Key facts:
 
 import json
 import os
+import db_profile as DB
 import re
 import struct
 import sys
@@ -193,7 +194,7 @@ def extract(d, entry, base=None):
 
 
 def load_game_db(save_path):
-    cache = os.path.join(BASE_DIR, "output", "fm21", "save_cache",
+    cache = DB.src("save_cache",
                          os.path.basename(save_path) + ".game_db.dat")
     if os.path.exists(cache) and os.path.getmtime(cache) >= os.path.getmtime(save_path):
         return open(cache, "rb").read()
@@ -699,7 +700,7 @@ def main():
         sys.exit(__doc__)
     save_path, country = sys.argv[1], sys.argv[2].lower()
     extra_file = sys.argv[sys.argv.index("--uids-file") + 1] if "--uids-file" in sys.argv else None
-    xml_path = os.path.join(BASE_DIR, "output", "fm21", f"{country}.xml")
+    xml_path = DB.src(f"{country}.xml")
     print("reading", xml_path)
     vals, created = read_patch_persons(xml_path)
     print("persons in XML:", len(vals), "| mod-created:", len(created))
@@ -785,7 +786,7 @@ def main():
         if int(u) in hist:
             j, ev = hist[int(u)]
             o["history"] = {"evidence": ev, "rows": blocks[j]}
-    path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_persons.json")
+    path = DB.src(f"{country}_save_persons.json")
     json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print(f"written {path}: {len(out)} persons, {missing} not in the save")
 
@@ -798,7 +799,7 @@ def main():
     refs |= {int(v) * MULT if k == "integer" else int(v)
              for k, v in re.findall(r'<(integer|large) id="Pers" value="(\d+)"', xml)}
     status = {str(u): (b[records[u][0]] if u in records else None) for u in refs}
-    spath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_ref_status.json")
+    spath = DB.src(f"{country}_save_ref_status.json")
     json.dump(status, open(spath, "w", encoding="utf-8"))
     print(f"written {spath}: {len(status)} referenced persons,",
           dict(Counter(status.values())))
@@ -812,7 +813,7 @@ def main():
                 j, ev = hist[u]
                 o["history"] = {"evidence": ev, "rows": blocks[j]}
             others[str(u)] = o
-    opath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_refs.json")
+    opath = DB.src(f"{country}_save_refs.json")
     json.dump(others, open(opath, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print(f"written {opath}: {len(others)} referenced persons outside the patch (alive)")
     if extra_file:   # decode any other persons (one uid per line): --uids-file <path>
@@ -822,11 +823,11 @@ def main():
             if u in records:
                 extra[str(u)] = dict(decode(b[records[u][0]:records[u][1]], names, tables),
                                      rtype=b[records[u][0]])
-        epath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_extra.json")
+        epath = DB.src(f"{country}_save_extra.json")
         json.dump(extra, open(epath, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
         print(f"written {epath}: {len(extra)} persons from {extra_file}")
         # nationality of every decoded person, merged into the global file split_fm_xml.py reads
-        npath = os.path.join(BASE_DIR, "output", "fm21", "save_nationality.json")
+        npath = DB.src("save_nationality.json")
         nat = json.load(open(npath, encoding="utf-8")) if os.path.exists(npath) else {}
         nat.update({u: o["Pnti"] for u, o in extra.items() if isinstance(o.get("Pnti"), int)})
         json.dump(nat, open(npath, "w", encoding="utf-8"))

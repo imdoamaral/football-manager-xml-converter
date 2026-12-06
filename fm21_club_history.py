@@ -31,6 +31,7 @@ Usage: python fm21_club_history.py "<FM21 save.fm>" <country> ["<FM24 save.fm>"]
 import datetime
 import json
 import os
+import db_profile as DB
 import re
 import struct
 import sys
@@ -41,8 +42,7 @@ import fm21_save_reader as R
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MULT = 2 ** 32 + 1
 CLHS_PROP = "1131178099"
-MASTER_CANDIDATES = [os.path.join(BASE_DIR, "The 2001 02 DB MASTER.xml"),
-                     os.path.join(BASE_DIR, "anexos-claude", "The 2001 02 DB MASTER.xml")]
+MASTER_CANDIDATES = [DB.MASTER]   # source XML of the active profile (db_profile.py)
 
 
 def records(path):
@@ -256,7 +256,7 @@ def main():
     master = next((p for p in MASTER_CANDIDATES if os.path.exists(p)), None)
     if not master:
         sys.exit("MASTER not found")
-    country_xml = os.path.join(BASE_DIR, "output", "fm21", f"{country}.xml")
+    country_xml = DB.src(f"{country}.xml")
     want = clhs_clubs(country_xml)
     print(f"{country}: {len(want)} clubs with Clhs deletes")
     print("reading the MASTER's Clhs deletes (all countries)...")
@@ -273,12 +273,12 @@ def main():
            if '"database_table_type" value="3"' in r[:120]
            and int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) % MULT == 0}
     ids |= {int(t) for t in re.findall(r'id="Ttea" value="(\d+)"', open(country_xml, encoding="utf-8").read())}
-    rpath = os.path.join(BASE_DIR, "reference", "rosters", f"{country}.json")
+    rpath = DB.ref("rosters", f"{country}.json")
     if os.path.exists(rpath):
         ros = json.load(open(rpath, encoding="utf-8"))
         ids |= {int(c) for side in ("fm21", "fm24") for cl in ros.get(side, {}).values() for c in cl}
     names = club_names(b, clubs, sorted(ids))
-    npath = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_club_names.json")
+    npath = DB.src(f"{country}_save_club_names.json")
     json.dump(names, open(npath, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print(f"club names: {len(names)} of {len(ids)} → {npath}")
     comp_ids = sorted({int(c) for r in records(country_xml) if f'property" value="{CLHS_PROP}"' in r
@@ -306,14 +306,14 @@ def main():
 
     if fm24_save:
         b24, comps24, blocks24, found = add_fm24_extras(out, fm24_save)
-    path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_club_history.json")
+    path = DB.src(f"{country}_save_club_history.json")
     json.dump(out, open(path, "w", encoding="utf-8"), indent=0)
     print(f"written {path}")
     if fm24_save:
         chst = comp_history(country_xml, save_path, b, comps, fm24_save, b24, comps24,
                             {j: int(c) for c, j in found.items()},
                             blocks24, sorted(want))
-        path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_comp_history.json")
+        path = DB.src(f"{country}_save_comp_history.json")
         json.dump(chst, open(path, "w", encoding="utf-8"), indent=0)
         print(f"written {path}")
 

@@ -14,6 +14,7 @@ Usage:
 import glob
 import json
 import os
+import db_profile as DB
 import re
 import struct
 import sys
@@ -21,9 +22,9 @@ from collections import Counter, defaultdict
 
 TARGET   = sys.argv[1] if len(sys.argv) > 1 else "italy"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FM21     = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}.xml")
-FM24     = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_fm24_final.xml")
-OUT      = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_checklist.md")
+FM21     = DB.src(f"{TARGET}.xml")
+FM24     = DB.out(f"{TARGET}_fm24_final.xml")
+OUT      = DB.out(f"{TARGET}_checklist.md")
 MULT     = 2**32 + 1
 LOW32    = 0xFFFFFFFF
 
@@ -153,7 +154,7 @@ def main():
     def pname(uid):
         return person_name.get(uid) or names.get(uid & LOW32) or f"id {uid & LOW32}"
 
-    sn = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_club_names.json")
+    sn = DB.src(f"{TARGET}_save_club_names.json")
     save_names = {int(k): v[1] for k, v in json.load(open(sn, encoding="utf-8")).items()}         if os.path.exists(sn) else {}     # short names from the FM21 save (fm21_club_history.py)
 
     def cname(eid):
@@ -186,7 +187,7 @@ def main():
     # ── 2. cosmetic ──────────────────────────────────────────────────────────
     L.append("\n## 2. Cosmético — exclusões à mão\n")
     # club league history is deleted automatically for the clubs found in the FM24 save (fm21_club_history.py)
-    ch = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_club_history.json")
+    ch = DB.src(f"{TARGET}_save_club_history.json")
     auto = {int(c) for c, e in json.load(open(ch, encoding="utf-8")).items() if "fm24_extra" in e} \
         if os.path.exists(ch) else set()
     manual = clhs_wiped - auto
@@ -197,7 +198,7 @@ def main():
         L.append(", ".join(f"{cname(e)} ({e})" for e in sorted(manual, key=lambda e: cname(e))) + "\n")
 
     L.append("### 2.2 Histórico de competições\n")
-    cc = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_comp_history.json")
+    cc = DB.src(f"{TARGET}_save_comp_history.json")
     chst_auto = json.load(open(cc, encoding="utf-8")) if os.path.exists(cc) else {}
     L.append("Lidas do save do FM24, as temporadas que sobram são apagadas automaticamente. Ficam à mão as "
              "listadas abaixo (campos não decodificados — sede/estádio das taças — ou a última temporada, 2023, "

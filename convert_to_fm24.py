@@ -25,6 +25,7 @@ Usage:
 
 import json
 import os
+import db_profile as DB
 import shutil
 import random
 import re
@@ -45,8 +46,8 @@ TARGET = _args[0] if _args else "italy"
 AUTO_DELETES = "--auto-deletes" in sys.argv
 
 BASE_DIR    = os.path.dirname(os.path.abspath(__file__))
-INPUT_PATH  = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}.xml")
-OUTPUT_PATH = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_fm24_final.xml")
+INPUT_PATH  = DB.src(f"{TARGET}.xml")
+OUTPUT_PATH = DB.out(f"{TARGET}_fm24_final.xml")
 
 os.makedirs(os.path.dirname(OUTPUT_PATH), exist_ok=True)
 
@@ -97,7 +98,7 @@ REF_FIELDS = ("Ttea", "Nnat", "competition", "city", "Cclu", "Pers", "lang", "st
 REF_RE = re.compile(
     r'(\t*)<(integer|large) id="(' + "|".join(REF_FIELDS) + r')" value="(-?\d+)"/>')
 OLD_STATE_RE = re.compile(r'<record id="(?:olvl|odvl)">')
-VERSION_RE   = re.compile(r'(<integer id="version" value=")(?:2959|2961)(")')
+VERSION_RE   = re.compile(r'(<integer id="version" value=")(?:' + ('|'.join(DB.SRC_VERSIONS) if DB.SRC_VERSIONS else r'\d+') + r')(")')
 UID_LINE_RE  = re.compile(r'(<large id="db_unique_id" value=")(\d+)(")')
 PROP_RE      = re.compile(r'<unsigned id="property" value="(\d+)"')
 ONLN_RE      = re.compile(r'(\t*)(<boolean id="onln" value="\w+"/>)')
@@ -112,7 +113,7 @@ DATE_RE      = re.compile(r'(<date id="\w+" day="\d+" month="\d+" year=")(\d+)("
 # FM24 starts in 2023 → shift person dates (rtype=1) another +3 years. Applied to the
 # new value and to olvl (list row state built inside the patch); NOT to odvl (base value)
 # and not to the 1900 sentinel. History season years (integer "year") are real years: untouched.
-DATE_SHIFT_YEARS = 3
+DATE_SHIFT_YEARS = DB.DATE_SHIFT_YEARS   # 3 from FM21 (2020 start), 1 from FM23 (2022 start)
 
 
 def shift_dates(txt):
@@ -286,7 +287,7 @@ def _nation_tables():
     """(nation, prop, repu) -> candidate stored values. The editor shows round(stored x rate) euros and the rate
     is only known to ~6e-9 (from one 9-digit sample value), so a large amount can match two stored values
     (Italy 171-180: 65,000,000 = 55735199 or 55735200; the first failed in FM24 → override)."""
-    path = os.path.join(BASE_DIR, "reference", "nation_tables", f"{TARGET}.json")
+    path = DB.ref("nation_tables", f"{TARGET}.json")
     if not os.path.exists(path):
         return {}
     d = json.load(open(path, encoding="utf-8"))
@@ -543,7 +544,7 @@ def division_reconciliation(path):
     differ, and one of them is a tracked division, is set back to its FM21 division
     (null = no division, the mod's own pattern). odvl = its FM24 division."""
     import json
-    rpath = os.path.join(BASE_DIR, "reference", "rosters", f"{TARGET}.json")
+    rpath = DB.ref("rosters", f"{TARGET}.json")
     if not os.path.exists(rpath):
         print(f"(no {rpath} — FM24 league rosters not reconciled)")
         return [], {}
@@ -836,9 +837,9 @@ def addr_record(uid, dcty):
 # (reference/ids_confirmed.md) and must not overlap between countries.
 NEW_ID_BASE = {"italy": 2002042191, "spain": 2002044070}
 BUILDER_LISTS = {"Pfvc", "Pdsc", "Pfvp", "Pdsp", "Phgc", "Phgn", "PElg", "PNRs"}
-SAVE_JSON = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_persons.json")
+SAVE_JSON = DB.src(f"{TARGET}_save_persons.json")
 # save record type of every person a relation names (fm21_save_reader.py): 1/2 alive, 16 deleted, 5 stub
-_REF_STATUS_JSON = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_ref_status.json")
+_REF_STATUS_JSON = DB.src(f"{TARGET}_save_ref_status.json")
 REF_STATUS = json.load(open(_REF_STATUS_JSON, encoding="utf-8")) if os.path.exists(_REF_STATUS_JSON) else {}
 
 
@@ -854,7 +855,7 @@ def plan_rebuild(path):
         return {}, {}
     save = json.load(open(SAVE_JSON, encoding="utf-8"))
     # FM17 overlay (fm17_save_reader.py → <country>_fm17.json): personality, relations, career plans
-    _f17 = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_fm17.json")
+    _f17 = DB.src(f"{TARGET}_fm17.json")
     if os.path.exists(_f17):
         for _u, _x in json.load(open(_f17, encoding="utf-8")).items():
             if _u in save:
@@ -863,7 +864,7 @@ def plan_rebuild(path):
                     save[_u]["Pdob"] = _x["Pdob"]
         stats["fm17_persons"] = sum(1 for _x in save.values() if "fm17" in _x)
     # current job in FM24 (fm24_save_reader.py → <country>_fm24_jobs.json): future-coach rule, most recent FM
-    _f24 = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_fm24_jobs.json")
+    _f24 = DB.src(f"{TARGET}_fm24_jobs.json")
     if os.path.exists(_f24):
         for _u, _x in json.load(open(_f24, encoding="utf-8")).items():
             if _u in save:
@@ -1186,7 +1187,7 @@ created_hist_done = set()
 # deletes that match one of those rows are kept as they are (same row, incl. orde); the others name rows
 # FM24 does not have (would fail) and are dropped. Clubs absent from the json: the mod's deletes as before.
 CLUB_HIST_DELETES = {}       # club uid → {row key: FM24 row}
-_ch_path = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_club_history.json")
+_ch_path = DB.src(f"{TARGET}_save_club_history.json")
 if os.path.exists(_ch_path):
     import fm21_club_history as _CH
     for _c, _e in json.load(open(_ch_path, encoding="utf-8")).items():
@@ -1214,7 +1215,7 @@ def clhs_key(blob):
 # chtf, yror: the old "FM24 variant" guess), so the mod's deletes of these competitions are replaced by the
 # generated ones, except for seasons left to the user ("manual": fields not decoded, e.g. cup venues).
 CHST_DELETES, CHST_MANUAL_YEARS = {}, {}
-_cc_path = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_comp_history.json")
+_cc_path = DB.src(f"{TARGET}_save_comp_history.json")
 if os.path.exists(_cc_path):
     import fm21_club_history as _CH
     for _c, _e in json.load(open(_cc_path, encoding="utf-8")).items():
@@ -1407,7 +1408,7 @@ if REBUILD:
     if order_only:
         print(f"  history matched by order only (no club evidence; spot-check): {len(order_only)} persons — "
               + ", ".join(sorted(f"{SAVE[str(u)].get('Psna')}" for u in order_only)))
-    map_path = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_new_ids.csv")
+    map_path = DB.out(f"{TARGET}_new_ids.csv")
     with open(map_path, "w", encoding="utf-8") as f:
         f.write("old_uid;old_id;new_uid;new_id;name\n")
         for old, new in sorted(REBUILD.items(), key=lambda x: x[1] & LOW32):

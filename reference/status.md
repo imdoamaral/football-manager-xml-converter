@@ -1,5 +1,53 @@
 # Project status (moved from CLAUDE.md on 2026-12-06)
 
+## 2003/04 retro DB → FM24 (NEW DIRECTION since 2026-12-06, user)
+Source = the FM23 port by Ruh Roh / casualdevon ("shmevon" on Steam; 63 leagues); the original FM19 release by
+MadScientistFM (8 countries, attributes from CM 03/04) only VALIDATES (wages, values, history the ports lose).
+Pilot: all of Italy, checked through Roma. Profile `FM_DB=2003` (default; `db_profile.py`), outputs in
+`output/2003/src` and `output/2003/fm24`, references in `reference/2003/`. The 2001/02 work stays reproducible
+with `FM_DB=2001` (Spain reconverted byte-identical, random ids aside, 2026-12-06).
+Files (`anexos-claude/`, names start with "2003-04 Database"): FM23 XML (1.75 GB, 4,312,398 records, saved
+from the editor file by the user; FM23 editor load ~20-30 min), FM19 XML (465 MB, 1,047,201 records), the two
+.fmf editor files, FM23 day-one save (all 63 leagues), FM19 save (= the FM19 editor file).
+Findings 2026-12-06:
+- FM23 XML = the stack of every port layer (record versions 2636-2640 FM19, 2767/2773 FM20, 2959/2961 FM21,
+  3029-3035 FM22, 3506-3509 FM23). Several records per (entity, property): the LAST one wins, a null
+  new_value = back to the base value (Cdvi: 694/721 clubs = the save's club lists, the 27 others end in null).
+  Collapsing the layers would only drop ~324k records (8%).
+- FM22+ layers write refs as `<large>` + DBID (FM24 style), older layers `<integer>`: split_fm_xml.py
+  normalises large refs for matching (`norm_refs`), records are written unchanged.
+- 44,043 ADDR (mod-created persons, full data in the patch) vs 4,292 in 2001/02; 33,075 FM23-base persons
+  changed; 593,116 persons deleted.
+- FM19 ↔ FM23: the port kept the uids - 27,615 of the 28,099 persons the FM19 file changes have the same uid
+  in FM23 → validation can match by uid.
+- Person dates: mod offset +19 as before (Totti 27/09/1995 in FM23, which starts in 2022) → +1 year to FM24.
+- FM23 day-one save: container OK (fm21_save_reader), game_db.dat 208 MB = the FM23 BASE database (331,224
+  person records walked from Ancelotti; none of the 44,043 mod-created; 146,113 of the persons the mod deletes);
+  the mod's changes are in person_db_changes.cmt (237 MB, binary change list, not decoded). Totti is not a
+  record in game_db. Good source for the unchanged data of the FM23-base persons the mod alters (values before
+  game start: no generated personality); 21,396 of the 108,543 changed uids found there - to investigate.
+- check_country_ids italy (2003): FM23 save club lists 32/33 = 20 clubs each, Serie C = FM23's 43127172-74
+  (3 x 20). Flags to confirm in the FM23 editor: MISSING 1301394, 1400403 (5 clubs' Cdvi), 1301397.
+- FM19 save reader (`fm19_save_reader.py` → `output/2003/src/fm19_save_persons.json`, 2026-12-06): zlib v07
+  container (fm17_save_reader.load_file now reads v06 and v07), game_db WITH the patch applied (Totti 1991 =
+  +15), FM17-style trailers, FM21 record layout except weight/height +116/+118. Validated against the FM19 XML
+  (MadScientist's values): CA 5054/5054, height 3254/3255, weight 3206/3208, personality ~99.6%, positions
+  97-99%; bravery / leadership 72% / 66% (open). 120,475 records = 27,110 live persons with identity + 89,995
+  type-16 deleted stubs + 3,244 type 5; FM19-created persons (3,008, random uid) are not walked (data in the XML).
+  Lookup tables (nation, club, person index) not resolved yet.
+- Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
+  nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
+  persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by
+  birth date (+4) alone: 441 of 1,141 unique (Totti right) → names from the FM19 save needed.
+- FM24 editor opens the FM23 .fmf (warning "base de dados antiga") and the FM19 .fmf: records unchanged, only
+  header, nmcl → number_colour, FM19 kit colours red/blue swapped, 4 created-club refs renumbered. Dates NOT
+  shifted: the porter shifted them in the XML text each year (2,595 of 2,666 persons +4 years FM19 → FM23 with
+  the FM19 record version kept). Plan: the FM23 .fmf opened in FM24 = base; our FM24 layer = separate XML.
+FM17 pass: left out of the first 2003/04 flow, done at the end (user, 2026-12-06). Add/replace rules
+for every overlay source: `reference/merge_rules.md`.
+Open: Pcti/Cdvi ownership in split pass 1 reads every layer (a last null keeps an earlier layer's value) -
+use the last record / the save's club lists; comp_names.json for 2003; rosters FM23→FM24.
+
 ## Generation status
 | Country | FM 2021 | FM 2024 | Records | Notes |
 |---|---|---|---|---|

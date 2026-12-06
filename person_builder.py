@@ -20,6 +20,7 @@ Usage (test file with a few persons):
 
 import json
 import os
+import db_profile as DB
 import random
 import sys
 
@@ -557,13 +558,13 @@ def main():
     country = args[0]
     base = int(args[args.index("--new-id-base") + 1])
     uids = args[args.index("--uids") + 1].split(",")
-    data = json.load(open(os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_persons.json"), encoding="utf-8"))
-    f17_path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_fm17.json")   # fm17_save_reader.py
+    data = json.load(open(DB.src(f"{country}_save_persons.json"), encoding="utf-8"))
+    f17_path = DB.src(f"{country}_fm17.json")   # fm17_save_reader.py
     if os.path.exists(f17_path):
         for uid, f17 in json.load(open(f17_path, encoding="utf-8")).items():
             if uid in data:
                 data[uid]["fm17"] = f17
-    path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_rebuilt_test.xml")
+    path = DB.src(f"{country}_rebuilt_test.xml")
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
         for n, old in enumerate(uids):

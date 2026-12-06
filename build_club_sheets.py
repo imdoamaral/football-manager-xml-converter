@@ -14,16 +14,17 @@ Usage:  python build_club_sheets.py italy [comp_id ...]   (default: the country'
 
 import json
 import os
+import db_profile as DB
 import re
 import sys
 from collections import defaultdict
 
 TARGET = sys.argv[1] if len(sys.argv) > 1 else "italy"
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-FM21 = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}.xml")
-SAVE = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_persons.json")
-ROSTERS = os.path.join(BASE_DIR, "reference", "rosters", f"{TARGET}.json")
-OUT = os.path.join(BASE_DIR, "output", "fm24", f"{TARGET}_club_sheets.md")
+FM21 = DB.src(f"{TARGET}.xml")
+SAVE = DB.src(f"{TARGET}_save_persons.json")
+ROSTERS = DB.ref("rosters", f"{TARGET}.json")
+OUT = DB.out(f"{TARGET}_club_sheets.md")
 MULT, LOW32 = 2 ** 32 + 1, 0xFFFFFFFF
 
 DEFAULT_COMPS = {"italy": [32, 33], "spain": [67, 68]}
@@ -76,7 +77,7 @@ def records(path):
 def main():
     comps = [int(x) for x in sys.argv[2:]] or DEFAULT_COMPS.get(TARGET, [])
     names = dict(CLUB_NAMES.get(TARGET, {}))
-    sn = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_save_club_names.json")
+    sn = DB.src(f"{TARGET}_save_club_names.json")
     if os.path.exists(sn):    # short names from the FM21 save (fm21_club_history.py); editor names win
         for k, v in json.load(open(sn, encoding="utf-8")).items():
             names.setdefault(int(k), v[1])

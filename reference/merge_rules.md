@@ -1,0 +1,44 @@
+# Merge rules: how an overlay source combines with the retro values
+
+One place for the user's decisions on what an overlay source (FM17 in the 2001/02 work; FM19 / FM24 / FM17 in the
+2003/04 work) does to a person's values. Gathered 2026-12-06 from status.md, findings_2026-11.md and the code
+(person_builder.py, convert_to_fm24.py). Decided with FM17 as the source (user, 2026-12-05); for the 2003/04
+work the same mechanics apply to every source, the ORDER of sources per field is set separately (below).
+
+## Two kinds of fields
+**REPLACE** — the source's value wins outright; the retro value for that property is dropped (convert_to_fm24.py
+`F17_REPLACED`: the mod's own records of the property are not written).
+| Field | Props | Notes |
+|---|---|---|
+| Personality | Pada, Pamb, Pcvy, Ploy, Ppre, Ppro, Pspo, Ptem | |
+| Positions | Pdls … Pwbr, Pgoa | stored 1 = empty → editor 0 |
+| Feet | PDlf, PDri | |
+| Preferred number | Ppsq | |
+| Birth date | Pdob | only on a surname + name + birth-year match where the day differs (Pelizzoli, E. Mancini) |
+| Staff attributes / staff CA-PA | ND* | only persons who are non-players in the retro season; ambition kept for retired too (Maldini 20→8 accepted) |
+
+**ADD (accumulate)** — the source's rows/flags join the retro ones; nothing the retro data has is removed.
+| Field | Props | Conflict rule |
+|---|---|---|
+| Preferred moves | PM* (u64 bits) | union; bit 49 is a hidden flag, never written as a move (bicycle kick = PMok, bit 23) |
+| Favourite / disliked persons | Pfvp, Pdsp | target already present → the SOURCE row wins (level, reason, permanent): a set on the existing row (user: "always the most recent FM", Cassano / Inter 100 → 75). Person targets only when the target is one of our persons |
+| Favourite / disliked clubs | Pfvc, Pdsc | same; a disliked club that is the person's retro club is left out — for every person, retro rows too (Cassano / Roma, Vieri / Inter) |
+| Achievements ("Feitos") | Pacl | added, seasons up to the retro season only |
+| Career plans | Pcpl | added; only the "wants to be / player / club" layout decoded; low priority (rarely filled) |
+| Second nationality | PNRs | only pertinent cases (naturalised and capped: Camoranesi) |
+| Job preference | PP* | value 20 for the source's job (future coaches, groups A/B/C/S); other preferences left as FM24 has them |
+
+**NOT taken from an overlay**: career history (stays as the retro data; user 2026-12-05), hair length (Phln, dropped
+for everyone), wage unless the retro data sets it, values the game generates at start (job preferences read from a
+save, PbvE).
+
+## Order of sources (2003/04 work) — confirmed by the user 2026-12-06
+FM17 is left out of the first flow (user, 2026-12-06): a separate pass at the end, adjusted then.
+| Kind of field | Order |
+|---|---|
+| Retro (attributes, CA/PA, club, contract, wage, value, reputation) | FM19 patch (MadScientist) ↔ FM23 port, validation decides per category |
+| Lost in the ports (history to 2003, weight, shirt number…) | FM19 patch / FM19 save |
+| Player (preferred moves, feet, positions, hidden attributes) | FM19 → FM24 (FM17 later pass) |
+| Real world (personality, relations, favourite clubs) | FM24 → FM19 (personality included: user 2026-12-06) |
+| Future career (job preference, future coach) | FM24 → FM19 |
+Base persons the layer does not touch keep FM24's values automatically.

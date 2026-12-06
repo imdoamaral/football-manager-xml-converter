@@ -29,6 +29,7 @@ Usage: python check_country_ids.py <country> ["<FM21 save.fm>"]
 import ast
 import json
 import os
+import db_profile as DB
 import re
 import struct
 import sys
@@ -41,8 +42,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MULT = 2 ** 32 + 1
 LOW32 = 0xFFFFFFFF
 CDVI, CLHS, CHST = "1130657385", "1131178099", "1667789684"
-NAMES_PATH = os.path.join(BASE_DIR, "reference", "comp_names.json")
-DEFAULT_SAVE = os.path.join(BASE_DIR, "anexos-claude", "The 2001 02 DB v5.fm")
+NAMES_PATH = DB.ref("comp_names.json")
+DEFAULT_SAVE = DB.SAVE
 
 
 def split_config():
@@ -71,7 +72,8 @@ def scan_master(master):
             u = int(re.search(r'db_unique_id" value="(\d+)"', r).group(1))
             c = u & LOW32
             for tag, key in (("new_value", "new"), ("odvl", "odvl")):
-                m = re.search(rf'<record id="{tag}">\s*<(?:integer|large) id="competition" value="(\d+)"', r)
+                m = re.search(rf'<record id="{tag}">\s*(?:<unsigned id="id" value="\d+"/>\s*)?'
+                              rf'<(?:integer|large) id="competition" value="(\d+)"', r)
                 if m:
                     club[c][key].add(low(m.group(1)))
                     referenced[low(m.group(1))] += 1
@@ -79,7 +81,7 @@ def scan_master(master):
             u = int(re.search(r'db_unique_id" value="(\d+)"', r).group(1))
             y = re.search(r'id="year" value="(\d+)"', r)
             m = re.search(r'id="competition" value="(\d+)"', r)
-            if m and y and int(y.group(1)) <= 2002:
+            if m and y and int(y.group(1)) <= DB.SEASON_END_YEAR:
                 club[u & LOW32]["clhs"].add(low(m.group(1)))
                 referenced[low(m.group(1))] += 1
         elif f'property" value="{CHST}"' in r:

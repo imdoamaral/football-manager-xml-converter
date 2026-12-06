@@ -10,6 +10,7 @@ Scripts: see each script's docstring (`ls *.py`). Outputs in `output/fm21/`, `ou
 - `reference/findings_2026-11.md` — evidence behind the conversion rules, import test results, dead ends
 - `reference/rosters/<country>.json` — FM21/FM24 club lists per division (sortitoutsi), used by convert_to_fm24.py
 - `reference/staff_investigation.md` — OBSOLETE conclusion (staff was missing ADDR records, not a mod limitation)
+- `reference/merge_rules.md` — overlay sources (FM17/FM19/FM24): which fields REPLACE, which ADD, conflict rules, source order
 - `reference/status.md` — generation status per country, CURRENT WORK, open items and their history: read it when resuming work or before starting a new step; keep it updated there
 - `anexos-claude/` — editor samples + FM21 exports (gitignored)
 
