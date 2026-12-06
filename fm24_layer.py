@@ -149,6 +149,38 @@ def port_history_to_fm24(rec):
     return to_fm24(rec)
 
 
+RID_RE = re.compile(r'db_random_id" value="(\d+)"')
+UID_RE = re.compile(r'<large id="db_unique_id" value="(\d+)"')
+PROP_RE = re.compile(r'<unsigned id="property" value="(\d+)"')
+OLVL_END = "\n\t\t\t\t</record>"
+
+
+def olvl_block(rec):
+    i = rec.index('<record id="olvl">')
+    return rec[i:rec.index(OLVL_END, i) + len(OLVL_END)]
+
+
+def port_record(rec, olvl19, layer_cleared, stats):
+    """A port record for the single file (None = dropped).
+    - list rows the port deletes / edits by their dates (achievements, contracts, loans...): the porter shifted
+      every date in the XML text, olvl included, so the old value names no FM24 row (Walter Samuel's Inter
+      titles: 22/05/2010 in the MadScientist's file, 2012 in the FM23 file; FM24 stores the real date -
+      "Entrada apagada" Não, 2026-12-06). The record keeps its db_random_id through the ports: the FM19
+      original's olvl is put back.
+    - history records of persons whose history the layer clears and rebuilds: dropped (their deletes failed
+      on FM24 rows that differ - Samuel - and the clear wipes those rows anyway)."""
+    rec = rec.rstrip("\n")
+    m = RID_RE.search(rec)
+    if m and m.group(1) in olvl19:
+        rec = rec.replace(olvl_block(rec), olvl19[m.group(1)], 1)
+        stats["port olvl dates restored from FM19"] += 1
+    mp = PROP_RE.search(rec)
+    if mp and mp.group(1) == PLHS_ID and int(UID_RE.search(rec).group(1)) in layer_cleared:
+        stats["port history records dropped (layer clears)"] += 1
+        return None
+    return port_history_to_fm24(rec)
+
+
 def clear_record(uid, prop):
     return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="1"/>',
                       f'\t\t\t<large id="db_unique_id" value="{uid}"/>', f'\t\t\t<unsigned id="property" value="{prop}"/>',
@@ -184,7 +216,12 @@ def main():
     last = {}                         # (uid, prop name) → last record (person scalars)
     templates = {}                    # prop name → a record with a non-null new value (highest version)
     deleted = set()
+    dated_olvl = {}                   # db_random_id → (uid, property) of list records with a date in the olvl
     for r in H.records(country_xml):
+        if 'id="olvl"' in r and "<date " in r.split('id="olvl"', 1)[1]:
+            m = RID_RE.search(r)
+            if m:
+                dated_olvl[m.group(1)] = (UID_RE.search(r).group(1), PROP_RE.search(r).group(1))
         if '<integer id="database_table_type" value="1"/>' not in r[:120] or 'id="lsop"' in r:
             continue
         mu = re.search(r'\t\t\t<large id="db_unique_id" value="(\d+)"', r)
@@ -225,8 +262,13 @@ def main():
                     wanted19[int(c["fm19"])].add(k)
     print("reading the FM19 XML...")
     rec19 = {}
+    olvl19 = {}                       # db_random_id → the MadScientist's original olvl (real dates)
     for r in H.records(DB.VALIDATION_XML):
-        mu = re.search(r'\t\t\t<large id="db_unique_id" value="(\d+)"', r)
+        m = RID_RE.search(r)
+        if m and m.group(1) in dated_olvl and 'id="olvl"' in r and \
+                (UID_RE.search(r).group(1), PROP_RE.search(r).group(1)) == dated_olvl[m.group(1)]:
+            olvl19[m.group(1)] = olvl_block(r)
+        mu =re.search(r'\t\t\t<large id="db_unique_id" value="(\d+)"', r)
         if not mu or int(mu.group(1)) not in wanted19 or 'id="lsop"' in r:
             continue
         mp = re.search(r'<unsigned id="property" value="(\d+)"', r)
@@ -248,6 +290,7 @@ def main():
 
     # history
     plhs = prop_id("Plhs")
+    layer_cleared = set()             # FM23-base persons whose history the layer clears and rebuilds
     for u23, c in compare.items():
         n19, n23 = c["lists"].get("Plhs", [0, 0])
         if not n19 or n23 > 0 or int(u23) in deleted:
@@ -257,6 +300,7 @@ def main():
         if not rows:
             continue
         if c["kind"] == "base":
+            layer_cleared.add(int(u23))
             out.append(clear_record(u23, plhs))
             stats["history clear (base person)"] += 1
         b = Builder(int(u23))
@@ -272,7 +316,8 @@ def main():
     elif "--club" not in sys.argv:
         # the single file (user 2026-12-06: XMLs are opened over the default FM24 database, no .fmf first):
         # the country file's port records, history in the FM24 row form, then the layer (last record wins)
-        base = [port_history_to_fm24(r.rstrip(chr(10))) for r in H.records(country_xml)]
+        base = [port_record(r, olvl19, layer_cleared, stats) for r in H.records(country_xml)]
+        base = [r for r in base if r]
         stats["port records"] = len(base)
         stats["port history records → FM24 form"] = sum(1 for r in base if PLHS_ID in r[:300])
         out = base + out
@@ -289,7 +334,9 @@ def main():
             uids = [int(x) for x in re.findall(r'<large id="db_unique_id" value="(\d+)"', r)]
             if uids and uids[-1] in squad and ('<integer id="database_table_type" value="1"/>' in r[:120]
                                                 or 'value="1094992978"' in r):
-                base.append(port_history_to_fm24(r.rstrip("\n")))
+                r = port_record(r, olvl19, layer_cleared, stats)
+                if r:
+                    base.append(r)
         layer = [r for r in out if int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) in squad]
         out = base + layer
         path = DB.out(f"{country}_{club}_test_fm24.xml")

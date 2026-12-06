@@ -68,6 +68,12 @@ Findings 2026-12-06:
   OK. Single file `fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml` (246,115 port records,
   30,089 history records converted, + layer = 295,433). Large-scale check planned through a save (start a game,
   save, read it) instead of the Sucesso column.
+- Walter Samuel (108414, FM23-base person, keeps his id): achievement deletes failed - the porter shifted every
+  date in the XML text, olvl included (Inter titles 22/05/2010 → 2012); records keep their db_random_id
+  through the ports → `port_record` puts back the FM19 original's olvl (2,028 Italy records: Pacl, Coin, Cafl,
+  Pnph). History deletes of persons the layer clears dropped (6,451). Undated achievement deletes can still fail
+  where FM24's row differs (Boca 2nd place) - would need FM24 rows (save). FM20-FM23 records with dated olvl
+  not checked (no originals).
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by
