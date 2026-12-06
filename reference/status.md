@@ -53,6 +53,14 @@ Findings 2026-12-06:
   matches) lost for 100-211 created + ~290 base; weight 260 created; contract end 211, squad number 150, wage
   53 lost / 211 differ; personality lost almost only for base persons (= FM24 value by the confirmed order).
   WAITING: user's choice of what the FM24 layer recovers.
+- **FM24 layer, first version** (`fm24_layer.py italy` → `output/2003/fm24/italy_layer_fm24.xml`, 2026-12-06,
+  user approved the recoveries): 49,318 records - dates +1 (Pdob 3,367, Pcjd 1,235, Pcex 1,211: the port's last
+  record copied with year + 1), FM19 recoveries where the port has no value (hidden attributes ~1,700, U21 caps
+  ~280, weight 310, contract end 211, squad number 150, wage 53, personality of created persons ~90), career
+  history for 788 persons (7,138 rows; 538 FM23-base persons cleared first). FM19 XML records copied as they are
+  (FM19 version, dates +5); save-only values on an FM23 template record; history rows = person_builder + FM24
+  rules. NOT YET: divisions FM23 → FM24, 2023 history, deletes. NEXT: user's import test (base .fmf opened in
+  the FM24 editor, then import the layer, check "Sucesso"; Totti: born 1976+20=1996, weight 78, Roma history).
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by
