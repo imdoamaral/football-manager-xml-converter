@@ -31,7 +31,7 @@ JOBS = {1: "Jogador", 16: "Treinador", 20: "Treinador Adjunto", 2: "Preparador",
         12: "Fisioterapeuta", 22: "Preparador de lances de bola parada"}
 # current FM17 club job (contract): career-plan codes + 10 / 64 / 44 (FM17 editor: Petrachi, Tarantino, Milanetto)
 JOBS.update({10: "Director Desportivo", 64: "Director do Futebol Jovem", 44: "Chefe dos Olheiros",
-             58: "Analista de Recrutamento", 62: "Analista de Dados", 86: "Gestor de Empréstimos", 88: "Diretor Técnico"})
+             58: "Analista de Recrutamento", 62: "Analista de Desempenho Profissional", 86: "Gestor de Empréstimos", 88: "Diretor Técnico"})
 COACHING_JOBS = {16, 20, 2, 54, 26, 34, 48, 22}
 STAFF = {"NDca": "Treino Ofensivo", "NDdf": "Treino Defensivo", "NDfi": "Treino Físico", "NDgs": "Treino GR (remates)",
          "NDgh": "Treino GR (mãos)", "NDgd": "Treino GR (distribuição)", "NDmn": "Treino Mental", "NDtc": "Treino Táctico",

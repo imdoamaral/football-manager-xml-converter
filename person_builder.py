@@ -403,9 +403,10 @@ def build_staff(b, p):
 # other preferences are left as FM24 has them.
 COACHING_JOBS = {16, 20, 2, 54, 26, 34, 48, 22}
 JOB_PREFERENCE = {16: "PPmn", 20: "PPam", 2: "PPco", 54: "PPco", 48: "PPco", 26: "PPfc", 34: "PPgk", 22: "PPpc",
-                  14: "PPsc", 44: "PPsc", 10: "PPdf", 64: "PPhy", 12: "PPph", 62: "PPda"}
-# FM24 jobs without a mapped preference (FM24 editor, user 2026-12-05): 58 Analista de Recrutamento, 86 Gestor
-# de Empréstimos, 88 Diretor Técnico (PPtd probably, not confirmed)
+                  14: "PPsc", 44: "PPsc", 10: "PPdf", 64: "PPhy", 12: "PPph",
+                  88: "PPtd", 86: "PPpd"}
+# FM24 editor (user, 2026-12-05): PPtd = Director Técnico, PPda = Analista de Dados Chefe, PPpd = Gestor de
+# Empréstimos. FM24 jobs without a preference: 58 Analista de Recrutamento, 62 Analista de Desempenho Profissional
 FUTURE_COACH_CUT = 1971      # real birth year; the FM21 save dates are real + 19
 
 
