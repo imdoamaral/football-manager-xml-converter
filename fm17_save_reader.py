@@ -45,6 +45,16 @@ FM17_POSITIONS = {k: o - 1 for k, o in R.POSITIONS.items()}
 FM17_GK, FM17_FEET = 25, {"PDlf": 64, "PDri": 65}
 # preferred-move bits: FM21's table, plus bit 49 = bicycle kick PMok (Totti in the FM17 editor; FM24 editor sample
 # anexos-claude/fm24_bicicleta.xml; FM21's table has PMok at bit 23 - FM17's bit 23 not checked)
+# staff attributes of non-player records (type 1): FM21 offset + 5 (FM17 has reputations as u16 and CA/PA as
+# u16). Checked on Ancelotti against the FM17 editor (all exact) and by correlation with the FM21 save on 148
+# Italian staff (best offset = +5 for every coaching / mental / knowledge attribute). Raw 1-20 or 5 x editor.
+# Not taken: chairman attributes NDbs/NDin/NDpt/NDrs (FM17 editor 0, save values = game-generated), NDda
+# (meaning unknown), tactical-style bytes without a known FM24 code (FM17 26, 29, 31, 32, 40-42, 50).
+# One goalkeeping attribute in FM17 (51) -> the three FM24 ones.
+FM17_STAFF_RAW = {"NDat": 24, "NDdi": 27, "NDld": 28, "NDpr": 34, "NDwy": 36, "NDbp": 38, "NDmg": 39,
+                  "NDdp": 43, "NDfm": 44, "NDfx": 45, "NDht": 46, "NDsr": 47, "NDto": 48, "NDwd": 49}
+FM17_STAFF_X5 = {"NDde": 37, "NDgs": 51, "NDgh": 51, "NDgd": 51, "NDja": 52, "NDjp": 53, "NDmm": 54, "NDmo": 55,
+                 "NDph": 56, "NDtk": 57, "NDca": 58, "NDdf": 59, "NDfi": 60, "NDmn": 61, "NDth": 62, "NDtc": 63}
 FM17_MOVES = list(R.PREFERRED_MOVES)
 FM17_MOVES[49] = "PMok"
 # preferred number: after the relations, [00 00 00 02][?][00][squad number][01][preferred number][?][01]
@@ -75,6 +85,22 @@ def career_plans(r, p):
         if all(c in (1, 2) and t == 3 and a == b_ and 0 < a < 10_000_000 for c, _, t, a, b_ in rows):
             return [{"condition_fm17": c, "job_fm17": j, "club": a} for c, j, _, a, _ in rows]
     return []
+
+
+def staff_job(r, p, teams):
+    """Current club job of a non-player: contract [end date][start date][u8 type] ... [u32 team index +34] ...
+    [u8 job +42] (job codes as the career plans: 16 Treinador, 34 Treinador de GR, 14 Olheiro...). Checked on
+    Ancelotti (Bayern 16), Sarri (Napoli 16), Bucci (34), Giuseppe Baresi (Inter 14), Davide Ancelotti (26).
+    Other jobs (FM17 editor): 10 Director Desportivo (Petrachi), 64 Director do Futebol Jovem (Tarantino),
+    44 Chefe dos Olheiros (Milanetto). National-team jobs are not decoded (Ventura, Shevchenko: job 0) - None."""
+    for q in range(60, p - 46):
+        d1, y1, d2, y2 = struct.unpack_from("<HHHH", r, q)
+        if 1950 <= y2 <= 2016 <= y1 <= 2030 and 1 <= d1 <= 366 and 1 <= d2 <= 366 and r[q + 8] < 12:
+            team = teams.get(struct.unpack_from("<I", r, q + 34)[0])
+            if team and r[q + 42]:
+                return {"job": r[q + 42], "team": team, "since": y2}
+            return None
+    return None
 
 
 def walk_trailer_table(b, idx, pos, span=60000):
@@ -322,6 +348,14 @@ def decode_all(b, ls, dt):
                 cands.append(v)
         ach_cands[pid] = cands
         player = {}
+        if r[0] == 1 and len(r) > 64:
+            staff = {k: r[o] for k, o in FM17_STAFF_RAW.items()}
+            staff.update({k: max(1, min(20, round(r[o] / 5))) for k, o in FM17_STAFF_X5.items()})
+            if all(1 <= v <= 20 for v in staff.values()):
+                player["staff"] = staff
+            job = staff_job(r, p, teams)
+            if job:
+                player["job"] = job
         if r[0] in (2, 3) and len(r) > 130:
             player["positions"] = {k: r[o] for k, o in FM17_POSITIONS.items()}
             player["Pgoa"] = r[FM17_GK]

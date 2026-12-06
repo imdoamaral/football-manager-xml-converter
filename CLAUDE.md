@@ -288,6 +288,18 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       alive persons matched, file 229,326 records. Person walk fixed ([i][-1][-1] false trailers).
       Persons not in FM17 (retired by 2016: Batistuta, Aldair, Cafu, Tommasi, Candela...): **FM 2007-08 as the
       next reference** (user, 2026-12-05; save format not decoded yet).
+- [ ] **NEXT (user, 2026-12-05): coaches from FM17** - scope = persons of the country file. 2001 non-players
+      present in FM17 as non-players (Italy 152: Ancelotti, Sarri...) → staff attributes REPLACED by FM17's.
+      Future coaches (2001 players who are coaches in FM17; Italy candidates among 536 FM17 non-players) →
+      job preference only (no staff attributes); those close to coaching age in 2001 (Guardiola) → player AND
+      non-player. Ambition from FM17 kept for everyone, retired ones too (user: Maldini 20→8 accepted).
+      Done 2026-12-05: FM17 staff attributes decoded (FM21 offset + 5, Ancelotti exact; FM17_STAFF_* in
+      fm17_save_reader.py) and written for 2001 non-players (Italy file 230,225 records); current club job
+      decoded (contract, job byte +42; 10 = probably Director Desportivo, 64/44/36 unknown). The non-player
+      HISTORY is not in the saves (non_pl_hist holds only in-game rows) - FM17 database only. Candidate list
+      `output/fm24/italy_future_coaches.md` (A 77 born <= 1971 with a coaching job, B 153, C 61 other jobs,
+      D 237 no club job) waiting for the user. Player+non-player = Ptyp 3 (odvl 2) + ND* integers (odvl 0),
+      sample anexos-claude/jogador_nao_jogador.xml. Guardiola is in the Spain file.
 - [ ] FUTURE (user, 2026-12-05): **missing wonderkids**. Players absent from the retro DB, born up to
       30/06/1987 (14+ at the 2001 start; 1988+ are under the minimum age), PA >= 160 in FM17 (list down to
       >= 150 for the user to choose). Operation: candidate list from the FM17 save vs the full FM21 save person

@@ -1090,6 +1090,11 @@ def _f17_scalars(f):
     return out
 
 
+def _f17_staff(p):
+    """FM17 staff attributes, only for persons who are non-players in 2001 (user, 2026-12-05)."""
+    return (p.get("fm17") or {}).get("staff") or {} if p.get("rtype") == 1 else {}
+
+
 def _fourcc(name):
     return str(int.from_bytes(name.encode("latin1"), "big"))
 
@@ -1100,7 +1105,7 @@ for _u, _p in SAVE.items():
     if not _f or int(_u) in REBUILD_RECS:
         continue
     _props = set(_f17_scalars(_f)) | set(_f.get("feet") or {}) | ({"Ppsq"} if _f.get("Ppsq") else set()) \
-        | ({"Pdob"} if _f.get("Pdob") else set())
+        | ({"Pdob"} if _f.get("Pdob") else set()) | set(_f17_staff(_p))
     F17_REPLACED[int(_u)] = {_fourcc(x) for x in _props}
 
 
@@ -1120,6 +1125,8 @@ def fm17_created_records(uid):
         b.integer("Ppsq", f["Ppsq"], None)
     if f.get("Pdob"):
         b.date("Pdob", f["Pdob"])
+    for prop, v in _f17_staff(p).items():
+        b.integer(prop, v, 0)
     have = set(p.get("preferred_moves") or [])
     for m in f.get("preferred_moves") or []:
         if m not in have:
