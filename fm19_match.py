@@ -1,0 +1,177 @@
+"""
+fm19_match.py
+Match every person of the original FM19 2003/04 database (MadScientistFM) to the person that represents him in
+the FM23 port (the conversion base), so that FM19 values can be read for an FM23 person.
+
+Usage: python fm19_match.py          (FM_DB=2003; needs output/2003/src/fm19_save_persons.json)
+    writes output/2003/src/fm19_fm23_match.json  {FM23 uid: {"fm19": FM19 uid, "how": rule}}
+
+FM19 persons: the live persons of the FM19 save (base, keyed by id) + the persons the FM19 XML creates (ADDR,
+random uid; identity from the XML). FM23 persons: the persons the FM23 XML creates (ADDR) or changes, identity =
+last value of Pfna / Psna / Pcna / Pdob in the XML (later layers win), else the FM23 save's base record.
+
+Rules, in order (2026-12-06):
+  uid      same uid in both and the FM23 side exists (created in the FM23 file, or a base person of the FM23
+           save) - checked: surname must agree when both sides have one
+  name     FM19 person whose uid has no living FM23 counterpart (orphan: Totti 12230 left the FM23 base and was
+           re-created by the FM20 port) → an FM23-created person with the same surname and first/common name and
+           birth date + 4 years (the porter shifted every date in the XML text: FM19 starts in 2018, FM23 in 2022)
+  dob      same, birth date + 4 and surname only, when exactly one candidate
+Persons the FM23 file deletes are not targets.
+"""
+
+import collections
+import json
+import re
+import sys
+import unicodedata
+
+import db_profile as DB
+import fm21_club_history as H
+import fm21_save_reader as R
+
+MULT = 2 ** 32 + 1
+NAME_PROPS = {"1348890209": "f", "1349742177": "s", "1348693601": "c", "1348759394": "dob"}
+ADDR, DELE = "1094992978", "1145392197"
+YEAR_SHIFT = 4      # FM19 → FM23 dates (2,595 of 2,666 persons created in FM19 and kept)
+
+
+def norm(s):
+    s = unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z]", "", s)
+
+
+def scan_xml(path):
+    """uid → {f, s, c, dob}, ADDR-created uids, uids with any non-delete change, uids deleted (last DELE true)."""
+    ident = collections.defaultdict(dict)
+    created, changed, deleted = set(), set(), {}
+    for r in H.records(path):
+        m = re.search(r'<unsigned id="property" value="(\d+)"', r)
+        if not m:
+            continue
+        prop = m.group(1)
+        if prop == ADDR:
+            u = re.findall(r'<large id="db_unique_id" value="(\d+)"', r)
+            if u and 'database_table_type" value="1"' in r.split("new_value", 1)[-1]:
+                created.add(int(u[-1]))
+            continue
+        if '<integer id="database_table_type" value="1"/>' not in r[:120]:
+            continue
+        mu = re.search(r'db_unique_id" value="(\d+)"', r)
+        if not mu:              # a few records carry no (or a negative) uid
+            continue
+        u = int(mu.group(1))
+        if prop == DELE:
+            deleted[u] = '<boolean id="new_value" value="true"/>' in r
+            continue
+        changed.add(u)
+        key = NAME_PROPS.get(prop)
+        if key == "dob":
+            d = re.search(r'<date id="new_value" day="(\d+)" month="(\d+)" year="(\d+)"', r)
+            if d:
+                ident[u]["dob"] = (int(d.group(3)), int(d.group(2)), int(d.group(1)))
+        elif key:
+            s = re.search(r'<string id="new_value" value="(.*?)"/>', r)
+            if s:
+                ident[u][key] = s.group(1)
+    return ident, created, changed, {u for u, v in deleted.items() if v}
+
+
+def base_uids(path):
+    """uids of the person records of an FM23 save's game_db (the FM23 BASE database: 331,224 persons)."""
+    b = R.load_game_db(path)
+    return set(R.walk_person_records(b, 20178 * MULT))     # Ancelotti, a base person in every database
+
+
+def save_identity(path, wanted):
+    """Base persons of an FM23 save: uid → {f, s, c, dob} for the uids in `wanted`."""
+    b = R.load_game_db(path)
+    names = R.find_name_tables(b)
+    recs = R.walk_person_records(b, 20178 * MULT)          # Ancelotti, a base person in every database
+    out = {}
+    for u in wanted & set(recs):
+        s, e = recs[u]
+        i = R.locate_identity(b[s:e], *names)
+        if i:
+            p, f, su, c, _ = i
+            day, year = R.struct.unpack_from("<HH", b, s + p)
+            d = R.datetime.date(year, 1, 1) + R.datetime.timedelta(days=day - 1)
+            out[u] = {"f": names[0].get(f), "s": names[1].get(su), "c": names[2].get(c),
+                      "dob": (d.year, d.month, d.day)}
+    return out, set(recs)
+
+
+def main():
+    if DB.NAME != "2003":
+        sys.exit("FM_DB=2003 only")
+    fm19 = {}
+    for pid, p in json.load(open(DB.src("fm19_save_persons.json"), encoding="utf-8")).items():
+        if p.get("Psna") or p.get("Pcna"):
+            y, mo, d = map(int, p["Pdob"].split("-"))
+            fm19[int(pid) * MULT] = {"f": p.get("Pfna"), "s": p.get("Psna"), "c": p.get("Pcna"), "dob": (y, mo, d)}
+    print("reading the FM19 XML (created persons)...")
+    id19, created19, _, _ = scan_xml(DB.VALIDATION_XML)
+    for u in created19:
+        if id19.get(u, {}).get("dob"):
+            fm19[u] = id19[u]
+    print(f"FM19 persons with identity: {len(fm19):,} ({len(created19):,} created in the FM19 file)")
+
+    print("reading the FM23 XML...")
+    id23, created23, changed23, deleted23 = scan_xml(DB.MASTER)
+    base23 = {u for u in changed23 if u % MULT == 0}
+    print("reading the FM23 save (base persons)...")
+    alive_base = base_uids(DB.SAVE)
+    # uid targets: persons the FM23 file creates, or base persons alive in the FM23 base, not deleted by the file
+    alive = (created23 | alive_base) - deleted23
+    # name targets: identity from the FM23 XML only (the FM23 save's base records do not decode with the FM21
+    # identity layout: Ancelotti → garbage, 2026-12-06)
+    targets = {u: x for u, x in id23.items() if u in created23 and u not in deleted23
+               and x.get("dob") and (x.get("s") or x.get("c"))}
+    print(f"FM23: {len(alive):,} living persons, {len(targets):,} created ones with identity")
+
+    by_name, by_dob = collections.defaultdict(list), collections.defaultdict(list)
+    for u, x in targets.items():
+        by_dob[(norm(x.get("s") or x.get("c")), x["dob"])].append(u)
+        by_name[(norm(x.get("s") or x.get("c")), norm(x.get("f") or x.get("c")), x["dob"])].append(u)
+
+    match, stats, used = {}, collections.Counter(), collections.Counter()
+    for u, p in fm19.items():
+        sur = norm(p.get("s") or p.get("c"))
+        if u in alive:
+            t = id23.get(u, {})
+            tsur = norm(t.get("s") or t.get("c"))
+            if not tsur or not sur or tsur == sur:
+                match[u] = (u, "uid")
+                used[u] += 1
+                stats["uid"] += 1
+            else:
+                stats["uid, surname differs"] += 1
+            continue
+        dob = (p["dob"][0] + YEAR_SHIFT, p["dob"][1], p["dob"][2])
+        c = by_name.get((sur, norm(p.get("f") or p.get("c")), dob), [])
+        how = "name"
+        if len(c) != 1:
+            c, how = by_dob.get((sur, dob), []), "dob"
+        if len(c) == 1:
+            match[u] = (c[0], how)
+            used[c[0]] += 1
+            stats[how] += 1
+        else:
+            stats["no match" if not c else "ambiguous"] += 1
+    dup = {t for t, n in used.items() if n > 1}
+    out = {}
+    for u, (t, how) in match.items():
+        if t in dup:
+            stats["dropped: two FM19 persons → one FM23"] += 1
+            continue
+        out[str(t)] = {"fm19": str(u), "how": how}
+    path = DB.src("fm19_fm23_match.json")
+    json.dump(out, open(path, "w", encoding="utf-8"), indent=0)
+    print(dict(stats))
+    print(f"matched: {len(out):,} FM23 persons → {path}")
+    totti = out.get("3965281820113271952")
+    print("check Totti (FM23 3965281820113271952):", totti)
+
+
+if __name__ == "__main__":
+    main()

@@ -35,6 +35,13 @@ Findings 2026-12-06:
   97-99%; bravery / leadership 72% / 66% (open). 120,475 records = 27,110 live persons with identity + 89,995
   type-16 deleted stubs + 3,244 type 5; FM19-created persons (3,008, random uid) are not walked (data in the XML).
   Lookup tables (nation, club, person index) not resolved yet.
+- FM19 ↔ FM23 match (`fm19_match.py` → `output/2003/src/fm19_fm23_match.json`, 2026-12-06): 17,441 FM23
+  persons with an FM19 counterpart (uid 15,751; name + birth date +4 1,647; birth date + surname 43). Persons
+  the MadScientist edited: players 4,726 of 4,947 matched, non-players 516 of 633; the ~12,000 unmatched are
+  FM19-base persons he never touched (2018 staff with real birth dates). Totti FM19 12230 → FM23
+  3965281820113271952 (name rule). Italy file: 1,705 of 3,823 persons matched (the rest are later-port
+  creations: FM19 had only Serie A/B). The FM23 save's base records do NOT decode with the FM21 identity layout
+  (Ancelotti → garbage): uid matches rely on the uid + the person being in the FM23 base walk.
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by
