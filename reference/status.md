@@ -42,6 +42,17 @@ Findings 2026-12-06:
   3965281820113271952 (name rule). Italy file: 1,705 of 3,823 persons matched (the rest are later-port
   creations: FM19 had only Serie A/B). The FM23 save's base records do NOT decode with the FM21 identity layout
   (Ancelotti → garbage): uid matches rely on the uid + the person being in the FM23 base walk.
+- FM19 player history (fm19_save_reader, 2026-12-06): pl_hist rows carry real team / competition ids (no
+  table); blocks have no pointer from the person and are aligned by anchors (2003/04 club from the FM19 XML in the
+  last three rows + plausible age, LIS, equal gaps filled): 4,164 of 5,041 flagged persons get a block (Totti
+  Roma 1991-2002 = real career, Maldini, Buffon Parma → Juventus). FM19 contract: FM21 layout - 1 (team index
+  +44, wage +48: Totti 70,000 = the XML's Pcwg, marker 01 0b +52).
+- Lost-fields report (`fm19_lost_fields.py italy` → `output/2003/fm24/italy_fm19_lost_fields.md`, per person
+  `output/2003/src/italy_fm19_compare.json`), 1,705 matched persons: history lost for 252 created persons (Totti
+  12 rows → 0) + 538 base; hidden attributes (versatility, consistency, injury proneness, dirtiness, important
+  matches) lost for 100-211 created + ~290 base; weight 260 created; contract end 211, squad number 150, wage
+  53 lost / 211 differ; personality lost almost only for base persons (= FM24 value by the confirmed order).
+  WAITING: user's choice of what the FM24 layer recovers.
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by
