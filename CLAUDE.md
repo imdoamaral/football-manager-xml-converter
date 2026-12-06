@@ -15,6 +15,7 @@ fm21_save_reader.py      # person data (base + mod) from an FM21 save .fm → ou
 fm21_club_history.py     # club league + competition history from the FM21/FM24 saves → output/fm21/<country>_save_{club,comp}_history.json
 fm17_save_reader.py      # FM17 save → output/fm21/<country>_fm17.json (personality, relations, plans, achievements...)
 fm17_report.py           # output/fm24/<country>[_<club>]_fm17_changes.md: what the FM17 overlay changes, per person
+wonderkids_candidates.py # FM17 players (PA >= 140) absent from the FM21 retro save → output/fm24/wonderkids_candidates.md
 person_builder.py        # re-creates FM21-base persons under NEW ids from that JSON (FM21 patch format; test mode)
 output/fm21/, output/fm24/
 reference/
@@ -343,8 +344,17 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       list (name + real birth date) → user approves → created as new persons (NEW_ID_BASE) in the file of their
       2001 club's country (FM17 "trained in club" relation; else a club chosen by the user); PA = FM17 value
       (fixed, user); attributes = FM17 scaled down to a youth CA; personality etc. as the FM17 overlay. Other
-      FMs (03-04, 07-08, 12-13) only if FM17 is not enough. First count: ~20 per birth year with PA >= 160
-      (1986: Neuer, Lloris, Marchisio...; 1987: Higuaín, Benzema...).
+      FMs (03-04, 07-08, 12-13) only if FM17 is not enough. (The old "~20 per birth year with PA >= 160" was
+      FM17 alone, before the cross-check: Neuer, Lloris, Benzema, Messi, Piqué, Fàbregas are IN the retro DB.)
+      **Preliminary list 2026-12-06** (`python wonderkids_candidates.py` → `output/fm24/wonderkids_candidates.md`;
+      user widened it: ANY age, PA >= 140, source = the FM17 save, not the database): 696 candidates — 636 born
+      <= 30/06/1987 (111 aged 14 on 01/07/2001; 141 with PA >= 150, 26 >= 160: Marchisio, Keylor Navas, Lavezzi,
+      Koscielny, Handanović...) + 60 born in 1987's 2nd half (Pedro, Higuaín: user decides). The mod deletes
+      ~400,000 FM21 base persons (record type 16), so the absence is real. 11 rows "possível" (same surname +
+      year) are mostly false alarms - re-check only the approved ones. Barcelona youth missing from the retro DB
+      are below PA 140 (Víctor Vázquez 135, Oriol Riera 138). **Paused by the user 2026-12-06: the user marks the
+      approved players on the list (names or FM17 ids), then:** each approved player's 2001 club (FM17 "trained
+      in club" relation), CA-reduction rule for youth (open), birth-date convention (save real + 19), id range.
 - [ ] **CURRENT (user, 2026-12-05): "treinado no país" / "treinado no clube"** computed from the career history
       (real ages) instead of FM21's game-generated rows. Start with Roma, mainly Italian players (needed for
       national/continental squad registration). Only level "3 anos entre os 15 e os 21" (hgty 1) for both
