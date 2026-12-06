@@ -862,6 +862,12 @@ def plan_rebuild(path):
                 if _x.get("Pdob"):            # FM17 birth date (matched on the year only, e.g. Pelizzoli)
                     save[_u]["Pdob"] = _x["Pdob"]
         stats["fm17_persons"] = sum(1 for _x in save.values() if "fm17" in _x)
+    # current job in FM24 (fm24_save_reader.py → <country>_fm24_jobs.json): future-coach rule, most recent FM
+    _f24 = os.path.join(BASE_DIR, "output", "fm21", f"{TARGET}_fm24_jobs.json")
+    if os.path.exists(_f24):
+        for _u, _x in json.load(open(_f24, encoding="utf-8")).items():
+            if _u in save:
+                save[_u]["fm24"] = _x
     recs, deleted, created = {}, set(), set()
     for blob in stream_records(path):
         pm = PROP_RE.search(blob)
@@ -1100,7 +1106,7 @@ def _future_coach_props(p):
     group, pref = future_coach(p)
     if not group:
         return set()
-    f = p["fm17"]
+    f = p.get("fm17") or {}
     return {pref} | (({"Ptyp"} if p.get("rtype") != 3 else set()) | set(f.get("staff_ca") or {}) | set(f["staff"])
                      if group == "A" else set())
 
