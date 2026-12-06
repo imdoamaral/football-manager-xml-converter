@@ -74,6 +74,25 @@ Findings 2026-12-06:
   Pnph). History deletes of persons the layer clears dropped (6,451). Undated achievement deletes can still fail
   where FM24's row differs (Boca 2nd place) - would need FM24 rows (save). FM20-FM23 records with dated olvl
   not checked (no originals).
+- Saves renamed (2026-12-06, user): the "Israel Amaral - …" saves are FM24 (game_db version 3569 / "2430") →
+  `anexos-claude/FM24 - Ligas Jogáveis.fm`, `FM24 - Roma.fm`, `FM24 - Barcelona.fm`.
+- FM24 achievements (Ligas Jogáveis save, 2026-12-06, PARTIAL, scratch only): person_record_history_ls/dt as
+  FM17; ls = 'tad.' header, u32 block count at 12 (45,008), blocks [u32 n][n u32 offsets]; dt rows 42 bytes,
+  date (day 0-based, year) at dt[8+o], row = dt[8+o-18 : 8+o+24]: team index u32 at -15 (fm24_save_reader
+  team table → real ids: Inter 881 → 1135), competition index at -7, opponent at -4, type +4, placing +8.
+  NOT solved: person → rows. Blocks mix teams / years of different persons; no [u32 block][05] pointer in the
+  person record (statistical search over 9,964 players with a contract: no consistent position).
+  **DECISION (user 2026-12-06): option 2, LATER** - for FM23-base persons whose achievements the MadScientist
+  edits, the layer clears Pacl and rebuilds their achievements up to 2003/04 from the FM19 save (FM17 layout:
+  fm17_save_reader.achievement_rows + reference tables), like the history. FM24-only pre-2003 achievements are
+  lost (accepted by choosing option 2).
+- **CURRENT STATE / NEXT (2026-12-06):** `python fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml`
+  (288,982 records; `--club 1100` = Roma test file, `--layer-only`). User checks: Totti, Emerson, Samuel OK
+  except FM24-only achievements. Next steps, in order:
+  1. achievements from the FM19 save (option 2 above);
+  2. divisions FM23 → FM24 (rosters; first the user confirms in the FM23 editor the flagged ids 1301394,
+     1400403, 1301397) and 2023 history;
+  3. large-scale check through a save (user starts a game with the file and saves; we read the save).
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by
@@ -81,7 +100,8 @@ Findings 2026-12-06:
 - FM24 editor opens the FM23 .fmf (warning "base de dados antiga") and the FM19 .fmf: records unchanged, only
   header, nmcl → number_colour, FM19 kit colours red/blue swapped, 4 created-club refs renumbered. Dates NOT
   shifted: the porter shifted them in the XML text each year (2,595 of 2,666 persons +4 years FM19 → FM23 with
-  the FM19 record version kept). Plan: the FM23 .fmf opened in FM24 = base; our FM24 layer = separate XML.
+  the FM19 record version kept). (First plan "FM23 .fmf as base + separate layer XML" dropped: the user opens
+  XMLs over the default FM24 database → one file per country, port records + layer.)
 FM17 pass: left out of the first 2003/04 flow, done at the end (user, 2026-12-06). Add/replace rules
 for every overlay source: `reference/merge_rules.md`.
 Open: Pcti/Cdvi ownership in split pass 1 reads every layer (a last null keeps an earlier layer's value) -
