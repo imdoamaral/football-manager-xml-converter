@@ -390,6 +390,7 @@ def build_staff(b, p):
     vals = {k: (to20(v) if scale100 else max(1, v)) for k, v in raw.items()}
     vals.update({k: to20(v) for k, v in (p.get("staff_ca_shifted_1_100") or {}).items()})
     vals.update({k: to20(v) for k, v in (p.get("staff_non_ca_1_100") or {}).items()})
+    vals.update((p.get("fm17") or {}).get("staff") or {})     # FM17 replaces (user, 2026-12-05)
     for prop, v in vals.items():
         b.rec(prop, [f'<integer id="new_value" value="{v}"/>'])
 
