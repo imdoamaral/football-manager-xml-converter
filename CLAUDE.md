@@ -298,8 +298,14 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       decoded (contract, job byte +42; 10 = probably Director Desportivo, 64/44/36 unknown). The non-player
       HISTORY is not in the saves (non_pl_hist holds only in-game rows) - FM17 database only. Candidate list
       `output/fm24/italy_future_coaches.md` (A 77 born <= 1971 with a coaching job, B 153, C 61 other jobs,
-      D 237 no club job) waiting for the user. Player+non-player = Ptyp 3 (odvl 2) + ND* integers (odvl 0),
+      D 237 no club job). Player+non-player = Ptyp 3 (odvl 2) + ND* integers (odvl 0),
       sample anexos-claude/jogador_nao_jogador.xml. Guardiola is in the Spain file.
+      **Implemented 2026-12-05** (cut 1971 approved; `person_builder.future_coach` / `future_coach_records`):
+      A (77) Ptyp 3 + FM17 staff attributes + FM17 staff CA/PA + job preference 20; B (153) job preference 20;
+      C (58; codes 10 Director Desportivo, 64 Director do Futebol Jovem, 44 Chefe dos Olheiros, 12 physio)
+      job preference 20. Preference codes: 16 PPmn, 20 PPam, 2/54/48 PPco, 26 PPfc, 34 PPgk, 22 PPpc, 14/44
+      PPsc, 10 PPdf, 64 PPhy, 12 PPph; other preferences left as FM24 has them. Italy file 232,748 records.
+      FM21 staff records: offsets shifted by 3 x r[1] (fixed 2026-12-05: Ancelotti, Sarri, Terim...).
 - [ ] FUTURE (user, 2026-12-05): **missing wonderkids**. Players absent from the retro DB, born up to
       30/06/1987 (14+ at the 2001 start; 1988+ are under the minimum age), PA >= 160 in FM17 (list down to
       >= 150 for the user to choose). Operation: candidate list from the FM17 save vs the full FM21 save person

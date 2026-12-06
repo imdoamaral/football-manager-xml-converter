@@ -1095,6 +1095,16 @@ def _f17_staff(p):
     return (p.get("fm17") or {}).get("staff") or {} if p.get("rtype") == 1 else {}
 
 
+def _future_coach_props(p):
+    from person_builder import future_coach
+    group, pref = future_coach(p)
+    if not group:
+        return set()
+    f = p["fm17"]
+    return {pref} | (({"Ptyp"} if p.get("rtype") != 3 else set()) | set(f.get("staff_ca") or {}) | set(f["staff"])
+                     if group == "A" else set())
+
+
 def _fourcc(name):
     return str(int.from_bytes(name.encode("latin1"), "big"))
 
@@ -1105,7 +1115,7 @@ for _u, _p in SAVE.items():
     if not _f or int(_u) in REBUILD_RECS:
         continue
     _props = set(_f17_scalars(_f)) | set(_f.get("feet") or {}) | ({"Ppsq"} if _f.get("Ppsq") else set()) \
-        | ({"Pdob"} if _f.get("Pdob") else set()) | set(_f17_staff(_p))
+        | ({"Pdob"} if _f.get("Pdob") else set()) | set(_f17_staff(_p)) | _future_coach_props(_p)
     F17_REPLACED[int(_u)] = {_fourcc(x) for x in _props}
 
 
@@ -1127,6 +1137,10 @@ def fm17_created_records(uid):
         b.date("Pdob", f["Pdob"])
     for prop, v in _f17_staff(p).items():
         b.integer(prop, v, 0)
+    from person_builder import future_coach_records
+    _g = future_coach_records(b, p, already_staff_type=p.get("rtype") == 3)
+    if _g:
+        stats[f"future_coach_{_g}"] += 1
     have = set(p.get("preferred_moves") or [])
     for m in f.get("preferred_moves") or []:
         if m not in have:
