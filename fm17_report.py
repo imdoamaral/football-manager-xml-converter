@@ -30,7 +30,8 @@ JOBS = {1: "Jogador", 16: "Treinador", 20: "Treinador Adjunto", 2: "Preparador",
         26: "Preparador Físico", 34: "Treinador de Guarda-Redes", 48: "Treinador Equipa de Juniores", 14: "Olheiro",
         12: "Fisioterapeuta", 22: "Preparador de lances de bola parada"}
 # current FM17 club job (contract): career-plan codes + 10 / 64 / 44 (FM17 editor: Petrachi, Tarantino, Milanetto)
-JOBS.update({10: "Director Desportivo", 64: "Director do Futebol Jovem", 44: "Chefe dos Olheiros"})
+JOBS.update({10: "Director Desportivo", 64: "Director do Futebol Jovem", 44: "Chefe dos Olheiros",
+             58: "Analista de Recrutamento", 62: "Analista de Dados", 86: "Gestor de Empréstimos", 88: "Diretor Técnico"})
 COACHING_JOBS = {16, 20, 2, 54, 26, 34, 48, 22}
 STAFF = {"NDca": "Treino Ofensivo", "NDdf": "Treino Defensivo", "NDfi": "Treino Físico", "NDgs": "Treino GR (remates)",
          "NDgh": "Treino GR (mãos)", "NDgd": "Treino GR (distribuição)", "NDmn": "Treino Mental", "NDtc": "Treino Táctico",
@@ -77,31 +78,41 @@ def coaches(country, persons, f17, club_name, out_dir):
     path = os.path.join(out_dir, "fm24", f"{country}_fm17_coaches.md")
     open(path, "w", encoding="utf-8").write("\n".join(lines))
     print("written", path)
+    from person_builder import future_coach, current_job
+    f24_path = os.path.join(out_dir, "fm21", f"{country}_fm24_jobs.json")
+    f24 = json.load(open(f24_path, encoding="utf-8")) if os.path.exists(f24_path) else {}
     rows = []
-    for u, f in f17.items():
-        p = persons.get(u)
-        if not p or p.get("rtype") not in (2, 3) or not f.get("staff"):
+    for u, p in persons.items():
+        if p.get("rtype") not in (2, 3) or not (u in f17 or u in f24):
             continue
+        q = dict(p, fm17=f17.get(u) or {}, fm24=f24.get(u) or {})
+        group, _ = future_coach(q)
+        j = current_job(q)
+        if not group and not (f17.get(u) or {}).get("staff") and (f24.get(u) or {}).get("fm24_type") != 1:
+            continue                                   # still a player in FM17 and FM24
+        src = "FM24" if j is not None and j is q["fm24"] else "FM17"
         year = int(p["Pdob"][:4]) - 19     # real birth year (FM21 save dates are 19 years later)
-        rows.append((year, name(p), f.get("job"), club_name((p.get("contract") or {}).get("Ttea"))))
+        rows.append((year, name(p), j, club_name((p.get("contract") or {}).get("Ttea")), group, src))
     rows.sort(key=lambda r: (r[0], r[1]))
-    groups = [
-        ("A. Cargo técnico no FM17, nascidos até 1971 — jogador + não-jogador (atributos do FM17)",
-         [r for r in rows if r[2] and r[2]["job"] in COACHING_JOBS and r[0] <= 1971]),
-        ("B. Cargo técnico no FM17, nascidos depois de 1971 — só preferência de trabalho",
-         [r for r in rows if r[2] and r[2]["job"] in COACHING_JOBS and r[0] > 1971]),
-        ("C. Outro cargo no FM17 — preferência de trabalho do cargo",
-         [r for r in rows if r[2] and r[2]["job"] not in COACHING_JOBS])]
-    lines = [f"# Futuros treinadores — {country} (jogadores em 2001, não-jogadores no FM17)", "",
-             "Cargo atual no FM17 (contrato com clube, 2016/17). Ano = nascimento real. Corte de 1971 aprovado "
-             "(user, 2026-12-05).", ""]
-    for title, grp in groups:
-        lines += [f"## {title} ({len(grp)})", "", "| Pessoa | Nasc. | Clube 2001 | Cargo FM17 |", "|---|---|---|---|"]
+    groups = [("A. Cargo técnico, nascidos até 1971 — jogador + não-jogador (atributos do FM17)", "A"),
+              ("B. Cargo técnico (nascidos depois de 1971, ou sem atributos no FM17) — só preferência de trabalho", "B"),
+              ("C. Outro cargo — preferência de trabalho do cargo", "C")]
+    lines = [f"# Futuros treinadores — {country} (jogadores em 2001, não-jogadores no FM17 ou no FM24)", "",
+             "Cargo atual: FM24 (save 'Ligas Jogáveis') quando há, senão FM17. Ano = nascimento real. Corte de 1971 "
+             "aprovado (user, 2026-12-05).", ""]
+    for title, g in groups:
+        grp = [r for r in rows if r[4] == g]
+        lines += [f"## {title} ({len(grp)})", "", "| Pessoa | Nasc. | Clube 2001 | Cargo atual | Fonte |",
+                  "|---|---|---|---|---|"]
         lines += [f"| {r[1]} | {r[0]} | {r[3]} | {JOBS.get(r[2]['job'], 'cargo ' + str(r[2]['job']))} / "
-                  f"{club_name(r[2]['team'])} |" for r in grp]
+                  f"{club_name(r[2]['team'])} | {r[5]} |" for r in grp]
         lines.append("")
+    rows = [r for r in rows if not r[4]]
+    unknown = [r for r in rows if r[2]]
+    lines += [f"## Cargo ainda sem nome ({len(unknown)}) — nada gravado", "",
+              ", ".join(f"{r[1]} ({r[0]}, código {r[2]['job']} / {club_name(r[2]['team'])})" for r in unknown), ""]
     none = [r for r in rows if not r[2]]
-    lines += [f"## D. Sem cargo de clube no FM17 ({len(none)}) — nada por enquanto", "",
+    lines += [f"## D. Sem cargo de clube ({len(none)}) — nada por enquanto", "",
               ", ".join(f"{r[1]} ({r[0]})" for r in none), ""]
     path = os.path.join(out_dir, "fm24", f"{country}_future_coaches.md")
     open(path, "w", encoding="utf-8").write("\n".join(lines))

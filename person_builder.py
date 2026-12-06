@@ -403,20 +403,37 @@ def build_staff(b, p):
 # other preferences are left as FM24 has them.
 COACHING_JOBS = {16, 20, 2, 54, 26, 34, 48, 22}
 JOB_PREFERENCE = {16: "PPmn", 20: "PPam", 2: "PPco", 54: "PPco", 48: "PPco", 26: "PPfc", 34: "PPgk", 22: "PPpc",
-                  14: "PPsc", 44: "PPsc", 10: "PPdf", 64: "PPhy", 12: "PPph"}
+                  14: "PPsc", 44: "PPsc", 10: "PPdf", 64: "PPhy", 12: "PPph", 62: "PPda"}
+# FM24 jobs without a mapped preference (FM24 editor, user 2026-12-05): 58 Analista de Recrutamento, 86 Gestor
+# de Empréstimos, 88 Diretor Técnico (PPtd probably, not confirmed)
 FUTURE_COACH_CUT = 1971      # real birth year; the FM21 save dates are real + 19
 
 
+def current_job(p):
+    """Club job in the most recent FM that has one: FM24 save (fm24_save_reader.py), else FM17."""
+    f24 = p.get("fm24") or {}
+    if f24.get("job") in JOB_PREFERENCE:
+        return f24
+    j = (p.get("fm17") or {}).get("job")
+    return j if j and (p.get("fm17") or {}).get("staff") else None
+
+
 def future_coach(p):
-    """(group, job preference property) for a 2001 player who is a non-player in FM17, else (None, None)."""
+    """(group, job preference property) for a 2001 person with a club job as a non-player in FM17 / FM24.
+    Group A needs FM17's staff attributes; without them (job only in FM24: Pirlo) the person gets B / C."""
     f = p.get("fm17") or {}
-    j = f.get("job")
-    if p.get("rtype") not in (2, 3) or not f.get("staff") or not j or j["job"] not in JOB_PREFERENCE:
+    j = current_job(p)
+    if not j or j["job"] not in JOB_PREFERENCE:
+        return None, None
+    if p.get("rtype") == 1:         # 2001 non-player: job preference of the FM17 job (user, 2026-12-05)
+        return "S", JOB_PREFERENCE[j["job"]]
+    if p.get("rtype") not in (2, 3):
         return None, None
     if j["job"] not in COACHING_JOBS:
         return "C", JOB_PREFERENCE[j["job"]]
     born = int(str(p.get("Pdob"))[:4]) - 19
-    return ("A" if born <= FUTURE_COACH_CUT else "B"), JOB_PREFERENCE[j["job"]]
+    a = born <= FUTURE_COACH_CUT and f.get("staff")
+    return ("A" if a else "B"), JOB_PREFERENCE[j["job"]]
 
 
 def future_coach_records(b, p, already_staff_type=False):
@@ -424,7 +441,7 @@ def future_coach_records(b, p, already_staff_type=False):
     group, pref = future_coach(p)
     if not group:
         return None
-    f = p["fm17"]
+    f = p.get("fm17") or {}
     if group == "A":
         if not already_staff_type:
             b.integer("Ptyp", 3, 2)        # 2 player → 3 player / non-player (anexos-claude/jogador_nao_jogador.xml)
@@ -478,6 +495,7 @@ def build_person(uid, p):
         b.list_row("PElg", {"lang": x["lang"], "prof": x["proficiency"]})
     if not is_player:
         build_staff(b, p)
+        future_coach_records(b, p)
         return b.out
     for prop in ("Phes", "Pwes", "PCAB", "PPAB", "PnrI"):  # PnrI = nationality info (83 = declared for nation)
         if p.get(prop) is not None and not (prop == "PnrI" and p[prop] == 0):

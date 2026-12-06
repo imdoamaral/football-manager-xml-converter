@@ -306,6 +306,14 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       job preference 20. Preference codes: 16 PPmn, 20 PPam, 2/54/48 PPco, 26 PPfc, 34 PPgk, 22 PPpc, 14/44
       PPsc, 10 PPdf, 64 PPhy, 12 PPph; other preferences left as FM24 has them. Italy file 232,748 records.
       FM21 staff records: offsets shifted by 3 x r[1] (fixed 2026-12-05: Ancelotti, Sarri, Terim...).
+      Also 2026-12-05: 2001 non-players with an FM17 club job get that job preference 20 (group "S": Ancelotti
+      Treinador). **FM24 save as the most recent job source** (`fm24_save_reader.py "<Ligas Jogáveis.fm>"
+      <country>` → `<country>_fm24_jobs.json`; contract team +47, job +59; matched by uid only - FM24 records do
+      not hold the FM21 name ids, so mod-created persons are not matched): Pirlo (Sampdoria), Nesta (Reggiana)
+      → B. A still needs FM17 staff attributes. FM24 job codes (editor, user): 58 Analista de Recrutamento, 62 Analista
+      de Dados (→ PPda), 86 Gestor de Empréstimos, 88 Diretor Técnico (PPtd? to confirm; 58/86 no preference). Italy: A 80, B 217, C 86, D 361; file 232,987 records.
+      Not in any save for 2001 non-players (game drops them): caps, player history, non-player history -
+      only the databases (FM17 people_db.dat). Maldini: no career plan in FM17 (user checked).
 - [ ] FUTURE (user, 2026-12-05): **missing wonderkids**. Players absent from the retro DB, born up to
       30/06/1987 (14+ at the 2001 start; 1988+ are under the minimum age), PA >= 160 in FM17 (list down to
       >= 150 for the user to choose). Operation: candidate list from the FM17 save vs the full FM21 save person
