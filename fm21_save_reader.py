@@ -480,7 +480,13 @@ def decode(r, names, tables):
         caps = find_caps(r)
         if caps:
             out["international"] = caps
-    elif r[0] == 1 and len(r) > 12:
+    elif r[0] == 1 and len(r) > 12 and r[1] != 255:
+        # r[1] = number of 3-byte entries ([02][u16]) before the reputations: every staff offset moves by
+        # 3 x r[1] (Ancelotti 1, Sarri 4; ~515 staff in the save). Checked on the patch values of those staff:
+        # Ncra / Npta / raw attributes 22/22 right with the shift, 0/22 without (before 2026-12-05 they were
+        # read unshifted: Ancelotti CA 34, GK coaching 18, physio 19)
+        sh = 3 * r[1]
+        r = r[:3] + r[3 + sh:]
         out.update(
             Nhmr=struct.unpack_from("<H", r, 3)[0] / 50, Ncrr=struct.unpack_from("<H", r, 5)[0] / 50,
             Nwrr=struct.unpack_from("<H", r, 7)[0] / 50, Ncra=r[9], Npta=r[11],

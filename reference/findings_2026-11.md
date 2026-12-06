@@ -786,3 +786,14 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   0 = none: Cassano 00 00 00 00 14 00 00 01 ... = scout 20, chairman 1; Totti flag 00 = editor defaults).
   Also pl_hist_dt.dat (player history) and non_pl_hist_*.dat. Candidate source replacing the save (user to
   decide, 2026-12-05).
+
+## FM21 save: staff record shift (2026-12-05)
+- Type-1 records have `r[1]` = number of 3-byte entries (`[02][u16]`) between `r[2]` and the reputations; every
+  staff offset (Nhmr 3 … NDgd 61) moves by 3 × r[1]. Before the fix those staff were read unshifted (Ancelotti
+  CA 34 / PA 27, GK coaching 18, physio 19; Sarri CA 2). Patch values of the shifted staff: 22/22 right with
+  the shift, 0/22 without. Italy: 11 staff fixed (Ancelotti, Sarri, Mazzarri, Terim, Donadoni, Alessio, Tesser,
+  Maran, Cavasin...), Spain: 1 (Seirul.lo). r[1] = 255 (Stroppa): not decoded. FM17 staff records have no
+  such block (fixed layout, 99.8% valid).
+- Ancelotti's FM21 tactical-style values equal FM17's (Jogo Directo 6, Comprar 9, Profundidade 10, Dinâmica 14,
+  Flexibilidade 13, Rotatividade 14, Ritmo 18, Largura 10): confirms the FM17 staff mapping (FM21 offset + 5).
+- NDde is stored raw (1-20) for some staff (Ancelotti 12) and x5 for others (Zoff 100): still read as x5.
