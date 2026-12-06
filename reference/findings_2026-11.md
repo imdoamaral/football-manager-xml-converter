@@ -764,7 +764,8 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
 - Job preferences, FM24 properties (sample anexos-claude/fm24_preferencias_trabalho.xml, `<integer>` new value +
   `<integer>` odvl): PPmn Treinador, PPam Adjunto, PPco Preparador, PPfc Prep. físico, PPgk GR, PPpc bola parada,
   PPhy Director do futebol jovem, PPdf Director desportivo, PPtd, PPsc Olheiro, PPda Analista de dados, PPpd,
-  PPph Fisioterapeuta, PPss Cientista desportivo, PPch Presidente (PPtd / PPpd names to confirm).
+  PPph Fisioterapeuta, PPss Cientista desportivo, PPch Presidente; PPtd = Director Técnico, PPpd = Gestor
+  de Empréstimos, PPda = Analista de Dados Chefe (FM24 editor screen, 2026-12-05).
   FM17 SAVE values are not the database ones: Totti editor 10 10 10 1 1 10 10 1 1 5 5 1, save
   20 20 20 1 1 1 1 1 5 5 1 1 (the game recalculates them) → not used from the save.
 - Career-plan job codes: Antonioli 34 = "Treinador de Guarda-Redes" (FM17 editor), Cassano 01 + 0e = Jogador +

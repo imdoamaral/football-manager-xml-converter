@@ -311,7 +311,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       <country>` → `<country>_fm24_jobs.json`; contract team +47, job +59; matched by uid only - FM24 records do
       not hold the FM21 name ids, so mod-created persons are not matched): Pirlo (Sampdoria), Nesta (Reggiana)
       → B. A still needs FM17 staff attributes. FM24 job codes (editor, user): 58 Analista de Recrutamento, 62 Analista
-      de Dados (→ PPda), 86 Gestor de Empréstimos, 88 Diretor Técnico (PPtd? to confirm; 58/86 no preference). Italy: A 80, B 217, C 86, D 361; file 232,987 records.
+      de Desempenho Profissional, 86 Gestor de Empréstimos (→ PPpd), 88 Diretor Técnico (→ PPtd); 58/62
+      have no preference (editor: PPda = Analista de Dados Chefe). Italy: A 80, B 217, C 86, D 361; file 232,987 records.
       Not in any save for 2001 non-players (game drops them): caps, player history, non-player history -
       only the databases (FM17 people_db.dat). Maldini: no career plan in FM17 (user checked).
 - [ ] FUTURE (user, 2026-12-05): **missing wonderkids**. Players absent from the retro DB, born up to

@@ -12,7 +12,7 @@ non-player records (type 1) have the same block of 3 x r[1] bytes before the rep
 [end date][start date] ... [u32 team index +47] ... [u8 job +59] (Sarri Lazio, Gasperini Atalanta,
 Ancelotti Real Madrid, Pirlo Sampdoria: job 16). Team table: the [index][id][id] table where Sarri's index
 is Lazio 1140 and Gasperini's Atalanta 1106. Job codes as FM17 (16 Treinador, 34 Treinador de GR, 10 Director
-Desportivo...); FM24 editor (user): 58 Analista de Recrutamento, 62 Analista de Dados, 86 Gestor de
+Desportivo...); FM24 editor (user): 58 Analista de Recrutamento, 62 Analista de Desempenho Profissional, 86 Gestor de
 Empréstimos, 88 Diretor Técnico.
 Matching: by uid (FM24 base persons keep the FM21 id; retro ids 2,000,040,000-2,000,070,000 via the
 converter's formula / ID_OVERRIDE). The FM24 record does not hold the name ids like FM21 (identity not
