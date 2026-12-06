@@ -353,6 +353,9 @@ def decode_all(b, ls, dt):
             staff.update({k: max(1, min(20, round(r[o] / 5))) for k, o in FM17_STAFF_X5.items()})
             if all(1 <= v <= 20 for v in staff.values()):
                 player["staff"] = staff
+                ca, pa = struct.unpack_from("<HH", r, 15)    # staff CA / PA (Ancelotti 179 / 180, editor)
+                if 0 < ca <= 200 and 0 < pa <= 200:
+                    player["staff_ca"] = {"Ncra": ca, "Npta": pa}
             job = staff_job(r, p, teams)
             if job:
                 player["job"] = job

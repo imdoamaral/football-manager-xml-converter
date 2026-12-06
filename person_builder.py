@@ -395,6 +395,47 @@ def build_staff(b, p):
         b.rec(prop, [f'<integer id="new_value" value="{v}"/>'])
 
 
+# ── future coaches (user, 2026-12-05) ──────────────────────────────────────────────────────────────
+# 2001 players who are non-players in FM17 with a club job (contract, fm17_save_reader.staff_job):
+#   A coaching job, born up to 1971 → player + non-player (Ptyp 3) with FM17's staff attributes and CA/PA
+#   B coaching job, born after 1971 → job preference only;  C other job → job preference of that job
+# Job preference = 20 for the FM17 job (FM24 PP* codes: anexos-claude/fm24_preferencias_trabalho.xml); the
+# other preferences are left as FM24 has them.
+COACHING_JOBS = {16, 20, 2, 54, 26, 34, 48, 22}
+JOB_PREFERENCE = {16: "PPmn", 20: "PPam", 2: "PPco", 54: "PPco", 48: "PPco", 26: "PPfc", 34: "PPgk", 22: "PPpc",
+                  14: "PPsc", 44: "PPsc", 10: "PPdf", 64: "PPhy", 12: "PPph"}
+FUTURE_COACH_CUT = 1971      # real birth year; the FM21 save dates are real + 19
+
+
+def future_coach(p):
+    """(group, job preference property) for a 2001 player who is a non-player in FM17, else (None, None)."""
+    f = p.get("fm17") or {}
+    j = f.get("job")
+    if p.get("rtype") not in (2, 3) or not f.get("staff") or not j or j["job"] not in JOB_PREFERENCE:
+        return None, None
+    if j["job"] not in COACHING_JOBS:
+        return "C", JOB_PREFERENCE[j["job"]]
+    born = int(str(p.get("Pdob"))[:4]) - 19
+    return ("A" if born <= FUTURE_COACH_CUT else "B"), JOB_PREFERENCE[j["job"]]
+
+
+def future_coach_records(b, p, already_staff_type=False):
+    """Records of the future-coach rule for builder `b` (re-created and mod-created persons alike)."""
+    group, pref = future_coach(p)
+    if not group:
+        return None
+    f = p["fm17"]
+    if group == "A":
+        if not already_staff_type:
+            b.integer("Ptyp", 3, 2)        # 2 player → 3 player / non-player (anexos-claude/jogador_nao_jogador.xml)
+        for prop, v in (f.get("staff_ca") or {}).items():
+            b.integer(prop, v, 0)
+        for prop, v in f["staff"].items():
+            b.integer(prop, v, 0)
+    b.integer(pref, 20, 0)
+    return group
+
+
 def build_person(uid, p):
     """FM21-format records creating person `p` (one entry of <country>_save_persons.json) as `uid`."""
     b = Builder(uid)
@@ -482,6 +523,7 @@ def build_person(uid, p):
     rows = (p.get("history") or {}).get("rows") or []
     for row in rows:  # save order; yror as stored (0 alone, 1, 2... for several rows in a year)
         b.history_row(row, row.get("order", 0))
+    future_coach_records(b, p, already_staff_type=p.get("rtype") == 3)
     return b.out
 
 
