@@ -282,6 +282,10 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       always the most recent FM - Cassano / Inter 100 → 75): a set on the existing row. FM17 disliked club = the
       person's 2001 club → row left out (user: Cassano / Roma; Roma run: Antonioli, Cassano, Lassissi, Siviglia). Match on surname + name + birth YEAR when the date differs → FM17's date is written
       (user: Pelizzoli 18/01 → 18/11/1980; also Emanuele Mancini 09/02 → 26/08/1983).
+      **Three FM17 saves since 2026-12-05** (most recent first, `"a.fm;b.fm;c.fm"`): 17.3.0, 17.0.0 with all
+      playable leagues (Maldini: director at Miami FC, absent from saves without the US league), 17.0.0 (Di Natale,
+      removed by the 17.3 update). Table indices differ per save: found by decoding Totti. Italy: 1,010 of 1,837
+      alive persons matched, file 229,326 records. Person walk fixed ([i][-1][-1] false trailers).
       Persons not in FM17 (retired by 2016: Batistuta, Aldair, Cafu, Tommasi, Candela...): **FM 2007-08 as the
       next reference** (user, 2026-12-05; save format not decoded yet).
 - [ ] FUTURE (user, 2026-12-05): **missing wonderkids**. Players absent from the retro DB, born up to

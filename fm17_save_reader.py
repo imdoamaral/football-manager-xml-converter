@@ -4,7 +4,7 @@ Person data from an FM17 save (user's choice, 2026-12-05: FM17 holds most retro 
 definitive state) for the persons of a country file: personality, favourite / disliked persons and clubs.
 Format notes: reference/findings_2026-11.md, "FM17 save format".
 
-Usage: python fm17_save_reader.py "<FM17 save .fm>" <country> [--uids uid1,uid2,...]
+Usage: python fm17_save_reader.py "<FM17 save .fm>[;<older save .fm>...]" <country> [--uids uid1,uid2,...]
     reads  output/fm21/<country>_save_persons.json (FM21 persons: identity used for the match)
     writes output/fm21/<country>_fm17.json  {FM21 uid: {"fm17_id", "personality", "relations"}}
 
@@ -179,7 +179,7 @@ def walk_persons(b, names):
             if k < 0:
                 return None
             lo, hi = struct.unpack_from("<II", b, k + 4)
-            if lo == hi:
+            if lo == hi and 0 < lo < 0xFFFFFFFF:   # [i][-1][-1] occurs inside records (it hid Maldini)
                 return k
 
     anchors = []
@@ -197,9 +197,10 @@ def walk_persons(b, names):
             anchors.append(anchor)
     if not anchors:
         sys.exit("no person trailer found")
-    # a walk can take a false trailer (bytes [i][x][x] inside a record) and give a few records wrong bounds:
-    # walk from several anchors and keep, per person, bounds whose identity decodes (Panucci was lost)
-    out = {}
+    # each anchor gives a chain of trailers; anchors can sit in other tables with the same [index][id][id] shape
+    # (Maldini 45 in 17.0.0 → "Fey"): the longest chain is the person table, the others only fill its gaps
+    # when they share at least one trailer position with it
+    chains = []
     for anchor in anchors:
         tr = {anchor[0]: anchor[1]}
         for fwd in (False, True):
@@ -210,30 +211,81 @@ def walk_persons(b, names):
                     break
                 i += 1 if fwd else -1
                 tr[i] = pos = k
-        for i in sorted(tr):
-            if i - 1 in tr:
-                pid = struct.unpack_from("<I", b, tr[i] + 4)[0]
-                cand = (tr[i - 1] + 12, tr[i], i)
-                if pid not in out or (not R.locate_identity(b[out[pid][0]:out[pid][1]], *names)
-                                      and R.locate_identity(b[cand[0]:cand[1]], *names)):
-                    out[pid] = cand
+        chains.append(tr)
+    chains.sort(key=len, reverse=True)
+    main_tr = dict(chains[0])
+    for tr in chains[1:]:
+        if any(main_tr.get(i) == pos for i, pos in tr.items()):
+            for i, pos in tr.items():
+                main_tr.setdefault(i, pos)
+    out = {}
+    for i in sorted(main_tr):
+        if i - 1 in main_tr:
+            out[struct.unpack_from("<I", b, main_tr[i] + 4)[0]] = (main_tr[i - 1] + 12, main_tr[i], i)
     return out
+
+
+def _table_candidates(b, entity_id, limit=60):
+    """Positions of [index][id][id] entries for `entity_id` (index < 200,000)."""
+    pat, out, k = struct.pack("<II", entity_id, entity_id), [], -1
+    while len(out) < limit:
+        k = b.find(pat, k + 1)
+        if k < 0:
+            break
+        if k >= 4 and struct.unpack_from("<I", b, k - 4)[0] < 200_000:
+            out.append(k - 4)
+    return out
+
+
+def reference_tables(b, recs, names, ls, dt, sizes):
+    """Club, team and competition tables ({index: id}). The indices differ between saves (17.3.0: Roma club 777,
+    team 954; 17.0.0 other values), so each table is the candidate that decodes Totti (FM17 id 12230) right:
+    favourite club 100 = Roma 1100 (club table), senior debut row = Roma v Brescia 1113 (team table) in Serie A
+    32 (competition table)."""
+    s, e, _ = recs[12230]
+    r = b[s:e]
+    p = R.locate_identity(r, *names)[0]
+    fav = [struct.unpack_from("<I", r, p + 25 + 12 * j)[0] for j in range(r[p + 24])
+           if r[p + 25 + 12 * j + 6:p + 25 + 12 * j + 9] == bytes([1, 3, 100])]
+    clubs = next((t for t in (R.walk_index_table(b, c) for c in _table_candidates(b, 1100))
+                  if any(t.get(x) == 1100 for x in fav)), {})
+    debut = None
+    for m in ACH_BLOCK_RE.finditer(r, max(0, p - 450), p):
+        v = struct.unpack("<I", m.group(1))[0]
+        if 0 < v < len(sizes) and sizes[v]:
+            k = 17
+            for _ in range(v):
+                k += 4 + 4 * struct.unpack_from("<I", ls, k)[0]
+            for off in struct.unpack_from(f"<{sizes[v]}I", ls, k + 4):
+                kind, team, opp, comp = struct.unpack_from("<H4xxIxI4xH", dt, off + 3)
+                if kind == 0x7A and dt[off + 35] == 0 and opp != 0xFFFFFFFF:
+                    debut = (team, opp, comp)
+                    break
+        if debut:
+            break
+    teams = next((t for t in (R.walk_index_table(b, c) for c in _table_candidates(b, 1100))
+                  if debut and t.get(debut[0]) == 1100 and t.get(debut[1]) == 1113), {})
+    comps = {}
+    for c in _table_candidates(b, 32):
+        t = walk_trailer_table(b, struct.unpack_from("<I", b, c)[0], c)
+        if debut and t.get(debut[2]) == 32:
+            comps = t
+            break
+    if not (clubs and teams and comps):
+        print(f"  reference tables: clubs {len(clubs):,}, teams {len(teams):,}, competitions {len(comps):,} "
+              f"(an empty one = Totti not decoded as expected: relations / achievements of this save skipped)")
+    return clubs, teams, comps
 
 
 def decode_all(b, ls, dt):
     names = R.find_name_tables(b)
     recs = walk_persons(b, names)
     index_to_id = {i: pid for pid, (_, _, i) in recs.items()}
-    roma = b.find(struct.pack("<II", 1100, 1100))   # club table entry [777][1100][1100] (first one)
-    clubs = R.walk_index_table(b, roma - 4)
-    # team table (Ttea): anchored on Roma's team entry [954][1100][1100]; competitions on Serie A [22][32][32]
-    teams = R.walk_index_table(b, b.find(struct.pack("<III", 954, 1100, 1100)))
-    serie_a = b.find(struct.pack("<III", 22, 32, 32))
-    comps = walk_trailer_table(b, 22, serie_a)
     sizes, k = [], 17
     for _ in range(struct.unpack_from("<I", ls, 13)[0]):
         sizes.append(struct.unpack_from("<I", ls, k)[0])
         k += 4 + 4 * sizes[-1]
+    clubs, teams, comps = reference_tables(b, recs, names, ls, dt, sizes)
     ach_cands = {}
     people = {}
     for pid, (s, e, _) in recs.items():
@@ -337,14 +389,20 @@ def matcher(people):
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
-    save_path, country = sys.argv[1], sys.argv[2].lower()
+    # several saves, most recent version first (user, 2026-12-05: 17.3.0, then 17.0.0 for persons the 17.3
+    # update removed - Di Natale): "save1.fm;save2.fm"
+    save_paths, country = sys.argv[1].split(";"), sys.argv[2].lower()
     only = set(sys.argv[sys.argv.index("--uids") + 1].split(",")) if "--uids" in sys.argv else None
     persons = json.load(open(os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_persons.json"),
                              encoding="utf-8"))
     print("reading the FM17 save...")
-    people = decode_all(load_file(save_path, "game_db.dat"), load_file(save_path, "person_record_history_ls.dat"),
-                        load_file(save_path, "person_record_history_dt.cmt"))
-    print(f"FM17 persons decoded: {len(people):,}")
+    people = {}
+    for save_path in save_paths:
+        got = decode_all(load_file(save_path, "game_db.dat"), load_file(save_path, "person_record_history_ls.dat"),
+                         load_file(save_path, "person_record_history_dt.cmt"))
+        new = {pid: q for pid, q in got.items() if pid not in people}
+        people.update(new)
+        print(f"FM17 persons decoded from {os.path.basename(save_path)}: {len(got):,} ({len(new):,} new)")
     match = matcher(people)
     # FM17 id → FM21 uid for every FM21 person we know (relation targets)
     fm21_of = {}
