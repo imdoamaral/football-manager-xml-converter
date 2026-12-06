@@ -267,10 +267,11 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       (added; person targets only when the FM17 person is one of our FM21 persons), career plans (only the
       "wants to be / player / club" layout decoded), achievements up to 2000/01 (types 1, 2, 51, 53; year only),
       preferred number Ppsq, feet and positions (REPLACE, user: for everyone; CA effect noted, nothing done),
-      preferred moves (added; bit 49 = bicycle kick: FM24 has it, code unknown - editor sample needed). Totti test in the FM24 editor OK
+      preferred moves (added; same bits as FM21 - bit 49 is a flag no editor shows, NOT the bicycle kick:
+      fixed 2026-12-06 after Buffon got "Tenta Pontapés de Bicicleta"; bicycle kick PMok = bit 23). Totti test in the FM24 editor OK
       (2026-12-05; favourite-person errors only because the isolated file lacks the re-created persons).
       Persons without an FM17 match or without a field: nothing written (user). Pending: run for all of Italy,
-      Guardiola (player/staff), second nationality (Camoranesi), bicycle-kick code. Career history stays as in the mod (user, 2026-12-05; FM17 has Totti 1991/1992 and the mod lacks 1999/00).
+      Guardiola (player/staff), second nationality (Camoranesi). Career history stays as in the mod (user, 2026-12-05; FM17 has Totti 1991/1992 and the mod lacks 1999/00).
       Roma run done 2026-12-05 (21 of 44 matched; editor test OK). **All Italy 2026-12-05**: 876 of 4,865
       persons matched (729 players, 147 non-players; 1,037 achievements, 2,424 relation rows, 11 career plans,
       47 birth dates from FM17 by the year rule - to spot-check), Italy file 227,150 records, report
@@ -282,10 +283,11 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       always the most recent FM - Cassano / Inter 100 → 75): a set on the existing row. FM17 disliked club = the
       person's 2001 club → row left out (user: Cassano / Roma; Roma run: Antonioli, Cassano, Lassissi, Siviglia). Match on surname + name + birth YEAR when the date differs → FM17's date is written
       (user: Pelizzoli 18/01 → 18/11/1980; also Emanuele Mancini 09/02 → 26/08/1983).
-      **Three FM17 saves since 2026-12-05** (most recent first, `"a.fm;b.fm;c.fm"`): 17.3.0, 17.0.0 with all
-      playable leagues (Maldini: director at Miami FC, absent from saves without the US league), 17.0.0 (Di Natale,
-      removed by the 17.3 update). Table indices differ per save: found by decoding Totti. Italy: 1,010 of 1,837
-      alive persons matched, file 229,326 records. Person walk fixed ([i][-1][-1] false trailers).
+      **ONE FM17 save since 2026-12-06 (user):** `anexos-claude/Sem Título - Football Manager 17.0.0 (todas as
+      ligas) v2.fm` - 17.0.0 with all playable leagues (Maldini at Miami FC, Di Natale still there) and the
+      name fix (the earlier version had swapped / fake names). The other FM17 saves were deleted; the reader
+      still accepts `"a.fm;b.fm"` but three big saves cost too much for little gain. Table indices differ per
+      save: found by decoding Totti. Italy with v2: 984 persons matched, file 232,539 records. Person walk fixed ([i][-1][-1] false trailers).
       Persons not in FM17 (retired by 2016: Batistuta, Aldair, Cafu, Tommasi, Candela...): **FM 2007-08 as the
       next reference** (user, 2026-12-05; save format not decoded yet).
 - [ ] **NEXT (user, 2026-12-05): coaches from FM17** - scope = persons of the country file. 2001 non-players
