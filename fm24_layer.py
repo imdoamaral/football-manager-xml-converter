@@ -4,10 +4,15 @@ The FM24 layer of the 2003/04 retro database: what the "port 5" adds on top of t
 the FM24 editor (the base: its records load unchanged, 2026-12-06). One XML per country, loaded AFTER the base
 file (last record wins).
 
-Usage: python fm24_layer.py <country>        (FM_DB=2003)
+Usage: python fm24_layer.py <country> [--club <team id>]        (FM_DB=2003)
+    --club: a small TEST file instead (e.g. 1100 Roma): the country file's records of the persons whose
+    current club (last Pcti) is that team, their creation (ADDR) records, then their layer records - one XML
+    to open over the default FM24 database (the layer alone fails there: the port's created persons do not
+    exist without the port's records, user 2026-12-06), small enough to read the "Sucesso" column
     reads  output/2003/src/<country>.xml (split), <country>_fm19_compare.json (fm19_lost_fields.py),
            fm19_save_persons.json (fm19_save_reader.py), the FM19 XML
-    writes output/2003/fm24/<country>_layer_fm24.xml
+    writes output/2003/fm24/<country>_fm24_final.xml: the country file's port records (history in the FM24
+           row form) + the layer, one XML to open over the default FM24 database; --layer-only: the layer alone
 
 Contents (user, 2026-12-06):
   1. dates +1 year: FM23 starts in 2022, FM24 in 2023; every person date the port sets (last record of each
@@ -92,9 +97,10 @@ def from_template(tpl, uid, value):
 
 
 def to_fm24(rec):
-    """FM21-form record (person_builder) → FM24 form: version, entity refs (<large> + DBID in the new value,
-    <large> alone inside olvl / odvl), trib after onln in history olvl (rules of convert_to_fm24.py)."""
+    """Person record (person_builder output, or a port layer's record) → FM24 form: version, entity refs
+    (<large> + DBID in the new value, <large> alone inside olvl / odvl), history olvl in the FM24 row form."""
     out, inside_old = [], 0
+    hist = 'id="onln"' in rec
     for line in rec.split("\n"):
         s = line.strip()
         if s in ('<record id="olvl">', '<record id="odvl">'):
@@ -103,6 +109,14 @@ def to_fm24(rec):
             inside_old += 1
         elif inside_old and s == "</record>":
             inside_old -= 1
+            if inside_old == 0 and hist and not any('id="join"' in x for x in out[-16:]):
+                ind = re.match(r"(\t*)", line).group(1) + "\t"
+                out.append(f'{ind}<date id="join" day="1" month="1" year="1900" time="0"/>')
+                out.append(f'{ind}<date id="leaving" day="1" month="1" year="1900" time="0"/>')
+        if inside_old and s.startswith('<unsigned id="id"'):
+            continue                     # FM23-editor column ids inside the old value: not in the FM24 form
+        if inside_old and s.startswith('<string id="hsfl"'):
+            line = re.match(r"(\t*)", line).group(1) + '<integer id="hsfl" value="0"/>'
         m = re.match(r'(\t*)<integer id="(' + "|".join(REF_FIELDS) + r')" value="(\d+)"/>$', line)
         if m:
             ind, field, v = m.group(1), m.group(2), int(m.group(3))
@@ -111,9 +125,28 @@ def to_fm24(rec):
                 out.append(f'{ind}<integer id="DBID" value="{v}"/>')
             continue
         out.append(line)
-        if inside_old and re.match(r'\t*<boolean id="onln"', line):
+        if inside_old and s.startswith('<boolean id="onln"') and 'id="trib"' not in rec:
             out.append(re.match(r"(\t*)", line).group(1) + '<boolean id="trib" value="false"/>')
     return re.sub(r'(<integer id="version" value=")\d+', r"\g<1>" + FM24_VERSION, "\n".join(out))
+
+
+PLHS_ID, CLHS_ID, PACL_ID = "1349281907", "1131178099", "1348559724"
+
+
+def port_history_to_fm24(rec):
+    """A port history record (Plhs, FM19-FM23 layers) → the FM24 row form. The FM24 row has columns the old
+    layers lack (FM19: no trib / join / leaving; FM20-FM23: no trib, hsfl a string), so an old olvl names no
+    row and the set fails (Emerson 2002042204, Roma test 2026-12-06: every "Entrada editada" Não, rows left at
+    1900). Rebuilt in the form verified in the 2001/02 imports (to_fm24)."""
+    m = re.search(r'<unsigned id="property" value="(\d+)"/>', rec)
+    if not m or m.group(1) not in (PLHS_ID, CLHS_ID, PACL_ID):
+        return rec
+    if m.group(1) != PLHS_ID:
+        # FM24 club league history / achievements: year <integer> (FM19-FM23 <unsigned>, rule of the
+        # 2001/02 imports); achievement place <integer> (FM24 editor samples; FM19 wrote a string)
+        rec = re.sub(r'<unsigned id="year" value="', '<integer id="year" value="', rec)
+        rec = re.sub(r'<string id="plac" value="(\d+)"/>', r'<integer id="plac" value="\1"/>', rec)
+    return to_fm24(rec)
 
 
 def clear_record(uid, prop):
@@ -233,7 +266,35 @@ def main():
         stats["history persons"] += 1
         stats["history rows"] += len(rows)
 
-    path = DB.out(f"{country}_layer_fm24.xml")
+    path = DB.out(f"{country}_fm24_final.xml")
+    if "--layer-only" in sys.argv:
+        path = DB.out(f"{country}_layer_fm24.xml")
+    elif "--club" not in sys.argv:
+        # the single file (user 2026-12-06: XMLs are opened over the default FM24 database, no .fmf first):
+        # the country file's port records, history in the FM24 row form, then the layer (last record wins)
+        base = [port_history_to_fm24(r.rstrip(chr(10))) for r in H.records(country_xml)]
+        stats["port records"] = len(base)
+        stats["port history records → FM24 form"] = sum(1 for r in base if PLHS_ID in r[:300])
+        out = base + out
+    if "--club" in sys.argv:
+        club = int(sys.argv[sys.argv.index("--club") + 1])
+        squad = set()
+        for (u, prop), r in last.items():
+            if prop == "Pcti" and u not in deleted:
+                m = re.search(r'<record id="new_value">.*?<(integer|large) id="Ttea" value="(\d+)"', r, re.S)
+                if m and (int(m.group(2)) if m.group(1) == "integer" else int(m.group(2)) // MULT) == club:
+                    squad.add(u)
+        base = []
+        for r in H.records(country_xml):
+            uids = [int(x) for x in re.findall(r'<large id="db_unique_id" value="(\d+)"', r)]
+            if uids and uids[-1] in squad and ('<integer id="database_table_type" value="1"/>' in r[:120]
+                                                or 'value="1094992978"' in r):
+                base.append(port_history_to_fm24(r.rstrip("\n")))
+        layer = [r for r in out if int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) in squad]
+        out = base + layer
+        path = DB.out(f"{country}_{club}_test_fm24.xml")
+        print(f"test file: {len(squad)} persons at club {club}, {len(base):,} port records + "
+              f"{len(layer):,} layer records")
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
         for r in out:
