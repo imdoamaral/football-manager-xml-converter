@@ -22,6 +22,7 @@ decoded), so mod-created persons (random uid) are NOT matched.
 import ast
 import json
 import os
+import db_profile as DB
 import re
 import struct
 import sys
@@ -93,7 +94,7 @@ def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     save_path, country = sys.argv[1], sys.argv[2].lower()
-    persons = json.load(open(os.path.join(BASE_DIR, "output", "fm21", f"{country}_save_persons.json"),
+    persons = json.load(open(DB.src(f"{country}_save_persons.json"),
                              encoding="utf-8"))
     b = R.load_game_db(save_path)
     rec = R.walk_person_records(b, ANCHOR)
@@ -116,7 +117,7 @@ def main():
                 x.update(j)
                 stats["with job"] += 1
         out[u] = x
-    path = os.path.join(BASE_DIR, "output", "fm21", f"{country}_fm24_jobs.json")
+    path = DB.src(f"{country}_fm24_jobs.json")
     json.dump(out, open(path, "w", encoding="utf-8"), indent=0)
     print(f"FM24 persons: {len(rec):,} | {stats} → {path}")
 

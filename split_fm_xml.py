@@ -11,14 +11,13 @@ Output: output/fm21/<country>.xml
 
 import re
 import os
+import db_profile as DB
 import sys
 import random
 
 BASE_DIR   = os.path.dirname(os.path.abspath(__file__))
-filepath   = os.path.join(BASE_DIR, "The 2001 02 DB MASTER.xml")
-if not os.path.exists(filepath):
-    filepath = os.path.join(BASE_DIR, "anexos-claude", "The 2001 02 DB MASTER.xml")
-output_dir = os.path.join(BASE_DIR, "output", "fm21")
+filepath   = DB.MASTER          # source XML of the active profile (db_profile.py, FM_DB)
+output_dir = DB.SRC_DIR
 
 if len(sys.argv) < 2:
     print("Usage: python split_fm_xml.py <country|region>  (e.g.: italy, south_america)")
@@ -38,6 +37,21 @@ YEAR_RE        = re.compile(r'<(?:unsigned|integer) id="year" value="(\d+)"')
 NEWVAL_TTEA_RE = re.compile(r'<record id="new_value">[\s\S]*?<integer id="Ttea" value="(\d+)"', re.DOTALL)
 ODVL_TTEA_RE   = re.compile(r'<record id="odvl">[\s\S]*?<integer id="Ttea" value="(\d+)"', re.DOTALL)
 
+# FM22+ layers (in the FM23 port) write references as <large id="Ttea" value="uid"/> + DBID instead of FM21's
+# <integer id="Ttea" value="id"/>. For MATCHING only (records are written unchanged), large refs are rewritten in
+# the FM21 form: base entity (uid = id × MULT) → its id; created entity → its full uid (as FM21 wrote them);
+# person refs (Pers) → the uid, since persons are matched by uid. Negative values (-1 = none) stay large.
+LARGE_REF_RE = re.compile(r'<large id="(Ttea|competition|Nnat|Cclu|Pers)" value="(\d+)"/>')
+
+
+def norm_refs(blob):
+    def f(m):
+        name, v = m.group(1), int(m.group(2))
+        if name != "Pers" and v % (2**32 + 1) == 0:
+            v //= 2**32 + 1
+        return f'<integer id="{name}" value="{v}"/>'
+    return LARGE_REF_RE.sub(f, blob) if "<large id=" in blob else blob
+
 # FourCC property IDs (unsigned integer form)
 PCTI_PROP      = "1348695145"   # current club contract  → Ttea
 PNTI_PROP      = "1349416041"   # nationality            → Nnat
@@ -49,7 +63,7 @@ MULT            = 2**32 + 1      # base entities: db_unique_id = entity_id * MUL
                                  # created entities: (random_hi << 32) | entity_id
 CLHS_PROP       = "1131178099"   # club league history season  → competition + year
 CLDI_PROP       = "1131177065"   # club last division          → competition
-SEASON_END_YEAR = 2002           # 2001/02 season ends in calendar year 2002
+SEASON_END_YEAR = DB.SEASON_END_YEAR   # 2001/02 → 2002, 2003/04 → 2004
 
 # ── Nation mapping tables ─────────────────────────────────────────
 # IDs confirmed in the FM 2021 editor.
@@ -524,6 +538,7 @@ DELE_PROP_P1      = str(int.from_bytes(b"DELE", "big"))
 n = 0
 for rtype, prop, uid, blob in stream_records(filepath):
     n += 1
+    blob = norm_refs(blob)
     if n % 300_000 == 0:
         print(f"  {n:>9,} recs | uid_ttea={len(uid_ttea):,}"
               f"  ttea_nat={len(ttea_nation):,}"
@@ -673,7 +688,7 @@ target_club_uids = frozenset(u for u, nat in club_uid_nation.items() if nat in T
 # stayed active in FM24's Serie C). The old Fix 2 (synthetic Cdvi/Cldi from the club's last
 # Clhs row) was dropped: it invented divisions the mod never sets (Lucchese/Livorno/Monza → 34,
 # Foggia → 38, all extinct competitions). convert_to_fm24.py reconciles divisions instead.
-_rosters = os.path.join(BASE_DIR, "reference", "rosters", f"{TARGET}.json")
+_rosters = DB.ref("rosters", f"{TARGET}.json")
 roster_club_uids = frozenset()
 if os.path.exists(_rosters):
     import json
@@ -751,23 +766,23 @@ def is_target(rtype, prop, uid, blob):
 
 print(f"\nPass 2: writing {out_path}...", flush=True)
 
-HEADER_LINES = 16   # lines 1-16 of source (up to and including <list id="db_changes">)
+# header = source lines up to and including <list id="db_changes"> (16 lines in FM21, 22 in FM23)
 
 written = skipped = 0
-TOTAL_EST = 1_141_867   # approximate, for progress %
+TOTAL_EST = DB.P.get("records_est", 1_141_867)   # approximate, for progress %
 
 with open(out_path, "w", encoding="utf-8") as out:
 
-    # ── Header (copy lines 1-16 verbatim) ────────────────────────
+    # ── Header (copied verbatim up to <list id="db_changes">) ────
     with open(filepath, "r", encoding="utf-8", errors="replace") as src:
-        for i, line in enumerate(src, 1):
+        for line in src:
             out.write(line)
-            if i == HEADER_LINES:
+            if '<list id="db_changes">' in line:
                 break
 
     # ── Records ──────────────────────────────────────────────────
     for rtype, prop, uid, blob in stream_records(filepath):
-        if is_target(rtype, prop, uid, blob):
+        if is_target(rtype, prop, uid, norm_refs(blob)):
             out.write(blob + "\n")
             written += 1
         else:
