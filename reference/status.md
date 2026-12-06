@@ -61,6 +61,13 @@ Findings 2026-12-06:
   (FM19 version, dates +5); save-only values on an FM23 template record; history rows = person_builder + FM24
   rules. NOT YET: divisions FM23 → FM24, 2023 history, deletes. NEXT: user's import test (base .fmf opened in
   the FM24 editor, then import the layer, check "Sucesso"; Totti: born 1976+20=1996, weight 78, Roma history).
+- Import tests over the DEFAULT FM24 database (user: XMLs are opened without the .fmf; the "Sucesso" column is
+  only readable on small files), 2026-12-06: Totti alone OK; Roma (54 persons) → Emerson's port history failed
+  (FM19 Plhs olvl lacks trib / join / leaving: every set "Não", rows at 1900) → port Plhs records rewritten
+  in the FM24 row form (`port_history_to_fm24`; also Clhs / Pacl year <integer>, Pacl plac <integer>) → Emerson
+  OK. Single file `fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml` (246,115 port records,
+  30,089 history records converted, + layer = 295,433). Large-scale check planned through a save (start a game,
+  save, read it) instead of the Sucesso column.
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by
