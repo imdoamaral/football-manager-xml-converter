@@ -164,14 +164,15 @@ def main():
         v19 = {k: shift(v) for k, v in v19.items()}
         nm = a["scalar"] if (a["scalar"].get("Psna") or a["scalar"].get("Pcna")) else             {"Pfna": (sp or {}).get("Pfna"), "Psna": (sp or {}).get("Psna"), "Pcna": (sp or {}).get("Pcna")}
         name = " ".join(x for x in (nm.get("Pfna"), nm.get("Psna") or nm.get("Pcna")) if x) or str(u23)
-        rec = {"name": name, "kind": kind, "fm19": str(u19), "lost": [], "differs": [], "lists": {}}
+        rec = {"name": name, "kind": kind, "fm19": str(u19), "lost": {}, "differs": [], "lists": {},
+               "from_xml": sorted(k for k, v in b["scalar"].items() if v is not None)}
         for k, v in v19.items():
             w = a["scalar"].get(k)
             if w is None and v in EMPTY:
                 continue                       # FM19 holds the empty/default value: nothing lost
             if w is None:
                 table[k][f"lost ({kind})"] += 1
-                rec["lost"].append(k)
+                rec["lost"][k] = list(v) if isinstance(v, tuple) else v
                 if len(examples[k]) < 5:
                     examples[k].append(name)
             elif w == v:
