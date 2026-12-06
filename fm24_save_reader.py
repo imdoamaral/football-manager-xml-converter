@@ -68,6 +68,8 @@ def staff_view(r):
 def contracts(r):
     for q in range(20, len(r) - 62):
         d1, y1, d2, y2 = struct.unpack_from("<HHHH", r, q)
+        # the day can carry flag bits above bit 8 (De Rossi's Roma contract: start day 0x1ab8 = 184 + flags)
+        d1, d2 = d1 & 0x1FF, d2 & 0x1FF
         if 1950 <= y2 <= 2024 and 2023 <= y1 <= 2035 and 1 <= d1 <= 366 and 1 <= d2 <= 366:
             yield q, y2
 

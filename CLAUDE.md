@@ -312,9 +312,29 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
       not hold the FM21 name ids, so mod-created persons are not matched): Pirlo (Sampdoria), Nesta (Reggiana)
       → B. A still needs FM17 staff attributes. FM24 job codes (editor, user): 58 Analista de Recrutamento, 62 Analista
       de Desempenho Profissional, 86 Gestor de Empréstimos (→ PPpd), 88 Diretor Técnico (→ PPtd); 58/62
-      have no preference (editor: PPda = Analista de Dados Chefe). Italy: A 80, B 217, C 86, D 361; file 232,987 records.
+      have no preference (editor: PPda = Analista de Dados Chefe). Contract days carry flag bits above bit 8 (De Rossi Roma: 0x1ab8) - masked since 2026-12-06: 325 jobs (was 226). Italy: A 86, B 258, C 97, D 303; file 233,209 records.
       Not in any save for 2001 non-players (game drops them): caps, player history, non-player history -
       only the databases (FM17 people_db.dat). Maldini: no career plan in FM17 (user checked).
+- [ ] **NEXT BIG STEP (user, 2026-12-06): read the FM DATABASES, not only saves.** The saves drop or
+      regenerate what the tasks below need; the database files hold the editor values. Sources (installed):
+      FM17 `C:/Program Files (x86)/Steam/steamapps/common/Football Manager 2017/data/db/1730/1730_fm/people_db.dat`
+      (zlib at offset 9 → 231 MB, cached `output/fm21/save_cache/fm17_db_people.dat`; holds pl_hist / non_pl_hist,
+      names in another file - probably lang_db.dat, to decode) and the FM24 database (same idea, newest values).
+      One decoding effort (person records + names + history tables) serves all of these:
+      1. Non-player HISTORY → future coaches / directors without a club job at the save date (group D: Maldini
+         Milan director, Batistuta, De Rossi-type gaps; persons the saves dropped).
+      2. Caps and player history of persons who were already non-players in 2001 (Ancelotti, Zoff: the FM21 save
+         keeps neither for non-players, so the re-created staff lose them).
+      3. Real job preferences (the saves hold game-generated values; FM17 db stores them only where real -
+         Cassano Olheiro 20).
+      4. Career plans of the database (Totti's real plan = Jogador/Roma; save had code 6).
+      5. Persons absent from every save (Baggio, Vieri, Albertini...: personality, relations, achievements).
+      6. FM24 identity (names) → match mod-created persons in FM24 too (Gattuso's 2023 job; fm24_save_reader
+         matches by uid only).
+      7. Personality values generated at FM21 game start (deferred item): the FM21 database holds the real ones
+         (Batistuta Controvérsia 0) - same reader, FM21 db.
+      Related, other source: FM 2007-08 save for players retired by 2016 (Maldini feet/positions, Batistuta).
+      Small open items: FM17 job code 36 (Bonomi, Napoli - editor check), 255 = invalid.
 - [ ] FUTURE (user, 2026-12-05): **missing wonderkids**. Players absent from the retro DB, born up to
       30/06/1987 (14+ at the 2001 start; 1988+ are under the minimum age), PA >= 160 in FM17 (list down to
       >= 150 for the user to choose). Operation: candidate list from the FM17 save vs the full FM21 save person
