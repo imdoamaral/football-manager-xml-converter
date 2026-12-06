@@ -43,8 +43,9 @@ ACH_CUTOFF = datetime.date(2001, 7, 1)
 # player block: FM21 offsets - 1 (checked: Buffon GK 20 at 25, feet 35/100 at 64/65 = FM21 save; Pirlo DM/MC 20)
 FM17_POSITIONS = {k: o - 1 for k, o in R.POSITIONS.items()}
 FM17_GK, FM17_FEET = 25, {"PDlf": 64, "PDri": 65}
-# preferred-move bits: FM21's table, plus bit 49 = bicycle kick PMok (Totti in the FM17 editor; FM24 editor sample
-# anexos-claude/fm24_bicicleta.xml; FM21's table has PMok at bit 23 - FM17's bit 23 not checked)
+# preferred-move bits: FM21's table as it is (bicycle kick PMok = bit 23 in both). Bit 49 is NOT a move: Totti
+# (FM17 save bits 7 8 21 36 47 49, FM17 editor 5 moves) and Buffon (FM17/FM21 saves PMaw PMGc + bit 49; FM21
+# editor 2 moves, FM17 editor 1 - FM17 has no "Puxa Pelos Adeptos") - a flag the editors do not show (2026-12-06)
 # staff attributes of non-player records (type 1): FM21 offset + 5 (FM17 has reputations as u16 and CA/PA as
 # u16). Checked on Ancelotti against the FM17 editor (all exact) and by correlation with the FM21 save on 148
 # Italian staff (best offset = +5 for every coaching / mental / knowledge attribute). Raw 1-20 or 5 x editor.
@@ -56,7 +57,6 @@ FM17_STAFF_RAW = {"NDat": 24, "NDdi": 27, "NDld": 28, "NDpr": 34, "NDwy": 36, "N
 FM17_STAFF_X5 = {"NDde": 37, "NDgs": 51, "NDgh": 51, "NDgd": 51, "NDja": 52, "NDjp": 53, "NDmm": 54, "NDmo": 55,
                  "NDph": 56, "NDtk": 57, "NDca": 58, "NDdf": 59, "NDfi": 60, "NDmn": 61, "NDth": 62, "NDtc": 63}
 FM17_MOVES = list(R.PREFERRED_MOVES)
-FM17_MOVES[49] = "PMok"
 # preferred number: after the relations, [00 00 00 02][?][00][squad number][01][preferred number][?][01]
 # (Totti 10 / 10; Cassano ff / 99 = no club in 2016, prefers 99 - FM17 editor; Smeltz 99 / 9)
 PREF_NUMBER_RE = re.compile(rb"\x00\x00\x00\x02.\x00.\x01([\x01-\x63]).\x01", re.S)

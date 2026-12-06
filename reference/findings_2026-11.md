@@ -737,8 +737,7 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   date (Modica's failed Pacl deletes in the 2026-12-04 import may come from that).
 - FM17 player block (2026-12-05): FM21 save offsets - 1 (positions 26..39, GK 25, feet PDlf/PDri 64/65; Buffon
   feet 35/100 and Pirlo positions agree with the FM21 save). Preferred moves: same u64 and bits as FM21 (Totti
-  bits 7 8 21 36 47 49; bit 49 = "Tenta Pontapés de Bicicleta", which FM24 has too: code unknown, editor
-  sample needed). Preferred number (Ppsq, FM21 form `<integer new_value>`
+  bits 7 8 21 36 47 49; bit 49 is NOT a move - see the correction of 2026-12-06 below). Preferred number (Ppsq, FM21 form `<integer new_value>`
   + `<null odvl>`): pattern after the relations, see fm17_save_reader.PREF_NUMBER_RE (equal pairs only).
   User decision: FM17 positions and feet REPLACE the FM21 values, preferred moves are ADDED.
 - Isolated Totti test file: FM17 favourite persons point at the FM21 ids (Montella 12533...), which in an FM24
@@ -760,7 +759,19 @@ the FM21 editor; one editor crash on opening Bologna's history, not reproduced a
   Cassano 01 + 0e (player + scout per the FM17 editor - conflicts with Totti's 06), Palombo 01 + 06,
   Antonioli 34 → only 06 mapped until checked. Job preferences ("Preferências de trabalho"): FM17 bytes
   after the plans (Cassano scout 20) - FM17 order and FM24 property ids unknown.
-- Bicycle kick = PMok (FM24 sample anexos-claude/fm24_bicicleta.xml) = FM17 bit 49; mapped for FM17 only.
+- Bicycle kick = PMok (FM24 sample anexos-claude/fm24_bicicleta.xml) = bit 23 in FM21 AND FM17.
+  **Correction 2026-12-06:** the old "FM17 bit 49 = PMok" (from Totti alone) was wrong - Buffon came out with
+  "Tenta Pontapés de Bicicleta" in FM24. Editors (user): Totti FM17 = 5 moves (PMkb Tenta Desmarcar Colegas,
+  PMsl Tiros de Longe, PMlk Chapéus ao GR, PMlr Livres de Longe, PMof Mudar a Bola de Flanco), no bicycle kick,
+  while the save has 6 bits (+49). Buffon: FM17/FM21 saves PMaw PMGc + bit 49; FM21 editor = Evita Utilizar Pé
+  Mais Fraco + Puxa Pelos Adeptos (PMaw / PMGc; by the codes: aw = avoids weaker foot, Gc = gets crowd going),
+  FM17 editor = only the first (FM17's list has no "Puxa Pelos Adeptos", the save keeps the bit). Bit 49 = a flag
+  no editor shows (FM21 Italy: 4 persons) → ignored in both readers. Italy had 7 false bicycle kicks
+  (Totti, Buffon, Kolousek, Ceccarelli, De Sanctis, Donati, 1 mod-created); after the fix 11 PMok left, all from
+  bit 23 (FM21: Quagliarella, Montella, Ferrara...; FM17: Di Vicino). Regenerated with the single FM17 save v2
+  (2026-12-06): 984 Italy persons matched (1,010 with the old three saves: 35 lost - only in 17.3 / plain 17.0
+  or names changed by the name fix - and 9 gained); Totti's FM17 moves = the 5 of the FM17 editor.
+  Run the reader with PYTHONIOENCODING=utf-8 when its output is redirected (the final print has a "→").
 - Job preferences, FM24 properties (sample anexos-claude/fm24_preferencias_trabalho.xml, `<integer>` new value +
   `<integer>` odvl): PPmn Treinador, PPam Adjunto, PPco Preparador, PPfc Prep. físico, PPgk GR, PPpc bola parada,
   PPhy Director do futebol jovem, PPdf Director desportivo, PPtd, PPsc Olheiro, PPda Analista de dados, PPpd,
