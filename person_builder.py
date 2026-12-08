@@ -241,13 +241,15 @@ class Builder:
                      + ["	" + x for x in olvl] + ['</record>'])
             state[col] = v
 
-    def list_row(self, prop, values):
+    def list_row(self, prop, values, last=()):
         schema = self.LISTS[prop]
         state = {col: default for col, _, _, default in schema}
         self.rec(prop, ['<record id="new_value">', '	<integer id="lsop" value="0"/>', '</record>'])
         # reference column first (as the mod does), then the other non-default columns
         order = [c for c in schema if c[2] not in ("int", "intn", "bool")] + \
             [c for c in schema if c[2] in ("int", "intn", "bool")]
+        # columns named in `last` at the end: a reference FM24 lacks fails its set and every later set of the row
+        order = [c for c in order if c[0] not in last] + [c for n in last for c in order if c[0] == n]
         for col, tag, kind, default in order:
             v = values.get(col, default)
             if v == default:

@@ -140,8 +140,173 @@ Findings 2026-12-06:
   830819,836330,1915386812,11252,15027,7983853` → `output/2003/fm24/italy_uids_test_fm24.xml` (6 deletes,
   FM19-FM23 layers): all 6 "Removido" Sim (user 2026-12-07). Absent from FM24 ("Registo não encontrado", delete
   still Sim): Davide Astori 1915386812, 836330.
+- **Person type 5 and suspension clears, 2026-12-07** (Italy file review): "Criado" Não on Tomei 7980298 = his
+  Ptyp 2 → 5 (FM19 layer). The 216 persons whose last Ptyp is 5 are type-5 stubs WITHOUT data in the FM19 save
+  (the MadScientist's way of removing persons); FM24 refuses type 5 → written as a delete (`dele_record`, FM24
+  form), their other changes dropped like the deleted persons' (215; 1 kept: alive with a name in the FM19
+  save). "Suspensões / Lista limpa" Não (Comotto 829632, Narciso 3800030, Burzigotti 1408522): the FM19 / FM20
+  layers' Pbnl clears, most likely failing on an empty list (no 2023 bans for 2003 persons) → dropped (39; the
+  others belonged to deleted persons). Narciso is a type-5 person → now deleted. Test file `--uids
+  7980298,829632,3800030,1408522` (100 records).
+- **Uids test 2026-12-07 read in the FM24 editor (computer use):** Tomei / Narciso deletes Sim; Comotto,
+  Burzigotti: club, contract, weight, birth date, Pslr, Pres/Plhs clears + rows Sim; every player field Não
+  (CA/PA, reputations, PD* attributes integer AND string, Prid, Pdfn "Criado", Pcij clear). Cause: in the FM24
+  base both are NON-players (editor: Comotto "Não Jogador", squad coach at Piacenza); Burzigotti's Ptyp 2 is the
+  file's last change of him (order 71, after the player fields), Comotto has no Ptyp at all. Italy file:
+  base persons with player data and no Ptyp 295, Ptyp after player data 4 (+2 created). Fix proposed: Ptyp
+  first per person, and Ptyp 2 for base persons with player data and no Ptyp (no-op where FM24 has a player).
+  **Implemented 2026-12-07** (`fm24_layer.ptyp_first`, on port records + layer): per person the last Ptyp
+  moves right before his first record (after ADDR for created persons); FM23-base persons with player data
+  (PCAB / PPAB / PD*) and no Ptyp get a Ptyp 2 (FM23-file Ptyp record as template). Italy: 295 Ptyp 2 added,
+  796 persons with the type first. Uids test file 101 records (Comotto: added Ptyp 2; Burzigotti: his Ptyp 2
+  first). Roma test file: 82 persons (7989206, a type-5 stub at Roma, is now deleted).
+  **Bug fixed 2026-12-07 (late):** that first version skipped a Ptyp record BEFORE checking whether it was the
+  person's first record, so persons whose first record was their Ptyp (Accardi 828431, Adami 705457, Alessi
+  704635...) lost their type - the 524 found in the full import were 229 lost + 295 never added. Now: 0 base
+  persons with player data without Ptyp, 1,322 persons with exactly one Ptyp, always their first record.
+- **Editor tip: list the entities with failed changes** (FM24 editor, after loading a file): Base de Dados →
+  Pessoas (or any table) → Editar Filtro → Juntar Condição → "Número de Alterações Falhadas" → "Pelo Menos" →
+  double-click the value box, type 1, Enter → Aplicar Filtro. Shows the failing persons with their CURRENT
+  type / club / job (Comotto: Não Jogador, squad coach). "Número de Alterações" works the same way (all changed
+  entities). The table without a filter lists only 500 records; the bottom-left "Filtrar" box filters the
+  menu, not the table.
+  **Reading the errors of a big file (computer use, 2026-12-07):** with the full Italy file (280,882 changes,
+  29,161 items) the "Alterações na Base de Dados" screen is unusable: "Filtrar Por ID/Nome" is disabled, "Ver
+  Por" does not open, and typed keys go to the Ficheiro menu (Importar highlighted - risky). Working flow:
+  Pessoas + the failed-changes filter (list capped at 500; click the "Tipo de Pessoa" / "Idade" headers to
+  sort) → select a person → Editar → "Alterações" in the person's left menu = every change of that person
+  with Sucesso, ONE scroll bar (scroll 20 per step). Limit used: a handful of persons per error pattern.
+- **Full Italy file import 2026-12-07 (file of 22:40):** the 500+ failing persons are mostly "Não Jogador"
+  (squad / assistant coaches in Serie C/D in FM24, ages 20-34): the file has NO Ptyp for 524 base persons with
+  player data (Accardi 828431, Adami 705457, Alessi 704635) - it was written before ptyp_first's "Ptyp 2
+  added" branch (the current code adds exactly 524 on that file) → regenerate. Players with failures: Seedorf
+  11946 1 of 272 (Pfvp "Pessoas Favoritas" row set, favourite = 1915390286, a person created by an earlier
+  port, absent from FM24 - known, not recovered); Dida 3301076 1 of 308 (PElg "Linguagens Adicionais" row
+  delete: FM24 row differs from the olvl - manual-delete class).
+- **Full Italy file import 2026-12-07 (file of 23:28, 281,408 changes): 80 persons with failed changes.**
+  Read in the editor (Editar → Alterações) for 4 of them. Ids of created persons are the editor's own
+  (renumbered): Cei 2002044091 = uid 3600755924174946334, Caccavale 2002042625 = uid 2748377736726347192.
+  - **Davide Cei (editor 2002044091), 107 changes, 56 Não - player fields on a NON-player.** One created uid,
+    two persons: the FM21 port (v3035) creates "Aleksandr Samedov" (ADDR dcty 2, then Ptyp 1 = non-player, then
+    player data), later in the same block renames the slot "Davide Cei", coach (Brindisi, Treinador Primeira
+    Equipa, N* staff CA/PA/reputations, PP* job preferences). The full list of what failed (= player-only
+    fields; XML property in brackets):
+    - ability / reputation: Capacidade Actual > 102 (PCAB), Capacidade Potencial > -85 (PPAB), Reputação
+      Actual > 97 (PCRP), Reputação no seu País > 97 (PHRP), Reputação no Mundo > 20 (PWRP);
+    - player traits (PPMs): Corre com a Bola pelo... > Sim (PMrr), Explora os Espaços > Sim (PMmc), Faz Entradas
+      de Carrinho > Sim (PMdt);
+    - feet: Pé Esquerdo > 20 (PDlf), Pé Direito > 8 (PDri);
+    - positions: Médio Ofensivo Direito > 20 (Pamr), Médio Direito > 18 (Pmrs), Médio Ofensivo Esquerdo > 15
+      (Paml), Médio Esquerdo > 12 (Pmls), Ponta-de-Lança > 10 (Pace), Médio Ofensivo Centro > 7 (Pamc);
+    - technical (PD*): Cantos 8, Cruzamentos 13, Finta 13, Finalização 12, Primeiro Toque 13, Livres 12,
+      Cabeceamento 9, Remates de Longe 12, Lançamentos Longos 10, Marcação 7, Passe 13, Marcação de Penáltis 6,
+      Desarme 10, Técnica 13;
+    - hidden (PD*): Versatilidade 12, Propensão a Lesões 14, Jogo Sujo 5, Jogos Importantes 10;
+    - physical (PD*): Aceleração 15, Agilidade 12, Equilíbrio 12, Impulsão 10, Aptidão Física 10, Velocidade 16,
+      Resistência 12, Força 7;
+    - mental (PD*): Agressividade 14, Antecipação 13, Bravura 13, Compostura 10, Concentração 9, Decisões 11,
+      Determinação 8, Imprevisibilidade 15, Liderança 9, Movimentação 14, Posicionamento 7, Trabalho de Equipa
+      6, Visão de Jogo 13, Índice de Trabalho 10.
+    Accepted on the same non-player (NOT player-only): names, ethnicity, birth date, nationality, birth city,
+    club / join date, Altura (Phes), personality (Pada, Pamb, Pcvy, Ploy, Ppre, Ppro, Pspo, Ptem), Treinado no
+    clube / país (Phgc / Phgn), N* staff CA / PA / reputations, PCJO job, PP* job preferences.
+  - **Pellegrino 705882 (39 changes, 16 Não) and Sannino 3803733 (35 changes, 16 Não):** all 16 = Historial
+    Como Não-Jogador / Entrada apagada (non-player history row deletes; the FM24 rows differ from the olvl).
+    Everything else Sim (birth date, club, job, CA / PA, staff job preferences).
+  - **Caccavale (editor 2002042625, created player), 71 changes, 11 Não:** all 11 = Historial Jogador /
+    Entrada editada (Plhs lsop 1), right after "Entrada duplicada" rows (lsop 4) - the sets that follow the
+    duplicates do not find their row.
+  - **Fixed 2026-12-07 (`fix_person_lists`, fm24_layer.py), awaiting the import test:** (1) player fields of
+    persons whose last Ptyp is 1 dropped (PCAB, PPAB, PCRP, PHRP, PWRP, PD*, PM*, the 6 positions; caps Piap /
+    Pigl kept): Italy 58, Cei 56 = his 56 Não; (2) Pnph row deletes (FM21 port, 33 persons, 372 deletes)
+    → one Pnph clear per person (the port itself clears Pnph for 1,358 persons and never adds rows; cost: the
+    pre-2003 coaching rows FM24 has for those 33 go too); (3) created persons with Plhs duplicates (lsop 4):
+    operations replayed (list empty in FM24) and the final rows written as the FM19 rows (person_builder), no
+    duplicates: 279 persons / 2,063 rows (Caccavale 1995-2002, 8 rows); 11 whose operations name no row kept
+    as they are. Test file: `--uids 3600755924174946334,705882,3803733,2748377736726347192,7986937,6100609,835610`
+    (237 records).
+- **Full Italy file import 2026-12-08 (282,304 changes): 46 persons with failed changes.** Read in the editor
+  (Editar → Alterações) for 7 of them; every Não, as the editor shows it (campo / descrição):
+  - **Costanzi 703901** (Não Jogador, 27 changes, 4 Não): "Criado" (no description); Emprego "Director do
+    Futebol Jovem > Treinador do Plantel Principal"; Data Assinatura Último... "31 de Ago de 2018 >"; Contrato
+    Expira "30 de Jun de 2023 >". (Tipo de Pessoa "Jogador / Não Jogador > Não Jogador" Sim; the later Clube
+    Atalanta > / > ChievoVerona and the 2020 dates Sim.)
+  - **Zahálka 3802675** (Jogador, 35 changes, 3 Não): Salário "0 (€) > 2.916 (€)"; Contrato Expira "> 30 de
+    Jun de 2024"; Data Assinatura Último... "1 de Jul de 2020 >". All three come before his only Clube change
+    ("> Como 1907", near the end); a later Contrato Expira "> 30 de Jun de 2025" Sim.
+  - **Godeas 705375** (Jogador, 155 changes, 2 Não): Com Contrato Provisório "Não > Sim"; Com Contrato
+    Provisório "Sim > Não".
+  - **Ranocchia 7988517** (Jogador, 41 changes, 2 Não): Treinado no clube "Entrada apagada" (twice).
+  - **Baiocco 705928** (Jogador, 164 changes, 2 Não): Feitos "Entrada editada" (twice) - the last two changes
+    of the list, after Feitos "Lista limpa" + adds / edits that passed.
+  - **Milanese 10277** (Jogador, 183 changes, 2 Não): Contrato Expira "> 30 de Jun de 2024"; Salário "0 (€) >
+    3.849 (€)" - the first ones, before Clube "Unione Sportiva Triestina >" / "> Associazione Calcio Ancona";
+    the same two values repeated right after the club change Sim.
+  - **Marchegiani (editor 2002042489, created player)** (140 changes, 4 Não): Historial Jogador "Entrada
+    editada" × 4, inside the history block that has many "Entrada duplicada" rows (the duplicates themselves
+    Sim; the 4 failing sets are among ~40 sets that passed).
+  Patterns: contract fields (Salário, Contrato Expira, Data Assinatura Último...) set before the person has
+  a club in FM24 (Zahálka, Milanese, Costanzi); "Com Contrato Provisório" toggled Sim then Não (Godeas); Treinado no clube row
+  deletes (Ranocchia); Feitos row sets (Baiocco); Plhs sets after duplicates (Marchegiani, like Caccavale).
+  - **Fixed 2026-12-08 (fix_person_lists / Builder.list_row), awaiting the import test:** (1) repeated person
+    scalars collapsed to the last record (Italy 18,897 records less; the earlier ones only failed); (2) booleans
+    switched and switched back (final value = the first record's odvl) dropped: 633 (Godeas Pirc); (3) the
+    person's last non-null club (Pcti) written first, right after Ptyp: 3,395 persons (Zahálka, Milanese,
+    Costanzi); (4) Phgc / Phgn row deletes → one clear, like Pnph (Phgc 5 persons, Phgn 2; Ranocchia);
+    (5) achievement rows from the FM19 save write the competition last (`list_row(..., last=("comp",))`): a
+    competition FM24 lacks then fails alone (Baiocco: competition 37 and the year after it); (6) the history
+    replay of created persons skips operations that name no row, as the editor does, and reads null values:
+    290 persons / 2,182 rows, none kept (Marchegiani). Italy file 262,703 records. Test file: `--uids
+    703901,3802675,705375,7988517,705928,10277,784962509993573680` (691 records).
+    Uids test 2026-12-08: 5 of 7 clean. Left: Costanzi "Criado" (Pdfn) Não - a player field, now dropped on
+    final non-players too; Baiocco's second FM19 achievement row (team 2232, absent in FM24: the team set Sim
+    with a blank team, the 2 later sets Não) - Pacl rows now write competition then team last. Italy file
+    262,702 records; test `--uids 703901,705928` (179 records).
+- **Full Italy file import 2026-12-08, second (262,805 changes): 33 persons with failed changes.** Read in the
+  editor (Editar → Alterações) for 7 of them; every Não (campo / descrição as the editor shows it):
+  - **Baggi 3800847** (Não Jogador, 9 changes, 3 Não): Emprego "Treinador do Plantel Principal > Preparador
+    Físico (Primeira Equipa)"; Data Assinatura Último... "1 de Jul de 2020 >"; Contrato Expira "> 30 de Jun de
+    2028". Before them: Clube "> Piacenza Calcio" Sim, then Clube ">" (club removed) Sim.
+  - **Toma 7990062** (Não Jogador, 8 changes, 2 Não): Emprego "Treinador do Plantel Principal > Fisioterapeuta
+    (Equipa Principal)"; Contrato Expira "> 30 de Jun de 2028". Before them: Clube "> Parma" Sim, Clube ">" Sim.
+  - **Frara 3804605** (Jogador, 75 changes, 2 Não): Salário "1.399 (€) > 3.149 (€)"; Contrato Expira "> 30 de
+    Jun de 2026". Earlier: Clube "> Ternana Calcio" Sim, then Clube ">" Sim.
+  - **D'Arrigo (editor 2002043358, created)** (Não Jogador, 49 changes, 2 Não): Emprego "Director do Futebol
+    Jovem > Treinador (Primeira Equipa)"; Salário "0 (€) > 0 (€)". His Clube change reads "> * NENHUM REGISTO
+    ENCONTRADO PARA 1133" (Sim: club 1133 does not exist in FM24).
+  - **Baggio (editor 2002042712, created player)** (140 changes, 2 Não): Pessoas Favoritas "Entrada editada"
+    (twice) - after Pessoas Favoritas "Nova entrada adicionada" Sim and a first "Entrada editada" Sim.
+  - **Sarri 7981826** (Não Jogador, 12 changes, 1 Não): Linguagens Adicionais "Entrada editada" (XML: PElg
+    lsop 1, column prof value 5, olvl lang 8 / prof 10 / proe 2, version 2637). Current language list:
+    Idioma por Omissão Italiano; Linguagens Adicionais 1 row: Inglês, proficiência 2, Básico, "Não consegue
+    falar língua" unticked.
+  - **Gyan 1401127** (Jogador, 36 changes, 1 Não): Linguagens Adicionais "Entrada apagada" - the first of two;
+    the second "Entrada apagada" Sim (XML: two PElg lsop 2, olvl lang 25 / prof 3 / proe 4 then lang 4 /
+    prof 1 / proe 5, version 2637). Current language list: Idioma por Omissão Inglês; Linguagens Adicionais 2
+    rows: Árabe proficiência 1 Nenhum, Francês proficiência 2 Básico, both "Não consegue falar língua" unticked.
+  Patterns: contract / job fields after the port's null club (Baggi, Toma, Frara: Clube ">" then contract;
+  D'Arrigo: club 1133 missing in FM24); favourite-person row sets (Baggio); language rows whose olvl is not
+  in FM24's list (Sarri, Gyan).
+  - **Fixed 2026-12-08:** the FM19 layer's Ptaj with team -1 (9 records, 9 persons: Baggi, Toma, Frara,
+    D'Antoni 703593, Paresce 7990086, 707953, 11236, 705610, 704774) is the "Clube >" that removes the club
+    → dropped. Italy file 262,693 records; test `--uids 3800847,7990062,3804605,703593,7990086` (264 records).
+    **Manual (not fixable from the file):** D'Arrigo's club 1133 does not exist in FM24 (job / salary fail
+    with it - pick his club in the editor); favourite persons created by an FM19-era layer, absent from FM24
+    (Baggio 1915386331, Seedorf 1915390286 - remove the blank row); language rows that differ in FM24 (Sarri:
+    English prof 2 → set 5 by hand; Gyan: Arabic row delete; Dida, Stojkov deletes).
+- **Record order / fragmentation (checked 2026-12-07, uids test after the Ptyp fix):** the file keeps the FM23
+  port file's order record for record (Comotto / Burzigotti: FM19 block v2636, FM20 2640, 2768, 2773, 2961,
+  FM21 Ptyp 3032, then the layer 3569). The port file is itself fragmented (4,312,398 records in 1,244,586
+  runs of one entity: each yearly port appended its block); the editor shows each run of consecutive records
+  of one entity as one item, hence 18 items for 4 persons. Order matters only for dependencies (ADDR / Ptyp
+  before the role's fields, clear before adds, last value wins). Editor's own form of a type change (sample
+  `anexos-claude/jogador_nao_jogador.xml`): one Ptyp record with odvl = previous type (1 non-player,
+  2 player, 3 both), then the new role's fields (ND* staff attributes, NPAT). Our Ptyp: Burzigotti's (FM21
+  port) has no odvl, Comotto's added one odvl 0 (FM24 value 1) - accepted anyway. Possible cleanup, not done:
+  per entity keep only the last value of each scalar (Burzigotti PPAB 111 → -7 → -6 → -75; Pslr / Prid
+  true then false = no-op) and write one block per person - fewer changes, same result.
 - **CURRENT STATE / NEXT (2026-12-07):** `python fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml`
-  (281,506 records; `--club 1100` = Roma test file, 8,054 records, `--uids` = test file of given persons, `--layer-only`). Roma import tests
+  (262,693 records; `--club 1100` = Roma test file, 8,049 records, `--uids` = test file of given persons, `--layer-only`). Roma import tests
   2026-12-07: achievements (Totti 11, Samuel 6), history (Panucci, Tommasi, Pelizzoli, Lassissi), Lassissi's
   France second nation (after the PNRs fix), Musacco's history clear (option A) OK. Next:
   1. continue the review of the Italy file (user; deletes test and Musacco's rows 1999-2002 OK);

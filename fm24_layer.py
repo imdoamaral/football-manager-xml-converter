@@ -187,7 +187,7 @@ def olvl_block(rec):
     return rec[i:rec.index(OLVL_END, i) + len(OLVL_END)]
 
 
-DELE_ID, ADDR_ID = "1145392197", "1094992978"
+DELE_ID, ADDR_ID, PBNL_ID = "1145392197", "1094992978", "1348628076"
 
 
 def port_record(rec, olvl19, layer_cleared, stats, ach_cleared=frozenset(), deleted=frozenset()):
@@ -222,9 +222,272 @@ def port_record(rec, olvl19, layer_cleared, stats, ach_cleared=frozenset(), dele
     if mp and mp.group(1) == PACL_ID and int(UID_RE.search(rec).group(1)) in ach_cleared:
         stats["port achievement records dropped (layer clears)"] += 1
         return None
+    if mp and mp.group(1) == PBNL_ID and 'lsop" value="3"' in rec:
+        # suspensions cleared by the FM19 / FM20 layers: "Lista limpa" Não in FM24 (Comotto 829632, Narciso
+        # 3800030, Burzigotti 1408522 - 2026-12-07), most likely because the list is empty (no 2023 bans for
+        # persons of the 2003 database): dropped
+        stats["port suspension clears dropped"] += 1
+        return None
     if mp and mp.group(1) == PNRS_ID:
         return port_pnrs_to_fm24(rec, stats)
     return port_history_to_fm24(rec)
+
+
+def dele_record(uid):
+    """Person delete in the FM24 editor's form (anexos-claude/fm24_apagar_pessoa.xml)."""
+    return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="1"/>',
+                      f'\t\t\t<large id="db_unique_id" value="{uid}"/>', f'\t\t\t<unsigned id="property" value="{DELE_ID}"/>',
+                      '\t\t\t<boolean id="new_value" value="true"/>', f'\t\t\t<integer id="version" value="{FM24_VERSION}"/>',
+                      f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+                      '\t\t\t<boolean id="is_client_field" value="true"/>', "\t\t</record>"])
+
+
+PTYP_ID = "1349810544"
+PLAYER_PROPS = {"PCAB", "PPAB"}       # + every PD* attribute
+
+
+# fields FM24 refuses on a NON-player (Davide Cei, editor 2002044091, Italy import 2026-12-07: 56 "Não", all of
+# them these; names, personality, height, club, job, N* staff fields, PP* job preferences, caps were accepted)
+NONPLAYER_REFUSED = {"PCAB", "PPAB", "PCRP", "PHRP", "PWRP", "Pamr", "Pmrs", "Paml", "Pmls", "Pace", "Pamc",
+                     "Pdfn"}          # Pdfn "Criado": Nao on non-players Comotto (2026-12-07), Costanzi 703901 (12-08)
+PNPH_ID = "1349415016"
+PCTI_ID = "1348695145"
+PTAJ_ID = prop_id("Ptaj")
+CLEAR_INSTEAD = {PNPH_ID, prop_id("Phgc"), prop_id("Phgn")}
+HIST_COLS = {"year": "year", "yror": "yror", "column_id": "clid", "onln": "onln", "trib": "trib", "ytht": "ytht",
+             "apps": "apps", "gols": "gols", "cash": "cash", "divi": "divi", "hsfl": "hsfl", "join": "join",
+             "leaving": "leav"}
+VALUE_RE = re.compile(r'<(integer|unsigned|boolean) id="value" value="([^"]+)"/>|<date id="value" day="(\d+)" '
+                      r'month="(\d+)" year="(\d+)"|<large id="(?:Ttea|competition)" value="(\d+)"')
+
+
+def history_state(olvl):
+    """A Plhs olvl (FM24 form) → {column: value}."""
+    row = {}
+    for name, key in HIST_COLS.items():
+        m = re.search(r'<(integer|unsigned|boolean) id="' + name + r'" value="([^"]+)"/>', olvl)
+        if m:
+            row[key] = m.group(2)
+            continue
+        m = re.search(r'<date id="' + name + r'" day="(\d+)" month="(\d+)" year="(\d+)"', olvl)
+        if m:
+            row[key] = (int(m.group(3)), int(m.group(2)), int(m.group(1)))
+            continue
+        m = re.search(r'<record id="' + name + r'">\s*<large id="\w+" value="(\d+)"', olvl)
+        row[key] = m.group(1) if m else None
+    return row
+
+
+def replay_history(recs):
+    """Plhs records of a created person (empty list in FM24) → the final rows; operations that name no
+    row are skipped (as the editor does); None if a value is not understood."""
+    rows = []
+    for r in recs:
+        op = int(re.search(r'lsop" value="(\d)"', r).group(1))
+        if op == 0:
+            rows.append(None)                    # blank row: its form is read from the next set's olvl
+            continue
+        if op == 3:
+            rows = []
+            continue
+        olvl = history_state(olvl_block(r))
+        idx = next((i for i, x in enumerate(rows) if x == olvl), None)
+        if idx is None:
+            idx = next((i for i, x in enumerate(rows) if x is None), None)
+            if idx is None:
+                # the operation names no row: the editor skips it too (Marchegiani 784962509993573680: the port
+                # sets more rows than its duplicates made - 4 "Entrada editada" Não, Italy import 2026-12-08)
+                continue
+            rows[idx] = olvl
+        if op == 2:
+            rows.pop(idx)
+        elif op == 4:
+            rows.append(dict(rows[idx]))
+        elif op == 1:
+            col = fourcc(re.search(r'<record id="new_value">\s*<unsigned id="id" value="(\d+)"', r).group(1))
+            m = VALUE_RE.search(r.split('<record id="new_value">', 1)[1].split('<record id="olvl">', 1)[0])
+            if not m and '<null id="value"/>' in r:
+                rows[idx] = dict(rows[idx], **{col: None})
+                continue
+            if not m:
+                return None
+            v = m.group(2) if m.group(2) else ((int(m.group(5)), int(m.group(4)), int(m.group(3))) if m.group(3)
+                                              else m.group(6))
+            rows[idx] = dict(rows[idx], **{col: v})
+    return [x for x in rows if x is not None]
+
+
+def history_records(uid, rows, stats):
+    """Final Plhs rows → records written the way the FM19 rows are (person_builder), or None if a row has a
+    column that writer does not set."""
+    b = Builder(uid)
+    for x in rows:
+        clid, divi = x["clid"], x["divi"]
+        if (clid is None or int(clid) % MULT or (divi and int(divi) % MULT) or x["trib"] != "false"
+                or x["hsfl"] != "0" or x["join"][0] != 1900 or x["leav"][0] != 1900 or x["cash"] is not None):
+            return None
+        b.history_row({"year": int(x["year"]), "Ttea": int(clid) // MULT,
+                       "competition": int(divi) // MULT if divi else -1, "apps": int(x["apps"]),
+                       "goals": int(x["gols"]), "flag": (x["onln"] == "true") | (x["ytht"] == "true") << 1,
+                       "cash": -1}, int(x["yror"]))
+    return [to_fm24(r) for r in b.out]
+
+
+def fix_person_lists(records, stats):
+    """Changes FM24 refuses, found in the full Italy import (2026-12-07, 80 persons with failed changes):
+    - player fields of persons whose last person type is 1 (non-player): dropped (NONPLAYER_REFUSED, PD*,
+      PM*). The FM21 port creates a slot as a player, turns it into a coach and leaves the player data (Cei).
+    - non-player history row deletes (Pnph lsop 2, FM21 port, 33 persons): "Entrada apagada" Não, FM24's rows
+      differ (Pellegrino 705882, Sannino 3803733: 16 of 16). The port clears this list for 1,358 other persons
+      and never adds a row: the deletes of a person become one clear (unless one precedes them).
+    - player history of created persons with row duplicates (Plhs lsop 4): the sets after the duplicates
+      failed (Caccavale, editor 2002042625: 11 "Entrada editada" Não). The list starts empty, so the
+      operations are replayed here and the final rows written the way the FM19 rows are, with no duplicates."""
+    info, final_type, plhs, dup = [], {}, collections.defaultdict(list), set()
+    first, scalar = {}, collections.defaultdict(list)
+    for n, r in enumerate(records):
+        uids = UID_RE.findall(r)
+        mp = PROP_RE.search(r)
+        if not uids or not mp or '<integer id="database_table_type" value="1"/>' not in r[:120]:
+            info.append(None)
+            continue
+        u, prop = int(uids[-1]), mp.group(1)
+        info.append((u, prop))
+        if prop == PTYP_ID:
+            m = re.search(r'<integer id="new_value" value="(\d+)"', r)
+            final_type[u] = m.group(1) if m else None
+        elif prop == PLHS_ID and u % MULT:
+            plhs[u].append(n)
+            if 'lsop" value="4"' in r:
+                dup.add(u)
+        if prop != DELE_ID:
+            first.setdefault(u, n)
+        if prop not in (PTYP_ID, DELE_ID) and 'id="lsop"' not in r:
+            scalar[(u, prop)].append(n)
+    # scalars: the last record of each property wins anyway, the earlier ones only fail where FM24 refuses the
+    # value at that point (salary / contract end before the person has a club - Zahalka 3802675, Milanese
+    # 10277) and a boolean switched on and back off is no change at all (Godeas 705375, provisional contract:
+    # both Nao) - Italy import 2026-12-08
+    drop, club_first = set(), {}
+    for (u, prop), ns in scalar.items():
+        drop.update(ns[:-1])
+        if len(ns) > 1:
+            m_new = re.search(r'<boolean id="new_value" value="(\w+)"', records[ns[-1]])
+            m_old = re.search(r'<boolean id="odvl" value="(\w+)"', records[ns[0]])
+            if m_new and m_old and m_new.group(1) == m_old.group(1):
+                drop.add(ns[-1])
+                stats["switched-back booleans dropped"] += 1
+        if prop == PCTI_ID and '<null id="new_value"/>' not in records[ns[-1]] and ns[-1] not in drop:
+            club_first[first[u]] = ns[-1]
+    stats["repeated scalar values dropped (last kept)"] = sum(len(ns) - 1 for ns in scalar.values())
+    nonplayer = {u for u, t in final_type.items() if t == "1"}
+    replaced = {}
+    for u in sorted(dup):
+        rows = replay_history([records[n] for n in plhs[u]])
+        new = history_records(u, rows, stats) if rows is not None else None
+        if new is None:
+            stats["created persons' history with duplicates: kept (not replayed)"] += 1
+            continue
+        replaced[u] = new
+        stats["created persons' history with duplicates: replayed"] += 1
+        stats["created persons' history with duplicates: rows"] += len(rows)
+    out, cleared = [], set()
+    for n, r in enumerate(records):
+        i = info[n]
+        if i is None:
+            out.append(r)
+            continue
+        u, prop = i
+        name = fourcc(prop)
+        if n in club_first:
+            # the club before the contract, job and dates of the person (Costanzi 703901: job, contract end
+            # and signing date set before his club - Nao)
+            out.append(records[club_first[n]])
+            stats["club written first"] += 1
+        if n in drop or n in club_first.values():
+            continue
+        if prop == PTAJ_ID and '<large id="Ttea" value="-1"/>' in r:
+            # FM19 layer, team -1: the FM24 editor shows it as Clube ">" - the club is removed and the job /
+            # contract changes after it fail (Baggi 3800847, Toma 7990062, Frara 3804605 - 2026-12-08)
+            stats["Ptaj team -1 dropped"] += 1
+            continue
+        if u in nonplayer and (name in NONPLAYER_REFUSED or name.startswith("PD") or name.startswith("PM")):
+            stats["player fields of non-players dropped"] += 1
+            continue
+        if prop in CLEAR_INSTEAD:
+            # row deletes FM24 refuses (its rows differ): one clear per person and list - Ranocchia 7988517:
+            # trained-in-club rows, 2 "Entrada apagada" Nao
+            if 'lsop" value="3"' in r:
+                cleared.add((u, prop))
+            elif 'lsop" value="2"' in r:
+                stats[f"{name} row deletes dropped"] += 1
+                if (u, prop) not in cleared:
+                    cleared.add((u, prop))
+                    out.append(clear_record(u, prop))
+                    stats[f"{name} row deletes → clear"] += 1
+                continue
+        if u in replaced and prop == PLHS_ID:
+            if n == plhs[u][0]:
+                out.extend(replaced[u])
+            continue
+        out.append(r)
+    return out
+
+
+def ptyp_first(records, ptyp_template, stats):
+    """Person type before every other change of the person (Comotto 829632 / Burzigotti 1408522, uids test
+    2026-12-07: NON-players in the FM24 base, so every player field of the file failed - Burzigotti's Ptyp 2 was
+    his last change, Comotto had none). Per person the last Ptyp record moves right before his first record
+    (after his creation record, ADDR, for created persons); FM23-base persons with player data and no Ptyp get
+    a Ptyp 2 (a no-op where FM24 already has a player). Records = port records, in file order."""
+    info = []
+    first, last_ptyp, player, has_addr = {}, {}, set(), set()
+    for n, r in enumerate(records):
+        uids = UID_RE.findall(r)
+        if not uids:
+            info.append(None)
+            continue
+        u = int(uids[-1])
+        mp = PROP_RE.search(r)
+        prop = mp.group(1) if mp else None
+        is_addr = prop == ADDR_ID
+        if not is_addr and '<integer id="database_table_type" value="1"/>' not in r[:120]:
+            info.append(None)
+            continue
+        info.append((u, prop))
+        first.setdefault(u, n)
+        if is_addr:
+            has_addr.add(u)
+        elif prop == PTYP_ID:
+            last_ptyp[u] = r
+        elif prop:
+            name = fourcc(prop)
+            if name in PLAYER_PROPS or name.startswith("PD"):
+                player.add(u)
+    for u in player - set(last_ptyp):
+        if u % MULT == 0 and ptyp_template:
+            last_ptyp[u] = from_template(ptyp_template, u, 2)
+            stats["Ptyp 2 added (base person with player data, no person type)"] += 1
+    out, moved = [], 0
+    for n, r in enumerate(records):
+        i = info[n]
+        if i and first.get(i[0]) == n and i[0] in last_ptyp:
+            # the person's first record (it can be a Ptyp itself: Accardi 828431 - an earlier version skipped
+            # it before this check and lost the type of 229 persons, Italy import 2026-12-07)
+            ptyp = last_ptyp[i[0]]
+            if i[1] == ADDR_ID:
+                out.extend([r, ptyp])
+            elif i[1] == PTYP_ID:
+                out.append(ptyp)
+            else:
+                out.extend([ptyp, r])
+            moved += 1
+            continue
+        if i and i[1] == PTYP_ID:
+            continue                                 # written at the person's first record
+        out.append(r)
+    stats["person type written first"] = moved
+    return out
 
 
 def clear_record(uid, prop):
@@ -339,6 +602,18 @@ def main():
                 templates[prop] = (v, r)
 
     out, stats = [], collections.Counter()
+    # person type 5 (FM19 layer, the MadScientist's way of removing persons: they are type-5 stubs without data
+    # in the FM19 save) is refused by FM24 ("Criado" Não - Tomei 7980298, 2026-12-07): written as a delete
+    # instead, so all their other changes are dropped like those of the deleted persons
+    for (u, prop), r in last.items():
+        if prop == "Ptyp" and '<integer id="new_value" value="5"/>' in r and u not in deleted:
+            sp = save19.get(str(u // MULT), {}) if u % MULT == 0 else {}
+            if sp.get("rtype") in (1, 2, 3) and sp.get("Psna"):
+                stats["person type 5 kept (alive in the FM19 save)"] += 1
+                continue
+            deleted.add(u)
+            out.append(dele_record(u))
+            stats["person type 5 → delete"] += 1
     # 1. dates +1
     for (u, prop), r in last.items():
         if u in deleted or '<date id="new_value"' not in r or 'year="1900"' in r.split('id="new_value"')[1][:60]:
@@ -465,7 +740,9 @@ def main():
             continue
         b = Builder(u23)
         for row in rows:
-            b.list_row("Pacl", row)
+            b.list_row("Pacl", row, last=("comp", "team"))
+        # Baiocco 705928 (team 2232, absent in FM24): the team set "passed" with a blank team and every later set
+        # of the row failed (olvl names the team) - references last, the team the very last
         out.extend(to_fm24(x) for x in b.out)
         stats[f"achievements persons ({c['kind']})"] += 1
         stats[f"achievements rows ({c['kind']})"] += len(rows)
@@ -480,7 +757,7 @@ def main():
         base = [r for r in base if r]
         stats["port records"] = len(base)
         stats["port history records → FM24 form"] = sum(1 for r in base if PLHS_ID in r[:300])
-        out = base + out
+        out = ptyp_first(fix_person_lists(base + out, stats), templates.get("Ptyp", (0, None))[1], stats)
     if "--club" in sys.argv or "--uids" in sys.argv:
         club = int(sys.argv[sys.argv.index("--club") + 1]) if "--club" in sys.argv else None
         squad = set()
@@ -501,7 +778,7 @@ def main():
                 if r:
                     base.append(r)
         layer = [r for r in out if int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) in squad]
-        out = base + layer
+        out = ptyp_first(fix_person_lists(base + layer, stats), templates.get("Ptyp", (0, None))[1], stats)
         path = DB.out(f"{country}_{club}_test_fm24.xml" if club is not None else f"{country}_uids_test_fm24.xml")
         print(f"test file: {len(squad)} persons ({'club ' + str(club) if club is not None else '--uids'}), {len(base):,} port records + "
               f"{len(layer):,} layer records")
