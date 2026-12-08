@@ -305,11 +305,14 @@ Findings 2026-12-06:
   port) has no odvl, Comotto's added one odvl 0 (FM24 value 1) - accepted anyway. Possible cleanup, not done:
   per entity keep only the last value of each scalar (Burzigotti PPAB 111 → -7 → -6 → -75; Pslr / Prid
   true then false = no-op) and write one block per person - fewer changes, same result.
-- **CURRENT STATE / NEXT (2026-12-07):** `python fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml`
+- **CURRENT STATE / NEXT (2026-12-08):** `python fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml`
   (262,693 records; `--club 1100` = Roma test file, 8,049 records, `--uids` = test file of given persons, `--layer-only`). Roma import tests
   2026-12-07: achievements (Totti 11, Samuel 6), history (Panucci, Tommasi, Pelizzoli, Lassissi), Lassissi's
-  France second nation (after the PNRs fix), Musacco's history clear (option A) OK. Next:
-  1. continue the review of the Italy file (user; deletes test and Musacco's rows 1999-2002 OK);
+  France second nation (after the PNRs fix), Musacco's history clear (option A) OK. Full Italy import
+  2026-12-08: 28 persons with failed changes (from 80), most with one failure - the hunt stopped there (user):
+  the rest is manual in the editor (list above: D'Arrigo's club, Baggio / Seedorf favourites, languages,
+  then the failed-changes filter). Next:
+  1. user: manual fixes of the 28 persons (no rush);
   2. divisions FM23 → FM24 (rosters; first the user confirms in the FM23 editor the flagged ids 1301394,
      1400403, 1301397) and 2023 history;
   3. large-scale check through a save (user starts a game with the file and saves; we read the save) -
