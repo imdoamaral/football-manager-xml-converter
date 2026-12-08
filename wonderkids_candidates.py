@@ -16,6 +16,17 @@ The mod deletes ~400,000 FM21 base persons (save record type 16, no identity): H
 absent. FM17 player record: CA u16 at +7, PA u16 at +9 (as FM21; Messi 198/200). Retired players are
 non-players in the FM17 save (no PA): only 5 player records born before 1977 have PA >= 150.
 Result 2026-12-06 (PA >= 140): 696 (636 born <= 30/06/1987, 111 of them aged 14; 60 born in 1987's 2nd half).
+
+Profile FM_DB=2003 (default since 2026-12-08): the retro DB is the FM23 port. Its person list =
+  - one pass over the FM23 XML (every port layer, last record wins): names, birth date (real + 19), DELE, ADDR
+    → cache output/2003/src/wonderkids_fm23_xml_persons.json;
+  - the FM23 base persons the port never touches (day-one save game_db walk, 331,224 uids; 174,674 without any
+    XML record) → cache output/2003/src/wonderkids_fm23_base_uids.json.
+  Names of base persons the port does not rename come from the FM17 save (same SI id) or the FM21 save (same uid).
+  Deleted = DELE true and no other record (DELE plus other records = alive, as Totti in 2001/02: De Rossi,
+  Casillas). A candidate whose FM17 id is a base person of the port is matched by id first: alive → present; untouched base person →
+  separate section (present with the FM23 real date, i.e. a modern age). Age on 01/07/2003, minimum age =
+  born up to 30/06/1989. Writes output/2003/fm24/wonderkids_candidates.md.
 """
 
 import collections
@@ -23,18 +34,24 @@ import datetime
 import glob
 import json
 import os
+import re
 import struct
 import sys
 import unicodedata
 
 import fm17_save_reader as F
 import fm21_save_reader as R
+import db_profile as DB
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FM17_SAVE = os.path.join(BASE_DIR, "anexos-claude", "Sem Título - Football Manager 17.0.0 (todas as ligas) v2.fm")
 FM21_SAVE = os.path.join(BASE_DIR, "anexos-claude", "The 2001 02 DB v5.fm")
 FM21_ANCHOR = 2454507090256627      # a mod-created person: walks the FM21 person table (Totti's uid does not)
 AGE_SHIFT = 19
+MULT = 2 ** 32 + 1
+FM23_PROPS = {1348890209: "f", 1349742177: "s", 1348693601: "c", 1348759394: "dob", 1145392197: "del"}
+ADDR = 1094992978
+FM23_ANCHOR = 20178 * MULT          # Ancelotti, walks the FM23 base person table of the day-one save
 STOP = {"da", "de", "do", "dos", "das", "del", "la", "le", "van", "der", "den", "el", "di"}
 # display names of the nation ids confirmed in reference/ids_confirmed.md (+ the learned FRA/GER/MAR/AUS)
 NATION_NAMES = {
@@ -93,6 +110,101 @@ def dump_fm21(save):
     return out
 
 
+def dump_fm23_xml(path):
+    """{uid: {f, s, c, dob, del, n, nd, addr}} from every person record of the FM23 port XML (last value wins)."""
+    P, created = {}, set()
+    rt = uid = prop = None
+    inner = False
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            s = line.strip()
+            if s == "<record>":
+                rt = uid = prop = None
+                inner = False
+            elif s.startswith('<record id="new_value"'):
+                inner = True
+            elif inner:
+                if prop == ADDR and "db_unique_id" in s:
+                    created.add(int(s.split('value="')[1].split('"')[0]))
+                elif s == "</record>":
+                    inner = False
+            elif s.startswith('<integer id="database_table_type"'):
+                rt = int(s.split('value="')[1].split('"')[0])
+            elif s.startswith('<large id="db_unique_id"'):
+                uid = int(s.split('value="')[1].split('"')[0])
+            elif s.startswith('<unsigned id="property"'):
+                prop = int(s.split('value="')[1].split('"')[0])
+            elif rt == 1 and 'id="new_value"' in s:
+                p = P.setdefault(uid, {})
+                p["n"] = p.get("n", 0) + 1
+                k = FM23_PROPS.get(prop)
+                if k is None:
+                    continue
+                if s.startswith("<null"):
+                    p[k] = None
+                elif k in ("f", "s", "c"):
+                    v = s.split('value="', 1)[1].rsplit('"', 1)[0]
+                    p[k] = v.replace("&apos;", "'").replace("&quot;", '"').replace("&lt;", "<").replace(
+                        "&gt;", ">").replace("&amp;", "&")
+                elif k == "dob":
+                    d = {a: int(b) for a, b in re.findall(r'(day|month|year)="(\d+)"', s)}
+                    p[k] = f"{d['year']:04d}-{d['month']:02d}-{d['day']:02d}"
+                else:
+                    p[k] = 'value="true"' in s
+                    p["nd"] = p.get("nd", 0) + 1
+    for u in created:
+        P.setdefault(u, {})["addr"] = True
+    return {str(k): v for k, v in P.items()}
+
+
+def fm23_base_uids(save):
+    return sorted(R.walk_person_records(R.load_game_db(save), FM23_ANCHOR))
+
+
+def cached_at(path, fn, arg, label):
+    if not os.path.exists(path):
+        print(f"reading {label}...")
+        json.dump(fn(arg), open(path, "w", encoding="utf-8"), ensure_ascii=False)
+    return json.load(open(path, encoding="utf-8"))
+
+
+def retro_2003(fm17, fm21):
+    """Persons of the 2003/04 DB as dump_fm21 rows {f, s, c, dob, full} (dob = FM date, real + 19) keyed by uid,
+    plus the uid sets of deleted, 'DELE + other records' and untouched base persons."""
+    xml = cached_at(DB.src("wonderkids_fm23_xml_persons.json"), dump_fm23_xml, DB.MASTER, "the FM23 XML (~1 min)")
+    base = set(cached_at(DB.src("wonderkids_fm23_base_uids.json"), fm23_base_uids, DB.SAVE, "the FM23 save"))
+    people, deleted, dele_other, untouched = {}, set(), set(), set()
+    for u, p in xml.items():
+        other = p.get("n", 0) - p.get("nd", 0)
+        if p.get("del") and not other:
+            deleted.add(int(u))
+            continue
+        if p.get("del"):
+            dele_other.add(int(u))
+        people[int(u)] = p
+    for u in base:
+        if str(u) not in xml:
+            untouched.add(u)
+            people[u] = {}
+    out = {}
+    for u, p in people.items():
+        q17 = fm17.get(str(u & 0xFFFFFFFF)) if u % MULT == 0 else None
+        q21 = fm21.get(str(u))
+        row = {k: p.get(k) for k in ("f", "s", "c")}
+        full = []
+        for q in (q17, q21):
+            if q:
+                full += [q.get("f"), q.get("s"), q.get("c"), q.get("full")]
+        dob = p.get("dob")
+        if not dob and q17 and q17.get("dob"):        # base person, date not changed: FM23 = real date
+            dob = f"{int(q17['dob'][:4]) + AGE_SHIFT}{q17['dob'][4:]}" if u not in untouched else None
+        if not any(row.values()) and not full:
+            continue
+        row["dob"], row["full"] = dob, " ".join(x for x in full if x)
+        out[u] = row
+    return out, deleted, dele_other, untouched
+
+
 def cached(name, fn, save):
     path = os.path.join(BASE_DIR, "output", "fm21", f"wonderkids_{name}_all.json")
     if os.path.exists(path):
@@ -144,65 +256,96 @@ def main():
     fm17_save, fm21_save = (args + [FM17_SAVE, FM21_SAVE][len(args):])[:2]
     fm17 = cached("fm17", dump_fm17, fm17_save)
     fm21 = cached("fm21", dump_fm21, fm21_save)
+    year = DB.SEASON_END_YEAR - 1                       # 2001 or 2003
+    last_ok, last_dob = f"{year - 14}-06-30", f"{year - 14}-12-31"
+    deleted, dele_other, untouched = set(), set(), set()
+    if DB.NAME == "2003":
+        retro, deleted, dele_other, untouched = retro_2003(fm17, fm21)
+        retro_label = (f"pessoas da DB 2003/04 (port FM23: XML com todas as camadas + base FM23 do save dia 1; "
+                       f"{len(retro):,} pessoas)")
+        out_path = DB.out("wonderkids_candidates.md")
+    else:
+        retro = {int(u): p for u, p in fm21.items()}
+        retro_label = f"save FM21 *The 2001 02 DB v5* ({len(fm21):,} pessoas)"
+        out_path = os.path.join(BASE_DIR, "output", "fm24", "wonderkids_candidates.md")
 
     by_dob, by_name = collections.defaultdict(list), collections.defaultdict(list)
-    for p in fm21.values():
+    for p in retro.values():
         if not p.get("dob"):
             continue
         d = real(p["dob"])
         toks = set(norm(p.get("f")) + norm(p.get("s")) + norm(p.get("c")) + norm(p.get("full")))
         by_dob[d].append(toks)
-        for t in norm(p.get("s")) + norm(p.get("c")):
+        for t in norm(p.get("s")) + norm(p.get("c")) + norm(p.get("full")):
             by_name[t].append((d, toks))
     nat_name = nation_labels(fm17)
 
-    rows = []
+    rows, kept_base = [], []
     for pid, q in fm17.items():
-        if q.get("pa", 0) < min_pa or not q.get("dob") or q["dob"] > "1987-12-31" or q.get("t") not in (2, 3):
+        if q.get("pa", 0) < min_pa or not q.get("dob") or q["dob"] > last_dob or q.get("t") not in (2, 3):
             continue
+        uid = int(pid) * MULT
+        status = "ausente"
+        if DB.NAME == "2003" and uid in retro:
+            if uid in untouched:
+                status = "base FM23 intocada"
+            else:                                       # DELE + other records = alive (De Rossi, Casillas)
+                continue
         toks = set(norm(q.get("f")) + norm(q.get("s")) + norm(q.get("c")))
-        if any(toks & t for t in by_dob.get(q["dob"], [])):
+        if status == "ausente" and any(toks & t for t in by_dob.get(q["dob"], [])):
             continue
-        status, gone = "ausente", False
+        gone = False
         first4 = {t[:4] for t in norm(q.get("f"))}
-        for t in norm(q.get("c")) or norm(q.get("s")):
-            for d, t2 in by_name.get(t, []):
-                if abs(int(d[:4]) - int(q["dob"][:4])) > 1:
-                    continue
-                same = sum(a == b for a, b in zip(d.split("-"), q["dob"].split("-")))
-                if same >= 2 and (not first4 or first4 & {x[:4] for x in t2}):
-                    gone = True
-                elif d[:4] == q["dob"][:4] and (toks - {t}) & t2 - STOP:
-                    status = f"possível ({d})"
+        if status == "ausente":
+            for t in set(norm(q.get("c")) or norm(q.get("s"))):
+                for d, t2 in by_name.get(t, []):
+                    if abs(int(d[:4]) - int(q["dob"][:4])) > 1:
+                        continue
+                    same = sum(a == b for a, b in zip(d.split("-"), q["dob"].split("-")))
+                    if same >= 2 and (not first4 or first4 & {x[:4] for x in t2}):
+                        gone = True
+                    elif d[:4] == q["dob"][:4] and (toks - {t}) & t2 - STOP:
+                        status = f"possível ({d})"
         if gone:
             continue
         p = q.get("pos", {}) | {"gk": q.get("gk", 0)}
-        rows.append((q["pa"], q["ca"], q.get("c") or " ".join(x for x in (q.get("f"), q.get("s")) if x), q["dob"],
-                     2001 - int(q["dob"][:4]) - (q["dob"][5:] > "07-01"), nat_name.get(q["nat"], f"nat#{q['nat']}"),
-                     "/".join(n for n, k in POS if p.get(k, 0) >= 15) or "?", status, pid))
+        row = (q["pa"], q["ca"], q.get("c") or " ".join(x for x in (q.get("f"), q.get("s")) if x), q["dob"],
+               year - int(q["dob"][:4]) - (q["dob"][5:] > "07-01"), nat_name.get(q["nat"], f"nat#{q['nat']}"),
+               "/".join(n for n, k in POS if p.get(k, 0) >= 15) or "?", status, pid)
+        (kept_base if status == "base FM23 intocada" else rows).append(row)
     rows.sort(key=lambda r: (-r[0], r[3]))
+    kept_base.sort(key=lambda r: (-r[0], r[3]))
 
     out = ["# Wonderkids / jogadores ausentes da base retrô — lista preliminar", "",
-           f"Fonte: save FM17 17.0.0 (todas as ligas) v2 vs save FM21 *The 2001 02 DB v5* ({len(fm21):,} pessoas).",
-           f"Critério: jogador no FM17 com PA ≥ {min_pa}, nascido até 31/12/1987, sem ninguém no save FM21 com a mesma",
-           "data de nascimento real e um nome em comum. \"possível\" = homónimo com data próxima no FM21 (conferir).",
-           "CA/PA = valores do save FM17 (2016). Posições = rating ≥ 15. Idade = em 01/07/2001.",
-           "Já descartados: homónimos no FM21 com o mesmo nome e a data diferente numa só parte (Farfán, Storari...).",
-           ""]
-    for title, cond in (("Nascidos até 30/06/1987", lambda r: r[3] <= "1987-06-30"),
-                        ("Nascidos 01/07–31/12/1987 (abaixo da idade mínima em 2001; decidir)",
-                         lambda r: r[3] > "1987-06-30")):
-        sel = [r for r in rows if cond(r)]
+           f"Fonte: save FM17 17.0.0 (todas as ligas) v2 vs {retro_label}.",
+           f"Critério: jogador no FM17 com PA ≥ {min_pa}, nascido até {last_dob[8:]}/{last_dob[5:7]}/{last_dob[:4]}, "
+           "sem ninguém na base retrô com a mesma",
+           "data de nascimento real e um nome em comum. \"possível\" = homónimo com data próxima na base retrô (conferir).",
+           f"CA/PA = valores do save FM17 (2016). Posições = rating ≥ 15. Idade = em 01/07/{year}.",
+           "Já descartados: homónimos com o mesmo nome e a data diferente numa só parte (Farfán, Storari...)."]
+    if DB.NAME == "2003":
+        out += ["Mesmo id SI no port e pessoa viva = presente (fora da lista; DELE com outros registros = viva, como De Rossi).",
+                "Pessoas da base FM23 que o port não toca estão",
+                "numa secção à parte: existem, mas com a data real (idade de 2022)."]
+    out.append("")
+    sections = [(f"Nascidos até {last_ok[8:]}/{last_ok[5:7]}/{last_ok[:4]}", rows, lambda r: r[3] <= last_ok),
+                (f"Nascidos 01/07–31/12/{year - 14} (abaixo da idade mínima em {year}; decidir)", rows,
+                 lambda r: r[3] > last_ok)]
+    if kept_base:
+        sections.append(("Na base FM23 sem nenhuma mudança do port (presentes com a idade moderna)", kept_base,
+                         lambda r: True))
+    for title, src_rows, cond in sections:
+        sel = [r for r in src_rows if cond(r)]
         out += [f"## {title} — {len(sel)}", "",
-                "| PA | CA | Nome | Nascimento | Idade 2001 | Nação | Posições | Situação | FM17 id |",
+                f"| PA | CA | Nome | Nascimento | Idade {year} | Nação | Posições | Situação | FM17 id |",
                 "|---|---|---|---|---|---|---|---|---|"]
         out += ["| " + " | ".join(str(x) for x in r) + " |" for r in sel]
         ages = collections.Counter(r[4] for r in sel)
-        out += ["", "Por idade em 2001: " + ", ".join(f"{a}: {n}" for a, n in sorted(ages.items())), ""]
-    path = os.path.join(BASE_DIR, "output", "fm24", "wonderkids_candidates.md")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    open(path, "w", encoding="utf-8").write("\n".join(out))
-    print(f"{len(rows):,} candidates ({sum(r[7] != 'ausente' for r in rows)} possible) → {path}")
+        out += ["", f"Por idade em {year}: " + ", ".join(f"{a}: {n}" for a, n in sorted(ages.items())), ""]
+    os.makedirs(os.path.dirname(out_path), exist_ok=True)
+    open(out_path, "w", encoding="utf-8").write("\n".join(out))
+    print(f"{len(rows):,} candidates ({sum(r[7] != 'ausente' for r in rows)} to check), "
+          f"{len(kept_base)} untouched base persons -> {out_path}")
 
 
 if __name__ == "__main__":

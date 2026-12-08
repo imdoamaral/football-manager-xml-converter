@@ -507,6 +507,17 @@ use the last record / the save's club lists; comp_names.json for 2003; rosters F
       are below PA 140 (Víctor Vázquez 135, Oriol Riera 138). **Paused by the user 2026-12-06: the user marks the
       approved players on the list (names or FM17 ids), then:** each approved player's 2001 club (FM17 "trained
       in club" relation), CA-reduction rule for youth (open), birth-date convention (save real + 19), id range.
+      **2003/04 list, 2026-12-08** (`python wonderkids_candidates.py`, profile 2003 →
+      `output/2003/fm24/wonderkids_candidates.md`; the user asked to redo it for the new direction): retro side =
+      FM23 XML (all port layers, last record wins: names, Pdob, DELE, ADDR; cache
+      `output/2003/src/wonderkids_fm23_xml_persons.json`) + FM23 base persons the port never touches (day-one save
+      walk, 174,674 of 331,224 without XML records). Names of base persons not renamed by the port: FM17 save (same
+      SI id) / FM21 save (same uid). Same SI id first: alive → present; DELE + other records = alive (De Rossi,
+      Casillas, Agüero - first run listed them as absent). Age on 01/07/2003, minimum age born <= 30/06/1989.
+      Result (PA >= 140): 115 born <= 30/06/1989 (26 aged 14, 8 "possível"; 46 Brazilian, 13 Argentine, 6 Spanish), 59 born in 1989's 2nd half, 21 untouched FM23 base persons (present with
+      their modern real date: Aquivaldo Mosquera...). Higuaín, Marchisio, Lavezzi, Handanović, Keylor Navas,
+      Koscielny, Lewandowski, Hummels, Di María, Pastore are in the port. The 2001 list regenerated: 691 (from
+      696: surname matching now also uses the full-name tokens).
 - [ ] **CURRENT (user, 2026-12-05): "treinado no país" / "treinado no clube"** computed from the career history
       (real ages) instead of FM21's game-generated rows. Start with Roma, mainly Italian players (needed for
       national/continental squad registration). Only level "3 anos entre os 15 e os 21" (hgty 1) for both
