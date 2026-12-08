@@ -158,7 +158,8 @@ Full Italian club lists per division: `reference/rosters/italy.json`.
 | Serie C/C | 43127174 |
 
 Serie C Group A = 43127172, B = 43127173, C = 43127174 (confirmed in the editors); Serie D groups 1400400–1400408
-(rosters in `reference/rosters/italy.json`).
+(rosters in `reference/rosters/italy.json`). 2003/04 DB (FM23 editor, user 2026-12-08): 1400403 = Serie D Girone D;
+1301394 = UEFA Champions League, 1301397 = UEFA Super Cup.
 
 ## Competitions — France
 | Competition | ID | Level |
