@@ -132,11 +132,19 @@ Findings 2026-12-06:
   bytes at offset + 8: [u16 year][u16 year][flag][apps][goals][i32 -1][u32 team id x2][u32 comp id x2]..
   [join day u16, year u16][leaving] - team / competition are IDS); no person → block pointer and the FM23
   save's person records do not decode yet → continuity anchor only (weak).
+- **Person deletes (DELE) failing in the Italy file, 2026-12-07** ("Criado" Não, user review: Marco Turati
+  830819 and others): the record is the editor's form (anexos-claude/fm24_apagar_pessoa.xml, only the version
+  differs); the 204 persons the file deletes carried 12,750 changes of earlier port layers. `port_record` now
+  applies the 2001/02 converter's rule (deletes worked there): every other change of a deleted person dropped
+  (created + deleted person: creation and delete dropped too). Test file `fm24_layer.py italy --uids
+  830819,836330,1915386812,11252,15027,7983853` → `output/2003/fm24/italy_uids_test_fm24.xml` (6 deletes,
+  FM19-FM23 layers): all 6 "Removido" Sim (user 2026-12-07). Absent from FM24 ("Registo não encontrado", delete
+  still Sim): Davide Astori 1915386812, 836330.
 - **CURRENT STATE / NEXT (2026-12-07):** `python fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml`
-  (294,258 records; `--club 1100` = Roma test file, 8,054 records, `--layer-only`). Roma import tests
+  (281,506 records; `--club 1100` = Roma test file, 8,054 records, `--uids` = test file of given persons, `--layer-only`). Roma import tests
   2026-12-07: achievements (Totti 11, Samuel 6), history (Panucci, Tommasi, Pelizzoli, Lassissi), Lassissi's
   France second nation (after the PNRs fix), Musacco's history clear (option A) OK. Next:
-  1. Roma retest: Musacco's history rows 1999-2002 written back (Cosenza, Cosenza, Thiene, Frosinone);
+  1. continue the review of the Italy file (user; deletes test and Musacco's rows 1999-2002 OK);
   2. divisions FM23 → FM24 (rosters; first the user confirms in the FM23 editor the flagged ids 1301394,
      1400403, 1301397) and 2023 history;
   3. large-scale check through a save (user starts a game with the file and saves; we read the save) -

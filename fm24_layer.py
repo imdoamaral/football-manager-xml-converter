@@ -4,7 +4,7 @@ The FM24 layer of the 2003/04 retro database: what the "port 5" adds on top of t
 the FM24 editor (the base: its records load unchanged, 2026-12-06). One XML per country, loaded AFTER the base
 file (last record wins).
 
-Usage: python fm24_layer.py <country> [--club <team id>]        (FM_DB=2003)
+Usage: python fm24_layer.py <country> [--club <team id> | --uids <id or uid,...>]        (FM_DB=2003)
     --club: a small TEST file instead (e.g. 1100 Roma): the country file's records of the persons whose
     current club (last Pcti) is that team, their creation (ADDR) records, then their layer records - one XML
     to open over the default FM24 database (the layer alone fails there: the port's created persons do not
@@ -187,7 +187,10 @@ def olvl_block(rec):
     return rec[i:rec.index(OLVL_END, i) + len(OLVL_END)]
 
 
-def port_record(rec, olvl19, layer_cleared, stats, ach_cleared=frozenset()):
+DELE_ID, ADDR_ID = "1145392197", "1094992978"
+
+
+def port_record(rec, olvl19, layer_cleared, stats, ach_cleared=frozenset(), deleted=frozenset()):
     """A port record for the single file (None = dropped).
     - list rows the port deletes / edits by their dates (achievements, contracts, loans...): the porter shifted
       every date in the XML text, olvl included, so the old value names no FM24 row (Walter Samuel's Inter
@@ -196,8 +199,18 @@ def port_record(rec, olvl19, layer_cleared, stats, ach_cleared=frozenset()):
       original's olvl is put back.
     - history records of persons whose history the layer clears and rebuilds: dropped (their deletes failed
       on FM24 rows that differ - Samuel - and the clear wipes those rows anyway); same for the achievements
-      of persons whose achievements the layer clears and rebuilds (ach_cleared)."""
+      of persons whose achievements the layer clears and rebuilds (ach_cleared).
+    - every other change of a person the file deletes (rule of the 2001/02 converter, where the deletes
+      worked): Italy 204 deleted persons carried 12,750 changes of earlier port layers and their deletes
+      failed ("Criado" Não - Marco Turati 830819, 2026-12-07); a person the port created and deletes loses
+      the creation and the delete too."""
     rec = rec.rstrip("\n")
+    uids = [int(x) for x in UID_RE.findall(rec)]
+    if uids and uids[-1] in deleted and ('<integer id="database_table_type" value="1"/>' in rec[:120]
+                                         or f'value="{ADDR_ID}"' in rec):
+        if f'<unsigned id="property" value="{DELE_ID}"/>' not in rec or uids[-1] % MULT:
+            stats["port changes of deleted persons dropped"] += 1
+            return None
     m = RID_RE.search(rec)
     if m and m.group(1) in olvl19:
         rec = rec.replace(olvl_block(rec), olvl19[m.group(1)], 1)
@@ -460,19 +473,22 @@ def main():
     path = DB.out(f"{country}_fm24_final.xml")
     if "--layer-only" in sys.argv:
         path = DB.out(f"{country}_layer_fm24.xml")
-    elif "--club" not in sys.argv:
+    elif "--club" not in sys.argv and "--uids" not in sys.argv:
         # the single file (user 2026-12-06: XMLs are opened over the default FM24 database, no .fmf first):
         # the country file's port records, history in the FM24 row form, then the layer (last record wins)
-        base = [port_record(r, olvl19, layer_cleared, stats, ach_cleared) for r in H.records(country_xml)]
+        base = [port_record(r, olvl19, layer_cleared, stats, ach_cleared, deleted) for r in H.records(country_xml)]
         base = [r for r in base if r]
         stats["port records"] = len(base)
         stats["port history records → FM24 form"] = sum(1 for r in base if PLHS_ID in r[:300])
         out = base + out
-    if "--club" in sys.argv:
-        club = int(sys.argv[sys.argv.index("--club") + 1])
+    if "--club" in sys.argv or "--uids" in sys.argv:
+        club = int(sys.argv[sys.argv.index("--club") + 1]) if "--club" in sys.argv else None
         squad = set()
+        if "--uids" in sys.argv:          # person ids or uids (id x MULT for base persons)
+            for x in sys.argv[sys.argv.index("--uids") + 1].split(","):
+                squad.add(int(x) * MULT if int(x) < 2 ** 32 else int(x))
         for (u, prop), r in last.items():
-            if prop == "Pcti" and u not in deleted:
+            if club is not None and prop == "Pcti" and u not in deleted:
                 m = re.search(r'<record id="new_value">.*?<(integer|large) id="Ttea" value="(\d+)"', r, re.S)
                 if m and (int(m.group(2)) if m.group(1) == "integer" else int(m.group(2)) // MULT) == club:
                     squad.add(u)
@@ -481,13 +497,13 @@ def main():
             uids = [int(x) for x in re.findall(r'<large id="db_unique_id" value="(\d+)"', r)]
             if uids and uids[-1] in squad and ('<integer id="database_table_type" value="1"/>' in r[:120]
                                                 or 'value="1094992978"' in r):
-                r = port_record(r, olvl19, layer_cleared, stats, ach_cleared)
+                r = port_record(r, olvl19, layer_cleared, stats, ach_cleared, deleted)
                 if r:
                     base.append(r)
         layer = [r for r in out if int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) in squad]
         out = base + layer
-        path = DB.out(f"{country}_{club}_test_fm24.xml")
-        print(f"test file: {len(squad)} persons at club {club}, {len(base):,} port records + "
+        path = DB.out(f"{country}_{club}_test_fm24.xml" if club is not None else f"{country}_uids_test_fm24.xml")
+        print(f"test file: {len(squad)} persons ({'club ' + str(club) if club is not None else '--uids'}), {len(base):,} port records + "
               f"{len(layer):,} layer records")
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
