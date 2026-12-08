@@ -28,6 +28,8 @@ Findings 2026-12-06:
   game start: no generated personality); 21,396 of the 108,543 changed uids found there - to investigate.
 - check_country_ids italy (2003): FM23 save club lists 32/33 = 20 clubs each, Serie C = FM23's 43127172-74
   (3 x 20). Flags to confirm in the FM23 editor: MISSING 1301394, 1400403 (5 clubs' Cdvi), 1301397.
+  Confirmed by the user 2026-12-08 (FM23 editor, 2003/04 DB loaded): 1301394 = UEFA Champions League,
+  1301397 = UEFA Super Cup (international, not Italy's), 1400403 = Serie D Girone D.
 - FM19 save reader (`fm19_save_reader.py` → `output/2003/src/fm19_save_persons.json`, 2026-12-06): zlib v07
   container (fm17_save_reader.load_file now reads v06 and v07), game_db WITH the patch applied (Totti 1991 =
   +15), FM17-style trailers, FM21 record layout except weight/height +116/+118. Validated against the FM19 XML
@@ -315,6 +317,40 @@ Findings 2026-12-06:
   1. user: manual fixes of the 28 persons (no rush);
   2. divisions FM23 → FM24 (rosters; first the user confirms in the FM23 editor the flagged ids 1301394,
      1400403, 1301397) and 2023 history;
+     DONE 2026-12-08 (divisions; 2023 history still open): `reference/2003/rosters/italy.json` (target
+     2003/04 rosters) → `fm24_layer.division_records` (86 Cdvi after the port's records: 51 to a tracked
+     division, 35 null = out of Serie D); list for review `output/2003/fm24/italy_divisions.md`. Serie A/B/C
+     = FM23 save club lists (the port's Cdvi already match them, except Cremonese 1167, untouched by the port:
+     FM23 base Serie A, FM24 Serie B). Serie D: the port's group ids ignore geography (Bisceglie / Monopoli in
+     FM24's Lombardy group) → FM24 group kept for its Serie D clubs, the others by region. Surplus (35) = FM24
+     Serie D clubs not in the real 2003/04 Serie D (it.wikipedia) and not moved by the port, modern first
+     (user). Future improvement (user): real 2003/04 Serie D clubs FM24 has below Serie D instead of modern ones.
+     Absent from FM24: Giulianova 1133, Valenzana 6100166 (the port puts them in Serie C/A; the save does
+     not list them). B teams (Atalanta U23 2000277208 C/A, Juventus NG 43457016 C/B; FM24 ignores their
+     Cdvi). Editor check (user's prints): Atalanta U23 in Girone A (21, the other 20 = the 2003/04 target
+     exactly); Juventus NG is NOT in Serie C in FM24 (division "Eccellenza Veneto
+     Gr. B": the port's own C2dv record on Juventus 1139, FM19 layer) → Girone B = 20, nothing to do.
+     Editor export (anexos-claude/fm24_atalanta_u23_sem_divisao.xml): a B team's division = C2dv
+     (1127375990) of the PARENT club (Atalanta 1106) - why a Cdvi on the B team is ignored. The record is now
+     generated (rosters json "b_team_division") → no manual removal; all tracked divisions 20 / 18 (262,780
+     records). User's import 2026-12-08: import, merge, new game OK (divisions work). Seen in game: Roma
+     players without names (FM23-base persons the port edits without name records - 12533 = Montella in
+     FM24's base; open) and Serie A winners of FM24 left (Juventus 2004/05, 2011/12, 2014/15, 2015/16,
+     Napoli 2022/23).
+     Competition history DONE 2026-12-08 (`fm24_layer.comp_history_records`): the port's 117 chst deletes
+     (FM19 rows: chsy = chey = year, chtf 0 - FM24 has season start = year - 1, chtf 4) replaced by 96 deletes
+     of the FM24 rows read from the FM24 save (the 2001/02 project's `output/fm21/italy_save_comp_history.json`,
+     rows after 2002/03; same form as the 2001/02 file). 2022/23 (not in the save; Serie A rebuilt from the
+     league history, the other 6 not: Serie B play-off winner plwn, cup final venue / date): the user's editor
+     export, kept in `reference/2003/comp_history/italy_2022-23.xml` (other countries: same export).
+     Club league history (Clhs) 2003+ still open.
+     Survey of the 471 base persons left without pre-2003 history (2026-12-08, list
+     `output/2003/src/italy_history_missing.json`): clubs Serie A 55, B 36, C 342, D 29, other 9; 46 with
+     CA >= 120 (Helveg, Okan Buruk, Kily González, Antonioli, E. Chiesa, Manninger...). 287 (all "not flagged
+     in the FM19 save") have NO name in the port nor in the FM19 save under the same id (Juventus 8074 CA 187,
+     Milan 703963 CA 177 among them; their names come from FM24's base person of that id). The 10 nameless
+     Roma players are NOT among the 471. Decoding the FM23 save's person records would also give names
+     (useful for the nameless problem). Part 2: next round (user).
   3. large-scale check through a save (user starts a game with the file and saves; we read the save) -
      including second nations (EU passport);
   4. part 2 of the pre-2003 history recovery (FM23 save), if wanted.

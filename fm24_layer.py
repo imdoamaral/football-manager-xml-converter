@@ -30,7 +30,8 @@ Contents (user, 2026-12-06):
        2001/02 imports); FM23-base persons get a clear first (their FM24 base history runs to 2023)
   3. achievements up to the season before the retro season from the FM19 save (see main: FM23-base persons
      whose achievements the port edits are cleared and rebuilt; port-created persons get rows added)
-Not yet: divisions FM23 → FM24 base, competition / club history 2023, deletes of FM24-only persons.
+  4. divisions: Cdvi records to the 2003/04 rosters of reference/2003/rosters/<country>.json (division_records)
+Not yet: club history 2023, deletes of FM24-only persons (competition history: comp_history_records).
 """
 
 import collections
@@ -557,6 +558,115 @@ def fm19_history_block(pid, deleted_rows, hb):
     return scored[0][3], "port anchor"
 
 
+CDVI_ID = "1130657385"
+C2DV_ID = "1127375990"   # club: division of its B team
+
+
+def division_records(country, country_xml, stats):
+    """Cdvi records that give FM24's tracked divisions the 2003/04 rosters of reference/2003/rosters/<country>.json
+    (user 2026-12-08). The state after the port = FM24's division (json "fm24"), then the port's last Cdvi of the
+    club; a record is written for every club whose 2003/04 division ("target", null for "dropped") differs from
+    it, after the port's records (last record wins). B teams ("fixed": FM24 ignores their Cdvi; their division is the parent's C2dv, "b_team_division") and clubs absent
+    from FM24 ("absent_fm24") get none. Returns (records, expected size per division)."""
+    rpath = DB.ref("rosters", f"{country}.json")
+    try:
+        R = json.load(open(rpath, encoding="utf-8"))
+    except FileNotFoundError:
+        print(f"(no {rpath}: divisions not reconciled)")
+        return [], {}
+    state = {c: comp for comp, clubs in R["fm24"].items() for c in clubs}
+    for r in H.records(country_xml):
+        if f'property" value="{CDVI_ID}"' not in r or 'database_table_type" value="3"' not in r[:120]:
+            continue
+        c = int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) & 0xFFFFFFFF
+        nv = r.split('id="odvl"')[0]
+        m = re.search(r'<record id="new_value">.*?<(?:integer|large) id="competition" value="(\d+)"', nv, re.S)
+        state[c] = None if m is None else str(int(m.group(1)) & 0xFFFFFFFF)
+    target = {c: comp for comp, clubs in R["target"].items() for c in clubs}
+    target.update({c: None for c in R["dropped"]})
+    skip = set(R.get("fixed", [])) | set(R.get("absent_fm24", []))
+
+    def comp_xml(tag, comp):
+        if comp is None:
+            return [f'\t\t\t<null id="{tag}"/>']
+        dbid = [f'\t\t\t\t<integer id="DBID" value="{comp}"/>'] if tag == "new_value" else []
+        return ['\t\t\t<record id="%s">' % tag, f'\t\t\t\t<large id="competition" value="{int(comp) * MULT}"/>',
+                *dbid, '\t\t\t</record>']
+
+    def club_record(eid, prop, new, old):
+        return "\n".join([
+            "\t\t<record>",
+            '\t\t\t<integer id="database_table_type" value="3"/>',
+            f'\t\t\t<large id="db_unique_id" value="{eid * MULT}"/>',
+            f'\t\t\t<unsigned id="property" value="{prop}"/>',
+            *comp_xml("new_value", new),
+            f'\t\t\t<integer id="version" value="{FM24_VERSION}"/>',
+            f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+            *comp_xml("odvl", old),
+            "\t\t</record>"])
+
+    out = []
+    for c in sorted(target):
+        t, now = target[c], state.get(c)
+        if c in skip or t == now:
+            continue
+        odvl = next((k for k, v in R["fm24"].items() if c in v), None)
+        out.append(club_record(c, CDVI_ID, t, odvl))
+        stats["divisions: Cdvi to " + ("null (out of Serie D)" if t is None else "a tracked division")] += 1
+    # B teams: their division is the PARENT club's C2dv (editor export 2026-12-08, Atalanta U23 → Atalanta 1106)
+    final_b = {}
+    for parent, b in R.get("b_team_division", {}).items():
+        parent, t = int(parent), b["target"]
+        out.append(club_record(parent, C2DV_ID, t, b["fm24"]))
+        final_b[b["team"]] = t
+        stats["divisions: B team division (parent C2dv)"] += 1
+    final = {**state, **{c: t for c, t in target.items() if c not in skip}, **final_b}
+    absent = set(R.get("absent_fm24", []))
+    sizes = {k: sum(1 for c, v in final.items() if v == k and c not in absent) for k in R["fm24"]}
+    return out, sizes
+
+
+CHST_ID = str(int.from_bytes(b"chst", "big"))
+
+
+def comp_history_records(country, stats):
+    """Competition history (chst): deletes of the FM24 rows after the 2002/03 season, read from the FM24 save
+    (fm21_club_history.py of the 2001/02 project → output/fm21/<country>_save_comp_history.json: every FM24 row
+    from 2001/02 on; 2022/23 rebuilt from the league history where the top three are known). The port's own
+    deletes are FM19 rows (chsy = chey = year, chtf 0) and miss FM24's (season start = year - 1, chtf 4):
+    Juventus 2004/05, 2011/12, 2014/15, 2015/16 and Napoli 2022/23 survived the Italy import (2026-12-08).
+    Returns (records, competition uids whose port deletes are replaced, rows left to the user)."""
+    import os
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "fm21",
+                        f"{country}_save_comp_history.json")
+    if not os.path.exists(path):
+        return [], set(), []
+    out, comps, manual = [], set(), []
+    for c, e in json.load(open(path, encoding="utf-8")).items():
+        comps.add(int(c) * MULT)
+        for r in e["delete"]:
+            if r["year"] <= DB.SEASON_END_YEAR:
+                continue
+            rec = H.chst_delete_record(int(c), r)
+            rec = re.sub(r'<integer id="stad" value="(\d+)"/>',
+                         lambda m: f'<large id="stad" value="{int(m.group(1)) * MULT}"/>', rec)
+            out.append(to_fm24(rec))
+            stats["competition history: FM24 rows deleted"] += 1
+        manual += [(int(c), r) for r in e["manual"] if r["year"] > DB.SEASON_END_YEAR]
+    # the latest season (2022/23), absent from the save: the user's editor export (FM24 default database, the
+    # rows deleted in the editor - exact FM24 rows: Serie B's play-off winner plwn, cup final venue and date)
+    ed = DB.ref("comp_history", f"{country}_2022-23.xml")
+    if os.path.exists(ed):
+        done = set()
+        for rec in H.records(ed):
+            done.add(int(UID_RE.search(rec).group(1)) // MULT)
+            out.append(re.sub(r'(<integer id="db_random_id" value=")\d+', lambda m: m.group(1) + str(
+                random.randint(1, 999_999_999)), rec.rstrip("\n")))
+            stats["competition history: FM24 rows deleted (editor export, 2022/23)"] += 1
+        manual = [(c, r) for c, r in manual if not (c in done and r["year"] == 2023)]
+    return out, comps, manual
+
+
 def main():
     if len(sys.argv) < 2 or DB.NAME != "2003":
         sys.exit(__doc__)
@@ -690,6 +800,7 @@ def main():
     # few sets edit rows the clear removes); then their rows before the retro season are written back from the
     # FM19 save when a block is found (fm19_history_block): the block minus the rows the port deletes.
     hb = json.load(open(DB.src("fm19_history_blocks.json"), encoding="utf-8"))
+    no_history = {}                   # person id → why no FM19 block (part 2: the FM23 save's pl_hist)
     for u in sorted(port_plhs_del):
         if u % MULT or u in deleted or u in layer_cleared:
             continue
@@ -699,6 +810,7 @@ def main():
         j, how = fm19_history_block(u // MULT, port_plhs_del[u], hb)
         if j is None:
             stats[f"history clear: no FM19 block ({how})"] += 1
+            no_history[u // MULT] = how
             continue
         kept = [r for r in hb["blocks"][j] if (r["year"], r["Ttea"]) not in port_plhs_del[u]]
         rows = history_rows(kept, DB.SEASON_END_YEAR)
@@ -711,6 +823,8 @@ def main():
         out.extend(to_fm24(x) for x in b.out)
         stats[f"history clear: FM19 rows written back ({how})"] += 1
         stats["history clear: FM19 rows"] += len(rows)
+    with open(DB.src(f"{country}_history_missing.json"), "w", encoding="utf-8") as f:
+        json.dump(no_history, f, indent=0)
 
     # achievements (user 2026-12-06, option 2): rebuilt up to the season before the retro season from the FM19
     # save (the database WITH the MadScientist's patch: his deletes of later titles already applied)
@@ -755,9 +869,21 @@ def main():
         # the country file's port records, history in the FM24 row form, then the layer (last record wins)
         base = [port_record(r, olvl19, layer_cleared, stats, ach_cleared, deleted) for r in H.records(country_xml)]
         base = [r for r in base if r]
+        chst, chst_comps, chst_manual = comp_history_records(country, stats)
+        n = len(base)
+        base = [r for r in base if not (f'<unsigned id="property" value="{CHST_ID}"/>' in r
+                                        and int(UID_RE.search(r).group(1)) in chst_comps)]
+        stats["competition history: port deletes replaced"] = n - len(base)
         stats["port records"] = len(base)
         stats["port history records → FM24 form"] = sum(1 for r in base if PLHS_ID in r[:300])
         out = ptyp_first(fix_person_lists(base + out, stats), templates.get("Ptyp", (0, None))[1], stats)
+        divs, sizes = division_records(country, country_xml, stats)
+        out += divs + chst
+        for c, r in chst_manual:
+            print(f"competition history, delete by hand: competition {c} {r['chsy']}/{r['chey']} "
+                  f"(FM24 row not fully known: places {r['pla']})")
+        print("expected clubs per division (B teams counted where FM24 has them):",
+              ", ".join(f"{k} {n}" for k, n in sizes.items()))
     if "--club" in sys.argv or "--uids" in sys.argv:
         club = int(sys.argv[sys.argv.index("--club") + 1]) if "--club" in sys.argv else None
         squad = set()
