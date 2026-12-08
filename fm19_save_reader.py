@@ -18,6 +18,7 @@ height 3254/3255, weight 3206/3208, personality (DOB + 13..20) ~99.6%, positions
 5 x editor + d as in FM21 (d constant for 2,383 of 3,051 checked persons). Lookup tables (nation, club,
 person index → id) are not resolved yet: relations and nationality keep the save indexes.
 Player history: read_history_blocks / align_history (rows with real team / competition ids).
+Achievements: read_achievements (rows up to the end of the season before the retro season, FM24 form).
 """
 
 import bisect
@@ -25,7 +26,8 @@ import json
 import re
 import struct
 import sys
-from collections import defaultdict
+import datetime
+from collections import Counter, defaultdict
 
 import db_profile as DB
 import fm17_save_reader as F
@@ -66,6 +68,91 @@ def read_history_blocks(save_path):
         blocks.append(rows)
         k += 4 + 4 * n
     return blocks
+
+
+# ── Achievements ("Feitos": person_record_history_ls.dat / _dt.cmt) ──────────────
+# As FM17 (fm17_save_reader.achievement_rows; block pointer [u32 block][05] before the birth date, the block no
+# other person claims when there are several) except the row kind, at +51. Team / competition indexes as the
+# FM17 17.3.0 save (Roma 954, Brescia 967, Serie A 22); tables found by decoding Totti (12230) - senior debut
+# Roma v Brescia 28/03/1993 in Serie A, first goal v Foggia 1994, Coppa Italia runner-up 1993, Serie A 2001,
+# Supercoppa 2001, Serie A / Coppa runner-up 2002 / 2003, Euro 2000 runner-up (2026-12-07).
+ACH_KIND_AT = 51
+# placings 1-6 as they are (FM19 database codes, plac 3 = third place). Placing 255 = other kinds by the flag
+# byte (64 relegated: Milan 1980 / 1982; 8, 32, 40 promotions in Serie B / C1) - FM24 codes not known (FM19 XML
+# has 50 / 52 / 54): skipped until an FM24 editor sample
+ACH_PLACES = (1, 2, 3, 4, 5, 6)
+
+
+def ach_block_offsets(ls):
+    starts, k = [], 17
+    for _ in range(struct.unpack_from("<I", ls, 13)[0]):
+        starts.append(k)
+        k += 4 + 4 * struct.unpack_from("<I", ls, k)[0]
+    return starts
+
+
+def ach_tables(b, ls, dt, starts, totti_block):
+    """(teams, competitions) {index: id}, anchored on Totti's senior debut row (Roma 1100 v Brescia 1113, Serie A
+    32)."""
+    k = starts[totti_block]
+    debut = None
+    for off in struct.unpack_from(f"<{struct.unpack_from('<I', ls, k)[0]}I", ls, k + 4):
+        _, team, opp, comp = struct.unpack_from("<H4xxIxI4xH", dt, off + 3)
+        if struct.unpack_from("<H", dt, off + ACH_KIND_AT)[0] == 0x7A and dt[off + 35] == 0 and not dt[off + 32] & 0x80:
+            debut = (team, opp, comp)
+            break
+    if not debut:
+        sys.exit("achievements: Totti's senior debut row not found")
+    teams = next((t for t in (R.walk_index_table(b, c) for c in F._table_candidates(b, 1100))
+                  if t.get(debut[0]) == 1100 and t.get(debut[1]) == 1113), {})
+    comps = {}
+    for c in F._table_candidates(b, 32):
+        # some competition records exceed 60 KB (index 197: 64,473 bytes): wide span, 5,128 competitions
+        t = F.walk_trailer_table(b, struct.unpack_from("<I", b, c)[0], c, span=600_000)
+        if t.get(debut[2]) == 32:
+            comps = t
+            break
+    if not (teams and comps):
+        sys.exit(f"achievements: tables not found (teams {len(teams):,}, competitions {len(comps):,})")
+    return teams, comps
+
+
+def read_achievements(save_path, b, recs, names, cutoff):
+    """{person id: FM24 achievement rows (team, comp, plac, year[, otea])} up to `cutoff` (date)."""
+    ls = F.load_file(save_path, "person_record_history_ls.dat")
+    dt = F.load_file(save_path, "person_record_history_dt.cmt")
+    starts = ach_block_offsets(ls)
+    sizes = [struct.unpack_from("<I", ls, k)[0] for k in starts]
+    cands = {}
+    for pid, (s, e, _) in recs.items():
+        r = b[s:e]
+        ident = R.locate_identity(r, *names)
+        if not ident:
+            continue
+        p = ident[0]
+        cands[pid] = [v for v in (struct.unpack("<I", m.group(1))[0]
+                                  for m in F.ACH_BLOCK_RE.finditer(r, max(0, p - 450), p))
+                      if 0 < v < len(sizes) and sizes[v]]
+    claims = defaultdict(int)
+    for c in cands.values():
+        for v in c:
+            claims[v] += 1
+    own = {}
+    for pid, c in cands.items():
+        o = [v for v in c if claims[v] == 1] if len(c) > 1 else c
+        if len(o) == 1:
+            own[pid] = o[0]
+    if 12230 not in own:
+        sys.exit("achievements: no block for Totti (12230)")
+    teams, comps = ach_tables(b, ls, dt, starts, own[12230])
+    skipped = Counter()
+    out = {pid: F.achievement_rows(ls, dt, v, teams, comps, kind_at=ACH_KIND_AT, cutoff=cutoff, skipped=skipped,
+                                   places=ACH_PLACES)
+           for pid, v in own.items()}
+    print(f"achievements: {len(sizes):,} blocks, {len(own):,} persons with a block, "
+          f"{sum(1 for x in out.values() if x):,} with rows up to {cutoff}, "
+          f"{sum(len(x) for x in out.values()):,} rows; skipped {dict(skipped.most_common(8))}")
+    return out
 
 
 def fm19_xml_club_and_dob():
@@ -125,7 +212,7 @@ def align_history(b, recs, birth, club, blocks):
         if i2 - i1 == j2 - j1:
             for t in range(1, i2 - i1):
                 assign[i1 + t] = j1 + t
-    return {flagged[i]: j for i, j in assign.items()}, len(flagged), len(anchors)
+    return {flagged[i]: j for i, j in assign.items()}, flagged, len(anchors)
 
 
 def read(save_path):
@@ -156,7 +243,16 @@ def read(save_path):
     hist, flagged, anchors = align_history(b, recs, birth, club, blocks)
     for pid, j in hist.items():
         out[pid]["history"] = blocks[j]
-    print(f"history: {len(blocks):,} blocks, {flagged:,} persons flagged, {anchors:,} anchors, "
+    ach = read_achievements(save_path, b, recs, names, datetime.date(DB.SEASON_END_YEAR - 1, 7, 1))
+    for pid, rows in ach.items():
+        if pid in out:
+            out[pid]["achievements"] = rows
+    # every block with the flagged-person order, for a country-level second alignment (fm24_layer.py: persons
+    # whose port history deletes anchor a block - 2026-12-07)
+    json.dump({"blocks": blocks, "flagged": flagged, "assigned": {str(k): v for k, v in hist.items()},
+               "birth": {str(k): v for k, v in birth.items() if k in set(flagged)}},
+              open(DB.src("fm19_history_blocks.json"), "w", encoding="utf-8"))
+    print(f"history: {len(blocks):,} blocks, {len(flagged):,} persons flagged, {anchors:,} anchors, "
           f"{len(hist):,} persons with a block")
     return out
 

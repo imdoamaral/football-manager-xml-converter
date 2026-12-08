@@ -126,13 +126,16 @@ def walk_trailer_table(b, idx, pos, span=60000):
     return out
 
 
-def achievement_rows(ls, dt, block, teams, comps):
+def achievement_rows(ls, dt, block, teams, comps, kind_at=3, cutoff=ACH_CUTOFF, skipped=None, places=(1, 2)):
     """FM17 achievement rows of one block → FM24 rows. Row: [3 bytes][u16 kind][ff x4][00][u32 team][00]
     [u32 opponent][ff x4][u16 competition][u16 award][u16 day][u16 year][u8 a][u8 b]..[u8 placing at +35].
     kind 0x20 = awards (award id at +25: player of the year, top scorer...) - not achievements, skipped.
     Types (checked on Totti against the FM17 editor; FM24 codes from anexos-claude/fm24_feitos_tipos.xml):
     placing 1 winner → 1, placing 2 runner-up → 2, placing 0 with b 0x80 first senior goal → 53, placing 0
-    otherwise senior debut → 51; other placings not mapped yet (skipped)."""
+    otherwise senior debut → 51; other placings not mapped yet (skipped).
+    FM19 save (2003/04 work): same row except the kind u16, at +51 (kind_at); skipped = Counter of the rows
+    left out (by reason); places = placings written as they are (FM19: 1-6, plac 3 = third place checked on
+    Maldini - Milan 1989 / 2000 / 2003, Italy World Cup 1990)."""
     nb = struct.unpack_from("<I", ls, 13)[0]
     if block >= nb:
         return []
@@ -142,16 +145,20 @@ def achievement_rows(ls, dt, block, teams, comps):
     n = struct.unpack_from("<I", ls, k)[0]
     out = []
     for off in struct.unpack_from(f"<{n}I", ls, k + 4):
-        kind, team, opp, comp, award, day, year = struct.unpack_from("<H4xxIxI4xHHHH", dt, off + 3)
+        _, team, opp, comp, award, day, year = struct.unpack_from("<H4xxIxI4xHHHH", dt, off + 3)
+        kind = struct.unpack_from("<H", dt, off + kind_at)[0]
         a, bb, placing = dt[off + 31], dt[off + 32], dt[off + 35]
         if kind == 0x20 or not year:
             continue
         date = datetime.date(year, 1, 1) + datetime.timedelta(days=day - 1)
-        if date >= ACH_CUTOFF:
+        if date >= cutoff:
             continue
-        plac = {1: 1, 2: 2}.get(placing) if placing else (None if a else (53 if bb & 0x80 else 51))
+        plac = (placing if placing in places else None) if placing else (None if a else (53 if bb & 0x80 else 51))
         team_id, comp_id = teams.get(team), comps.get(comp)
         if plac is None or team_id is None or comp_id in (None, 0xFFFFFFFF):
+            if skipped is not None:
+                skipped[f"placing {placing} a {a}" if plac is None else
+                        "team not in table" if team_id is None else "competition not in table"] += 1
             continue
         row = {"team": team_id, "comp": comp_id, "plac": plac, "year": year}
         if plac in (51, 53) and teams.get(opp) not in (None, 0xFFFFFFFF):

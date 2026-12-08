@@ -86,13 +86,62 @@ Findings 2026-12-06:
   edits, the layer clears Pacl and rebuilds their achievements up to 2003/04 from the FM19 save (FM17 layout:
   fm17_save_reader.achievement_rows + reference tables), like the history. FM24-only pre-2003 achievements are
   lost (accepted by choosing option 2).
-- **CURRENT STATE / NEXT (2026-12-06):** `python fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml`
-  (288,982 records; `--club 1100` = Roma test file, `--layer-only`). User checks: Totti, Emerson, Samuel OK
-  except FM24-only achievements. Next steps, in order:
-  1. achievements from the FM19 save (option 2 above);
+- **Achievements from the FM19 save (option 2), done 2026-12-07** (`fm19_save_reader.read_achievements` →
+  `achievements` in fm19_save_persons.json; fm24_layer.py step 3): FM19 rows = FM17 layout except the kind u16
+  at +51; team / competition indexes as FM17 17.3.0 (Roma 954, Serie A 22), competition table needs a wide walk
+  (records > 60 KB): 5,128 competitions. 13,214 persons with a block, 4,522 with rows up to 30/06/2003, 23,228
+  rows. Placings 1-6 written as they are (3 = third place: Maldini / Milan 1989, 2000, 2003; Italy 1990).
+  Checked: Totti 11 rows (debut v Brescia 1993, first goal v Foggia 1994, Coppa runner-up 1993 / 2003, U21
+  1995 / 1996, Mediterranean Games 1997, Euro 2000, Serie A 2001 / 2002, Supercoppa 2001), Maldini (European
+  Cups 1989 / 1990 / 1994 / 2003, World Cup runner-up 1994), Samuel (River 1997-98, Boca 1998-2000).
+  Italy layer: 528 FM23-base persons with port Pacl records → clear + 965 FM19 rows (their 1,517 port Pacl
+  records dropped); 97 port-created persons matched to FM19 (Totti) → 318 rows added; 32 without an FM19
+  block keep the port's records; base persons with port Pacl but no FM19 match (~400) keep them too.
+  NOT written: placing 255 rows (flag 64 relegated, 8 / 32 / 40 promotions; FM19 XML codes 50 / 52 / 54,
+  FM24 codes unknown - needs an FM24 editor sample: a relegation and a promotion), 616 rows whose competition
+  is not in the table. FM24-only achievements of FM23-base persons the port does NOT edit stay (FM24
+  achievement table not decoded).
+- **Second nations (PNRs) of the FM21 / FM22 port layers, fixed 2026-12-07** (Roma test): Lassissi (the FM21
+  port's re-created person 3776994877757627585 - FM19 401279 is an orphan, absent from FM24 24.3.0) showed an
+  empty "Segundos países" row instead of France = NO EU PASSPORT. The FM21 / FM22 layers write the column as
+  "info" (blank 0); FM24 calls it "ntin" (blank 80 "Elegível para país"): the add worked, the set failed.
+  `fm24_layer.port_pnrs_to_fm24` applies the 2001/02 converter's rule (info → ntin; a set on a blank row gets a
+  set ntin 80 → 0 first). Italy: 107 records (FM23-layer records already use ntin: Emerson was OK). Column
+  check of every port list property vs the FM23 layer: only PNRs, Plhs (already converted) and chst (FM19-FM22
+  forms; competition history - with the divisions step) differ. Second nationality decides the EU passport
+  (user): the large-scale save check must compare second nations (expected vs game).
+  Seen in the test: Walter Samuel has Spanish second nationality from the FM24 base (no port record) - maybe
+  anachronistic for 2003 (Real Madrid 2004/05): to review with the second-nations report (FM19 base values).
+- **History of FM23-base persons the port edits with row deletes only, cleared 2026-12-07** (user, option A):
+  Musacco 826261 (Roma test): 17 of 20 "Entrada apagada" Não - the deletes are FM19 rows (no join / leaving,
+  written as 1900) and FM24's rows have join dates; only rows without a date in FM24 matched. Italy: 792 base
+  persons outside the FM19 clear + rebuild had port Plhs deletes, 9,876 of their 9,881 deleted rows are >= 2003
+  (the post-2003 career; FM19 layer 404 persons, FM21 layer 381). 185 are deleted by the port; the other 607
+  get a clear and lose all port history records (39 sets on rows the clear removes). FM24 save: pl_hist is
+  EMPTY (FM24 does not keep the database history there) - no FM24 rows to write exact deletes.
+  **Pre-2003 rows written back from the FM19 save, 2026-12-07 (part 1)** (`fm24_layer.fm19_history_block`;
+  fm19_save_reader also writes `fm19_history_blocks.json`: every block, flagged-person order, alignment): 135
+  of the 607 get their FM19 block minus the rows the port deletes (1,151 rows): 129 by the block already
+  aligned to the same id (they were missing from fm19_fm23_match - Musacco: Cosenza 1999-2000, Thiene 2001,
+  Frosinone 2002 = FM24), 6 by a port anchor (free block in the order window; two (year, team) rows in common
+  with the port deletes, or continuity: last row before 2003 at the club of the first deleted season). Sample
+  checked (Scarpi, Frick, Pinilla, Taldo, Goretti...: each block ends where the port's deleted career starts).
+  Still without rows: 391 not flagged in the FM19 save (absent or no history), 48 no anchor, 31 no free block,
+  1 tie. **Part 2 (later, user decides after part 1):** the FM23 day-one save's pl_hist holds the history WITH
+  the port applied (10,108 blocks, most ending 1995-2004; ls: block count at 12, blocks from 16; dt rows 40
+  bytes at offset + 8: [u16 year][u16 year][flag][apps][goals][i32 -1][u32 team id x2][u32 comp id x2]..
+  [join day u16, year u16][leaving] - team / competition are IDS); no person → block pointer and the FM23
+  save's person records do not decode yet → continuity anchor only (weak).
+- **CURRENT STATE / NEXT (2026-12-07):** `python fm24_layer.py italy` → `output/2003/fm24/italy_fm24_final.xml`
+  (294,258 records; `--club 1100` = Roma test file, 8,054 records, `--layer-only`). Roma import tests
+  2026-12-07: achievements (Totti 11, Samuel 6), history (Panucci, Tommasi, Pelizzoli, Lassissi), Lassissi's
+  France second nation (after the PNRs fix), Musacco's history clear (option A) OK. Next:
+  1. Roma retest: Musacco's history rows 1999-2002 written back (Cosenza, Cosenza, Thiene, Frosinone);
   2. divisions FM23 → FM24 (rosters; first the user confirms in the FM23 editor the flagged ids 1301394,
      1400403, 1301397) and 2023 history;
-  3. large-scale check through a save (user starts a game with the file and saves; we read the save).
+  3. large-scale check through a save (user starts a game with the file and saves; we read the save) -
+     including second nations (EU passport);
+  4. part 2 of the pre-2003 history recovery (FM23 save), if wanted.
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by

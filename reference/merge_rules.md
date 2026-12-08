@@ -38,6 +38,7 @@ FM17 is left out of the first flow (user, 2026-12-06): a separate pass at the en
 |---|---|
 | Retro (attributes, CA/PA, club, contract, wage, value, reputation) | FM19 patch (MadScientist) ↔ FM23 port, validation decides per category |
 | Lost in the ports (history to 2003, weight, shirt number…) | FM19 patch / FM19 save |
+| Achievements up to 2002/03 (user 2026-12-06, option 2) | FM19 save REPLACES (clear + rebuild) for FM23-base persons the port edits; ADDED for port-created persons; FM24-only pre-2003 rows lost |
 | Player (preferred moves, feet, positions, hidden attributes) | FM19 → FM24 (FM17 later pass) |
 | Real world (personality, relations, favourite clubs) | FM24 → FM19 (personality included: user 2026-12-06) |
 | Future career (job preference, future coach) | FM24 → FM19 |
