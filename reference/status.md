@@ -351,9 +351,18 @@ Findings 2026-12-06:
      Milan 703963 CA 177 among them; their names come from FM24's base person of that id). The 10 nameless
      Roma players are NOT among the 471. Decoding the FM23 save's person records would also give names
      (useful for the nameless problem). Part 2: next round (user).
-  3. large-scale check through a save (user starts a game with the file and saves; we read the save) -
+  3. **NEXT (user, 2026-12-08): part 2 of the pre-2003 history recovery** - decode the FM23 day-one save's
+     person records (person → pl_hist block; also a name source) for the 471 base persons left without
+     history (`output/2003/src/italy_history_missing.json`, survey above);
+  4. large-scale check through a save (user starts a game with the file and saves; we read the save) -
      including second nations (EU passport);
-  4. part 2 of the pre-2003 history recovery (FM23 save), if wanted.
+  5. nameless players in game (Roma: 4606, 12533 Montella, 108414, 121098, 826261, 2008259, 3801597,
+     3801611, 3801694, 7200103 - FM23-base persons the port edits without name records; Montella exists in
+     FM24's base; cause not understood; first step: compare him in the editor, default database vs after
+     the import);
+  6. club league history (Clhs) from 2003/04 on: delete FM24's rows (2001/02: automatic from the two saves,
+     fm21_club_history.py);
+  7. deletes of FM24-only persons (players that appeared after 2003).
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by
