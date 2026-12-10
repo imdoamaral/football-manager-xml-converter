@@ -403,9 +403,12 @@ Findings 2026-12-06:
      "Criado": a person the Empty Database deletes is CREATED anew by the merge with only the fields the
      country .fmf carries. Samuel in game: birth city wrong; foot, height / weight, positions right (the file
      writes them). So every base person the file changes needs its full identity written: names, nationality
-     (+ second), birth city... (2001/02 conclusion again). Source decided: decode FM24's shipped database
-     (people_db.dat + name tables) - user postponed it ("em outro momento", 2026-12-10). Undelete records:
-     not used;
+     (+ second), birth city... (2001/02 conclusion again). Source (user, 2026-12-10): FIRST an FM24 save (new game on the default
+     database; the "Ligas Jogáveis" save already used for divisions / club history) read with the existing
+     save reader - check that it gives names, nationality (+ second), birth city and covers every person the
+     file changes; if persons are missing, the user creates an FM24 game with more leagues / full detail (as
+     for FM19). Decoding FM24's shipped database (people_db.dat + name tables) only if saves are not enough.
+     Postponed by the user ("em outro momento", 2026-12-10). Undelete records: not used;
   6. club league history (Clhs) from 2003/04 on: delete FM24's rows (2001/02: automatic from the two saves,
      fm21_club_history.py);
   7. deletes of FM24-only persons (players that appeared after 2003).
