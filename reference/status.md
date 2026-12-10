@@ -364,10 +364,48 @@ Findings 2026-12-06:
      Import test `--uids 8074,703963,704213` (Del Piero, Pirlo, Colucci): OK (user, 2026-12-10);
   4. large-scale check through a save (user starts a game with the file and saves; we read the save) -
      including second nations (EU passport);
+     FM19 alignment check (2026-12-10, user: Nesta in game with Chamot's career - FM19 block shifted by one,
+     Chamot 8430 / Nesta 8432 both at Milan 2002, Rosario Central at 12): `fm23_history.py` now also aligns
+     every flagged FM23 person (anchors without blocks starting before 13, DP between anchors) and checks the
+     FM19 blocks the layer writes: Italy 539 checked, 526 agree, 13 disagree; the FM23 block replaces the FM19
+     one only when the port facts (2003 club in 2002, continuity, age) support it better: Nesta, Grieco
+     704863, Damonte 3804715 (`<country>_fm19_check.json`); 10 kept (Schopp: FM19 right). Port-created persons'
+     FM19 history is not checkable this way (no FM23 base record). Test `--uids 8432,704863,3804715`: OK (user,
+     2026-12-10).
+     Duplicated players in game (user 2026-12-10: Roque Junior and Kaladze at Milan, Pelizzoli at Roma) = the
+     "orphans" below: base persons absent from the FM23 base that the FM20 port re-created; their FM19-era
+     records applied to nobody in FM23 but revive FM24's base person. Italy: 298 base persons of the file are
+     absent from the FM23 base; 184 have a port re-creation with the same name (FM19 save names) → all their
+     records dropped (15,022; `<country>_orphans.json`). Left (review): 88 without an FM19 name, 24 without a
+     re-creation (Fernando Couto 1108, Branca 7944, Colomba 20187, De Canio 708021...; the 1915386xxx ones -
+     Pirlo, Del Piero, Simic - are not in FM24 either), 2 with several matches.
   5. nameless players in game (Roma: 4606, 12533 Montella, 108414, 121098, 826261, 2008259, 3801597,
      3801611, 3801694, 7200103 - FM23-base persons the port edits without name records; Montella exists in
      FM24's base; cause not understood; first step: compare him in the editor, default database vs after
-     the import);
+     the import); user 2026-12-10: name shown in the editor after the import AND in the merged database;
+     in game without the merge: names OK (but FM24's default players stay - the merge is required, also to
+     join the countries in one .fmf, modders' standard); Montella and Longo are NOT in the Empty Database.
+     So the name is lost when the game is created from the merged database - cause open. Test 2026-12-10
+     (`italy_1100_names_test_fm24.xml`: Roma file + Pfna / Psna (/ Pcna) with odvl = the same name, version
+     3569, for 8 of them): all names shown after merge + new game, BUT Samuel, Dellas, Tomic, Chivu shown as
+     Italian (no Pnti record in the file; their Phgn heritage nation is right) - the merge / game start loses
+     the identity fields of these persons; written explicitly they survive. Musacco 826261 / Pelizzoli 3801694
+     were orphan duplicates (dropped). FM24's shipped database (data/database/db/2300/2300_fm/people_db.dat:
+     [8-byte header][u32 len][zstd frame]..., 377 MB) holds every person record (uid found for Montella,
+     Samuel, Longo); names are not inline (name ids; lang_db.dat does not decompress the same way) - a source
+     of FM24's exact identity values if decoded (client_db.dat / lang_db.dat = fmf. containers after 8 bytes:
+     name_table_0/1/2, person_names...). Empty Database 24.3.0 (user's XML export, anexos-claude/Empty
+     Database 24.3.0.xml, 2026-12-10) = 674,200 person deletes only (DELE true, is_client_field, version 3561);
+     the 10 nameless ARE deleted there, but so are Longo, Malafronte, Cufre... (named); Panucci, Tommasi,
+     Lassissi are not deleted (kept). Test built: `italy_1100_undelete_test_fm24.xml` = Roma file + DELE
+     false for its 21 base persons (no explicit names). RESULT (user, 2026-12-10): nationality still Italian.
+     The merged editor shows for Samuel / Montella "Removido" (Empty DB), "Removido" (the undelete), then
+     "Criado": a person the Empty Database deletes is CREATED anew by the merge with only the fields the
+     country .fmf carries. Samuel in game: birth city wrong; foot, height / weight, positions right (the file
+     writes them). So every base person the file changes needs its full identity written: names, nationality
+     (+ second), birth city... (2001/02 conclusion again). Source decided: decode FM24's shipped database
+     (people_db.dat + name tables) - user postponed it ("em outro momento", 2026-12-10). Undelete records:
+     not used;
   6. club league history (Clhs) from 2003/04 on: delete FM24's rows (2001/02: automatic from the two saves,
      fm21_club_history.py);
   7. deletes of FM24-only persons (players that appeared after 2003).
@@ -382,7 +420,8 @@ Findings 2026-12-06:
   XMLs over the default FM24 database → one file per country, port records + layer.)
 FM17 pass: left out of the first 2003/04 flow, done at the end (user, 2026-12-06). Add/replace rules
 for every overlay source: `reference/merge_rules.md`. Required fields so far (user, 2026-12-10, Totti pilot):
-hidden attributes consistency PDcy, dirtiness PDdt, important matches PDim, injury proneness PDij (not decoded
+hidden attributes consistency PDcy, dirtiness PDdt, important matches PDim, injury proneness PDij, versatility PDvs
+(user 2026-12-10) (not decoded
 in fm17_save_reader.py yet).
 Open: Pcti/Cdvi ownership in split pass 1 reads every layer (a last null keeps an earlier layer's value) -
 use the last record / the save's club lists; comp_names.json for 2003; rosters FM23→FM24.
