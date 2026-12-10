@@ -351,9 +351,17 @@ Findings 2026-12-06:
      Milan 703963 CA 177 among them; their names come from FM24's base person of that id). The 10 nameless
      Roma players are NOT among the 471. Decoding the FM23 save's person records would also give names
      (useful for the nameless problem). Part 2: next round (user).
-  3. **NEXT (user, 2026-12-08): part 2 of the pre-2003 history recovery** - decode the FM23 day-one save's
-     person records (person → pl_hist block; also a name source) for the 471 base persons left without
-     history (`output/2003/src/italy_history_missing.json`, survey above);
+  3. part 2 of the pre-2003 history recovery - DONE 2026-12-10 (`fm23_history.py`, details in its
+     docstring): the FM23 save's blocks follow the person index (trailer index of the game_db records, like
+     FM21); FM19-known persons matched to FM23 blocks by (year, team) rows give 2,242 increasing anchors;
+     between its anchors each person gets the block with evidence (rows the port deletes - they did not apply
+     in FM23 either -, 2003 club, continuity). 260 of the 471 get FM23 rows (2,542 rows; Serie A 21, B 13,
+     C 207...; Del Piero 8074 Padova → Juventus, Pirlo 703963 Brescia / Inter / Reggina / Milan). Left without
+     rows: 76 not in the FM23 base, 14 no block between the anchors + 108 no block with evidence (most: no
+     history in the FM23 save - retired in FM23's base: Helveg, Antonioli, Kily González, Okan Buruk, Tare),
+     4 ties, 9 blocks taken by a better match. Person names: NOT decoded (game_db is the FM23 base; the
+     port's changes are in person_db_changes.cmt). Run order: fm24_layer → fm23_history → fm24_layer.
+     Import test `--uids 8074,703963,704213` (Del Piero, Pirlo, Colucci): OK (user, 2026-12-10);
   4. large-scale check through a save (user starts a game with the file and saves; we read the save) -
      including second nations (EU passport);
   5. nameless players in game (Roma: 4606, 12533 Montella, 108414, 121098, 826261, 2008259, 3801597,
@@ -373,7 +381,9 @@ Findings 2026-12-06:
   the FM19 record version kept). (First plan "FM23 .fmf as base + separate layer XML" dropped: the user opens
   XMLs over the default FM24 database → one file per country, port records + layer.)
 FM17 pass: left out of the first 2003/04 flow, done at the end (user, 2026-12-06). Add/replace rules
-for every overlay source: `reference/merge_rules.md`.
+for every overlay source: `reference/merge_rules.md`. Required fields so far (user, 2026-12-10, Totti pilot):
+hidden attributes consistency PDcy, dirtiness PDdt, important matches PDim, injury proneness PDij (not decoded
+in fm17_save_reader.py yet).
 Open: Pcti/Cdvi ownership in split pass 1 reads every layer (a last null keeps an earlier layer's value) -
 use the last record / the save's club lists; comp_names.json for 2003; rosters FM23→FM24.
 

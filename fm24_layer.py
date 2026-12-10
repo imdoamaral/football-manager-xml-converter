@@ -27,7 +27,8 @@ Contents (user, 2026-12-06):
        FM19 starts in 2018); FM24 reads FM19-version records (the FM19 file opens in the FM24 editor)
      - value only in the FM19 save → a record of the same property from the FM23 file used as the template
      - history: rows of the FM19 save (person_builder rows, converted with the FM24 rules verified in the
-       2001/02 imports); FM23-base persons get a clear first (their FM24 base history runs to 2023)
+       2001/02 imports); FM23-base persons get a clear first (their FM24 base history runs to 2023); persons
+       without an FM19 block: the FM23 day-one save's block (fm23_history.py → <country>_fm23_history.json)
   3. achievements up to the season before the retro season from the FM19 save (see main: FM23-base persons
      whose achievements the port edits are cleared and rebuilt; port-created persons get rows added)
   4. divisions: Cdvi records to the 2003/04 rosters of reference/2003/rosters/<country>.json (division_records)
@@ -36,6 +37,7 @@ Not yet: club history 2023, deletes of FM24-only persons (competition history: c
 
 import collections
 import json
+import os
 import random
 import re
 import sys
@@ -636,7 +638,6 @@ def comp_history_records(country, stats):
     deletes are FM19 rows (chsy = chey = year, chtf 0) and miss FM24's (season start = year - 1, chtf 4):
     Juventus 2004/05, 2011/12, 2014/15, 2015/16 and Napoli 2022/23 survived the Italy import (2026-12-08).
     Returns (records, competition uids whose port deletes are replaced, rows left to the user)."""
-    import os
     path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "output", "fm21",
                         f"{country}_save_comp_history.json")
     if not os.path.exists(path):
@@ -801,6 +802,10 @@ def main():
     # FM19 save when a block is found (fm19_history_block): the block minus the rows the port deletes.
     hb = json.load(open(DB.src("fm19_history_blocks.json"), encoding="utf-8"))
     no_history = {}                   # person id → why no FM19 block (part 2: the FM23 save's pl_hist)
+    # part 2 (2026-12-10): blocks of the FM23 day-one save for persons without an FM19 block (fm23_history.py,
+    # which reads the no_history list written below - run it after a first fm24_layer run)
+    p23 = DB.src(f"{country}_fm23_history.json")
+    fm23 = json.load(open(p23, encoding="utf-8")) if os.path.exists(p23) else {}
     for u in sorted(port_plhs_del):
         if u % MULT or u in deleted or u in layer_cleared:
             continue
@@ -811,18 +816,22 @@ def main():
         if j is None:
             stats[f"history clear: no FM19 block ({how})"] += 1
             no_history[u // MULT] = how
-            continue
-        kept = [r for r in hb["blocks"][j] if (r["year"], r["Ttea"]) not in port_plhs_del[u]]
+            if str(u // MULT) not in fm23:
+                continue
+            block, how = fm23[str(u // MULT)]["rows"], "FM23 save"
+        else:
+            block = hb["blocks"][j]
+        kept = [r for r in block if (r["year"], r["Ttea"]) not in port_plhs_del[u]]
         rows = history_rows(kept, DB.SEASON_END_YEAR)
         if not rows:
-            stats["history clear: FM19 block without rows to keep"] += 1
+            stats["history clear: block without rows to keep"] += 1
             continue
         b = Builder(u)
         for row, yror in rows:
             b.history_row(row, yror)
         out.extend(to_fm24(x) for x in b.out)
-        stats[f"history clear: FM19 rows written back ({how})"] += 1
-        stats["history clear: FM19 rows"] += len(rows)
+        stats[f"history clear: rows written back ({how})"] += 1
+        stats["history clear: rows written back"] += len(rows)
     with open(DB.src(f"{country}_history_missing.json"), "w", encoding="utf-8") as f:
         json.dump(no_history, f, indent=0)
 
