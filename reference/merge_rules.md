@@ -44,6 +44,6 @@ FM17 is left out of the first flow (user, 2026-12-06): a separate pass at the en
 | Future career (job preference, future coach) | FM24 → FM19 |
 Base persons the layer does not touch keep FM24's values automatically.
 FM17 pass, fields required (user, 2026-12-10, seen on the Totti pilot): hidden attributes consistency (PDcy),
-dirtiness (PDdt), important matches (PDim), injury proneness (PDij) come from FM17. Replace vs fill-only-if-missing:
+dirtiness (PDdt), important matches (PDim), injury proneness (PDij) and versatility (PDvs, user 2026-12-10) come from FM17. Replace vs fill-only-if-missing:
 decided when the pass is done. fm17_save_reader.py does not decode them yet (2001/02 FM17 work skipped hidden
 attributes).

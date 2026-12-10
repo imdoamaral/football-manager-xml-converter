@@ -32,6 +32,8 @@ Contents (user, 2026-12-06):
   3. achievements up to the season before the retro season from the FM19 save (see main: FM23-base persons
      whose achievements the port edits are cleared and rebuilt; port-created persons get rows added)
   4. divisions: Cdvi records to the 2003/04 rosters of reference/2003/rosters/<country>.json (division_records)
+  5. records of base persons absent from the FM23 base that the port re-created are dropped (fm23_history.py →
+     <country>_orphans.json; they revived FM24's base person next to the re-creation: duplicates)
 Not yet: club history 2023, deletes of FM24-only persons (competition history: comp_history_records).
 """
 
@@ -776,12 +778,20 @@ def main():
     # history
     plhs = prop_id("Plhs")
     layer_cleared = set()             # FM23-base persons whose history the layer clears and rebuilds
+    # FM19 blocks the FM23 save contradicts, the port facts supporting the FM23 block (fm23_history.py; Nesta
+    # had Chamot's career - a shifted FM19 alignment): the FM23 rows replace them
+    pc = DB.src(f"{country}_fm19_check.json")
+    fm19_check = json.load(open(pc, encoding="utf-8")) if os.path.exists(pc) else {}
     for u23, c in compare.items():
         n19, n23 = c["lists"].get("Plhs", [0, 0])
         if not n19 or n23 > 0 or int(u23) in deleted:
             continue
         sp = save19.get(str(int(c["fm19"]) // MULT)) if int(c["fm19"]) % MULT == 0 else None
-        rows = history_rows((sp or {}).get("history") or [], DB.SEASON_END_YEAR)
+        hist = (sp or {}).get("history") or []
+        if int(u23) % MULT == 0 and str(int(u23) // MULT) in fm19_check:
+            hist = fm19_check[str(int(u23) // MULT)]["rows"]
+            stats["history: FM19 block replaced by the FM23 block (check)"] += 1
+        rows = history_rows(hist, DB.SEASON_END_YEAR)
         if not rows:
             continue
         if c["kind"] == "base":
@@ -819,6 +829,8 @@ def main():
             if str(u // MULT) not in fm23:
                 continue
             block, how = fm23[str(u // MULT)]["rows"], "FM23 save"
+        elif how == "same id" and str(u // MULT) in fm19_check:
+            block, how = fm19_check[str(u // MULT)]["rows"], "FM23 save, FM19 block contradicted"
         else:
             block = hb["blocks"][j]
         kept = [r for r in block if (r["year"], r["Ttea"]) not in port_plhs_del[u]]
@@ -917,6 +929,15 @@ def main():
         path = DB.out(f"{country}_{club}_test_fm24.xml" if club is not None else f"{country}_uids_test_fm24.xml")
         print(f"test file: {len(squad)} persons ({'club ' + str(club) if club is not None else '--uids'}), {len(base):,} port records + "
               f"{len(layer):,} layer records")
+    # base persons absent from the FM23 base that the port re-created (fm23_history.py → <country>_orphans.json):
+    # their records revived FM24's base person next to the port's re-creation (duplicates: Roque Junior,
+    # Pelizzoli - user 2026-12-10) → every record of theirs dropped
+    po = DB.src(f"{country}_orphans.json")
+    if os.path.exists(po):
+        gone = {int(k) * MULT for k in json.load(open(po, encoding="utf-8"))["replaced"]}
+        n = len(out)
+        out = [r for r in out if int(UID_RE.search(r).group(1)) not in gone]
+        stats["records of base persons the port re-created (orphans) dropped"] = n - len(out)
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
         for r in out:
