@@ -34,7 +34,8 @@ Contents (user, 2026-12-06):
   4. divisions: Cdvi records to the 2003/04 rosters of reference/2003/rosters/<country>.json (division_records)
   5. records of base persons absent from the FM23 base that the port re-created are dropped (fm23_history.py →
      <country>_orphans.json; they revived FM24's base person next to the re-creation: duplicates)
-Not yet: club history 2023, deletes of FM24-only persons (competition history: comp_history_records).
+  6. club league history: FM24's rows of seasons >= 2003/04 deleted (fm24_club_history.py → <country>_fm24_club_history.json)
+Not yet: deletes of FM24-only persons (competition history: comp_history_records).
 """
 
 import collections
@@ -633,6 +634,67 @@ def division_records(country, country_xml, stats):
 CHST_ID = str(int.from_bytes(b"chst", "big"))
 
 
+BLANK = {"posi": 255, "play": 255, "wins": 255, "draw": 255, "lost": 255, "poin": 65535, "gfor": 65535, "gaga": 65535}
+
+
+def club_history_records(country, base, stats):
+    """Club league history (Clhs) of the seasons not played yet (year = season end >= 2004): FM24's rows of the
+    division clubs and the clubs of the upper competitions, read from FM24's installed database (fm24_club_history.py → <country>_fm24_club_history.json).
+    For those clubs the port's deletes of later seasons are kept only where they name an FM24 row (their olvl
+    has the row's orde, the save does not); the others are dropped (they name FM19-FM23 rows FM24 lacks) and
+    every FM24 row left gets a delete. Returns (port records filtered, new deletes)."""
+    path = DB.src(f"{country}_fm24_club_history.json")
+    if not os.path.exists(path):
+        return base, []
+    js = json.load(open(path))
+    rebuild = {int(c) * MULT: e["keep"] for c, e in js.items() if "keep" in e}
+    want = {int(c) * MULT: {H.row_key(r): r for r in e["delete"]} for c, e in js.items() if "keep" not in e}
+    covered, kept = collections.defaultdict(set), []
+    for r in base:
+        if f'<unsigned id="property" value="{CLHS_ID}"/>' in r[:400] and int(UID_RE.search(r).group(1)) in rebuild:
+            stats["club history: port records of rebuilt clubs dropped"] += 1
+            continue
+        if f'<unsigned id="property" value="{CLHS_ID}"/>' in r[:400] and 'lsop" value="2"' in r:
+            u = int(UID_RE.search(r).group(1))
+            y = re.search(r'id="year" value="(\d+)"', r)
+            if y and int(y.group(1)) < DB.SEASON_END_YEAR:
+                # the port deletes 5 played seasons (2002/03: Roma 8th, 49 pts - real; user's test 2026-12-10:
+                # Roma's history ended in 2002) → kept in FM24
+                stats["club history: port deletes of played seasons (2002/03) dropped"] += 1
+                continue
+            o = r[r.index('<record id="olvl">'):]
+            v = {k: int(x) for k, x in re.findall(r'id="(\w+)" value="(-?\d+)"', o)}
+            if u in want and v.get("year", 0) >= DB.SEASON_END_YEAR:
+                k = tuple(v.get(c) for c in H.ROW_KEY)
+                if k in want[u] and k not in covered[u]:
+                    covered[u].add(k)
+                    stats["club history: port deletes of FM24 rows kept"] += 1
+                else:
+                    stats["club history: port deletes of rows FM24 lacks dropped"] += 1
+                    continue
+        kept.append(r)
+    new = []
+    for u, rows in want.items():
+        for k, row in rows.items():
+            if k not in covered[u]:
+                rec = port_history_to_fm24(H.delete_record(u // MULT, row))
+                # blank columns (database: u8 255 / u16 65535) are null in the stored row (FM23 XML; Castel
+                # di Sangro 2021 Eccellenza row, test 2026-12-11: the delete with 255 failed)
+                rec = re.sub(r'<integer id="(posi|poin|play|wins|draw|lost|gfor|gaga)" value="(255|65535)"/>',
+                             lambda m: f'<null id="{m.group(1)}"/>' if int(m.group(2)) == BLANK[m.group(1)]
+                             else m.group(0), rec)
+                new.append(rec)
+                if row["year"] in (2005, 2006):
+                    # the 2004/05 and 2005/06 rows mostly have orde 1 (port deletes: 193 of 235), which the save
+                    # does not hold - both forms, one of them fails (Ancona / Lecco 2005-2006, test 2026-12-10)
+                    new.append(new_random(rec.replace('<null id="orde"/>', '<integer id="orde" value="1"/>')))
+    stats["club history: FM24 rows deleted (FM24 database)"] = len(new)
+    for u, rows in rebuild.items():
+        new += [port_history_to_fm24(r) for r in H.build_records(u // MULT, rows)]
+        stats["club history: cleared and rebuilt (played seasons of the club FM24 keeps them under)"] += 1
+    return kept, new
+
+
 def comp_history_records(country, stats):
     """Competition history (chst): deletes of the FM24 rows after the 2002/03 season, read from the FM24 save
     (fm21_club_history.py of the 2001/02 project → output/fm21/<country>_save_comp_history.json: every FM24 row
@@ -647,15 +709,20 @@ def comp_history_records(country, stats):
     out, comps, manual = [], set(), []
     for c, e in json.load(open(path, encoding="utf-8")).items():
         comps.add(int(c) * MULT)
+        # kept: seasons that started before the game's (2003/04 → season start 2003). FM24's year = season END
+        # (Serie A 2004 = Milan, 2003/04) and the Supercoppa's season starts with the August match (2003 row,
+        # chsy 2003, played after the game starts) → the season start chsy decides (user 2026-12-10: Serie A
+        # showed a 2004 champion)
+        first = DB.SEASON_END_YEAR - 1
         for r in e["delete"]:
-            if r["year"] <= DB.SEASON_END_YEAR:
+            if r["chsy"] < first:
                 continue
             rec = H.chst_delete_record(int(c), r)
             rec = re.sub(r'<integer id="stad" value="(\d+)"/>',
                          lambda m: f'<large id="stad" value="{int(m.group(1)) * MULT}"/>', rec)
             out.append(to_fm24(rec))
             stats["competition history: FM24 rows deleted"] += 1
-        manual += [(int(c), r) for r in e["manual"] if r["year"] > DB.SEASON_END_YEAR]
+        manual += [(int(c), r) for r in e["manual"] if r["chsy"] >= first]
     # the latest season (2022/23), absent from the save: the user's editor export (FM24 default database, the
     # rows deleted in the editor - exact FM24 rows: Serie B's play-off winner plwn, cup final venue and date)
     ed = DB.ref("comp_history", f"{country}_2022-23.xml")
@@ -895,11 +962,12 @@ def main():
         base = [r for r in base if not (f'<unsigned id="property" value="{CHST_ID}"/>' in r
                                         and int(UID_RE.search(r).group(1)) in chst_comps)]
         stats["competition history: port deletes replaced"] = n - len(base)
+        base, clhs = club_history_records(country, base, stats)
         stats["port records"] = len(base)
         stats["port history records → FM24 form"] = sum(1 for r in base if PLHS_ID in r[:300])
         out = ptyp_first(fix_person_lists(base + out, stats), templates.get("Ptyp", (0, None))[1], stats)
         divs, sizes = division_records(country, country_xml, stats)
-        out += divs + chst
+        out += divs + chst + clhs
         for c, r in chst_manual:
             print(f"competition history, delete by hand: competition {c} {r['chsy']}/{r['chey']} "
                   f"(FM24 row not fully known: places {r['pla']})")

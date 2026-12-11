@@ -343,6 +343,10 @@ Findings 2026-12-06:
      rows after 2002/03; same form as the 2001/02 file). 2022/23 (not in the save; Serie A rebuilt from the
      league history, the other 6 not: Serie B play-off winner plwn, cup final venue / date): the user's editor
      export, kept in `reference/2003/comp_history/italy_2022-23.xml` (other countries: same export).
+     Fix 2026-12-10 (user: Serie A showed a 2004 champion after the reimport; Roque Junior / Kaladze /
+     Pelizzoli once only - duplicates fix OK): FM24's year = season END (Serie A 2004 = Milan, 2003/04), so the
+     cut is the season start chsy >= 2003 (also the Supercoppa 2003 / 2004 rows, played in August after the
+     game starts): 101 FM24 rows deleted (was 96).
      Club league history (Clhs) 2003+ still open.
      Survey of the 471 base persons left without pre-2003 history (2026-12-08, list
      `output/2003/src/italy_history_missing.json`): clubs Serie A 55, B 36, C 342, D 29, other 9; 46 with
@@ -409,8 +413,40 @@ Findings 2026-12-06:
      file changes; if persons are missing, the user creates an FM24 game with more leagues / full detail (as
      for FM19). Decoding FM24's shipped database (people_db.dat + name tables) only if saves are not enough.
      Postponed by the user ("em outro momento", 2026-12-10). Undelete records: not used;
-  6. club league history (Clhs) from 2003/04 on: delete FM24's rows (2001/02: automatic from the two saves,
-     fm21_club_history.py);
+  6. club league history (Clhs) from 2003/04 on: delete FM24's rows - DONE 2026-12-10 (`fm24_club_history.py`,
+     details in its docstring): FM24 save with every league (user, `anexos-claude/Sem Título - Football
+     Manager 24.3 (todas as ligas).fm`); blocks → clubs by the port's own Clhs deletes (116 clubs, content
+     match) + alignment between them for the other division clubs (170; check with half the anchors hidden:
+     52 / 57 right - a wrong block only makes deletes fail). fm24_layer: 1,856 port deletes kept (FM24 rows),
+     31 dropped (rows FM24 lacks), 3,040 deletes added (2022/23 rows, clubs the port never touched). Left (no
+     block found, port deletes only): Chievo 1122, Castel di Sangro, Gualdo, Gela, San Marino, Pizzighettone,
+     Belluno, Melfi, Meda, Montichiari, Virtus Lanciano, Vigasio, Matelica, Flaminia, Turris, Real Giulianova,
+     43460739, RG Ticino. Test file `italy_club_history_test_fm24.xml` (Roma, Reggina, Ancona, Trento, Lecco,
+     Monterosi). User's test 2026-12-10: Trento OK; Roma ended in 2002 (the port deletes 5 played 2002/03 rows -
+     Roma 8th, real → now dropped); Ancona 2005 / 2006 and Lecco 2006 failed (2004/05-2005/06 rows mostly have
+     orde 1, not in the save → those two seasons get both deletes, orde null and 1, one fails); Reggina: every
+     delete failed, the port's too (its block was a content match far out of the club order - FM24 successor
+     club?) → Reggina and Giulianova 1133 ("out of order") get a clear + the played seasons of that block;
+     Monterosi 43269673: all failed = wrong block from the alignment (FM24 rows 2010-2023 stay: by hand).
+     Rebuilt file 266,151 records; new test file with the same six clubs: OK (user, 2026-12-10) - Roma, Ancona,
+     Lecco, Trento, Reggina right; failures only the expected ones (one of each orde pair: Ancona / Lecco /
+     Trento 2 each) and Monterosi's 21 (manual).
+     EXACT SOURCE 2026-12-10 (user: automate Monterosi-type errors and the 18 clubs without a block): FM24's
+     installed database `data/database/db/2430/2430_fm/server_db.dat` (fmf. container after 8 bytes) holds the
+     club league history WITH the team: table_37 (40-byte rows, competition / team index), table_24 teams,
+     table_25 competitions (layout in fm24_club_history.py) - no save, no alignment. Roma = team 953 (78 rows =
+     the save block), Monterosi 2010-2023, Chievo found; Reggina 1165 has no rows of its own (FM24 keeps them
+     under 2000294941, Reggina 1914) → clear + rebuild as before, also Giulianova 1133 (→ Real Giulianova).
+     Scope: division clubs + port clubs + every club with a 2003/04+ row in an upper competition (>= 30% of
+     its later rows by division clubs: Serie A, B, C1, C2, Serie C, Serie D; Eccellenza and below not:
+     `--all` would make 4,475 clubs / 33,940 rows): 838 clubs, 11,429 rows. Layer: 10,365 deletes added,
+     1,930 port deletes kept. File 273,288 records; test file adds Chievo 1122 and Castel di Sangro 1118.
+     Test 2026-12-11 (user): Monterosi OK; Ancona / Lecco / Trento: 2 failures each = the orde pairs (2005,
+     2006), history right; Castel di Sangro: a 2021 Eccellenza row left - blank row (database 255 / 65535 =
+     null in the stored row, FM23 XML form `<null id="posi"/>`...) → blank columns now written as null (247
+     such rows; Castel di Sangro test OK, user 2026-12-11). User decision: lower leagues (Eccellenza and below) NOT included (no `--all`).
+     Same database also holds people (people_db / pl_hist) and names (server_db name tables) - the identity
+     item (5) can use it too;
   7. deletes of FM24-only persons (players that appeared after 2003).
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
