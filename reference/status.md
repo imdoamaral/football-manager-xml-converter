@@ -532,6 +532,73 @@ Findings 2026-12-06:
      clubs: FM24's rows not located; need samples (or by hand).
      Research candidates (unverified): Inter 3 / 4, Fiorentina 13, Cagliari 11 / 13, Brescia 10, Parma 6,
      Livorno 25, Vicenza 25, Chievo 31, Genoa 7, Messina 41, Siena.
+     Full import 2026-12-12 (user's prints; commit 7a04815 + fixes, file 283,683 records):
+     - Buffon 11133 "<Registo não encontrado>", 3 changes incl. "Criado": base persons absent from FM24 are
+       CREATED by the editor on their first change, nameless (and the absent orphans too - so they were
+       duplicates). identity_fm19: base persons with no identity in the FM24 save (546: absent from FM24, or
+       not loaded in the save - Martins 831776) get names (FM19 save, same id; 219), nationality / birth city
+       (FM19 indexes mapped by the persons both saves have; 199 / 103). merge_orphan_duplicates now also
+       merges an absent orphan into a BASE person of the same name + birth date (Pirlo 1915386318 → 703963, Del
+       Piero, Kallon; 22 merged) and runs after the identity records; only properties the target lacks move.
+     - club lists Cafl / Coin / CSrs (reserve teams to create: Sassuolo): the port's records of the list
+       before its first add (deletes, sets of old rows - Juventus income 2015-2021) → one clear; 89 lists.
+     - Acireale 1101 history kept 2009 / 2010 (two FM24 rows in one season; the port's deletes of such years
+       carry orde 1 / 2): deletes in three forms (orde null, 1, 2) for two-row seasons - one form applies, the
+       others fail harmlessly. The "2003" the user saw: not explained yet (FM24's 2002/03 row is kept on
+       purpose; the 2003/04 row = year 2004 is deleted) - check which season / division it shows.
+     - PENDING, LOW PRIORITY (user 2026-12-12, check later): person list deletes FM24's rows differ on (Zé
+       Maria 11135 languages PElg, Dida, Zanetti 7931 career plan) - FM24's row stays; no rule yet.
+     Re-import 2026-12-12 (user): Juventus income OK. Acireale: two-row seasons gone; of the three delete forms
+     orde null = Sim, orde 1 / 2 = Não → only the null form now, also replacing the port's (failed) deletes of
+     two-row seasons. History ends with "2003" = the 2002/03 season (FM24 year = season end), kept on purpose.
+     Buffon 11133: shown only as a RETIRED person under a new id (2002041518) - the editor's implicit creation.
+     create_absent_persons: an ADDR (dcty 2 with player data) right before the first record of every base
+     person absent from FM24 (not in the FM24 save, not among the Empty Database deletes): Italy 123. To test.
+     Sassuolo CSrs still 2 failed deletes (the port deletes 2 FM23 rows, adds its 2003 reserve teams, then
+     deletes again → the delete→clear rule leaves the list). DECISION (user 2026-12-12): back to the port's
+     row deletes - clear_emptied_lists no longer called (failures of rows FM24 differs on stay: Sassuolo
+     CSrs 2, Juventus Coin 5, Inter Cafl...).
+     Re-import 2026-12-12: Acireale OK; Buffon now a Juventus player with his name, but empty otherwise (no
+     height, birth city, not declared for Italy): absent_person_fill writes every field the file lacks from
+     the FM19 save (ethnicity / hair / skin, personality, height / weight, reputations, positions, caps + PnrI
+     83, attributes, heritage nation) for the 123 created persons: 2,891 records. Birth city only where the
+     FM19 city index maps (122 indexes known - Buffon's 436 not): open.  User 2026-12-12: list of created persons asked
+     (missing persons = urgent) → `output/2003/fm24/italy_created_absent_persons.md`. Of the 123: A 58 in the
+     FM23 base (the port's game) - created; B 18 absent orphans with an FM19 name, no port re-creation
+     (Fernando Couto 1108, Branca, Colomba, De Canio, Bettega...) - created; C 47 absent orphans with no name
+     in any source - 41 have a port creation with the same birth date (Chiumento 837115) → dropped (45),
+     Thuram 2000066836 / Redondo 2000066583 merged (3rd merge rule: surname + birth year, one candidate).
+     Names of A not in the FM19 save: port's FM23 save (`fm24_identity.py --fm23-names <country>` →
+     `<country>_fm23_names.json`, the FM24 person layout reads FM23 identity). File 284,617 records. To test.
+     OPEN: 24 created persons without nationality, 54 without birth city, 21 without height / attributes (not
+     in the FM19 save; FM23 save: port-created persons are re-keyed there and fm21_save_reader's decode is
+     misaligned on the FM23 layout - a FM23 decoder would cover them). NOT CHECKED: persons in the port's
+     2003 squads the file never names (the Empty Database deletes them) - needs a squad check (item 4).
+     Re-import 2026-12-12 (user): Buffon complete OK (wage 55,000 = the FM19 original record, version 2636;
+     relations empty: neither the port nor the FM19 XML writes them → FM17 pass); Fernando Couto OK; Thuram
+     once. Redondo shown 3 times: 2002041143 (FM24 retired person) and 67230612 (FM24 namesake, 29) are both
+     Empty Database deletes - gone after the merge; the file has one Redondo. Not a fault.
+     FM23 SAVE READER (user: "sim", 2026-12-12): `python fm23_save_reader.py <country>` (run before
+     fm24_layer.py) → `<country>_fm23_persons.json` (base persons of the file, decoded) +
+     `<country>_fm23_squad_check.json`. Layout voted on 1,255 players in both saves: header as FM19, fixed
+     block +4 (positions 32, attributes 45, weight / height 123 / 125); identity as FM24 (ethnicity p+5, skin
+     p+8, nation p+9, personality p+17..24, city p+25); hair colour numbering differs (not read). Contract:
+     [end][start] ... [01 00 6c 07] at +38, team index at +47 (669 / 669). Tables read from the save's own
+     entity tables (nation 251, city 54,689, team). Port-created persons are re-keyed in the save (matched
+     by surname + DOB). Agreement with FM19 on 676 players: height 636, surname 662, positions 572.
+     absent_person_fill: FM23 values first, FM19 for the rest. Squad check: 1,623 persons under contract at
+     Italian clubs in the port's game; 2 the file never names (Sora: Baldini 705700, Battisti 3803033 -
+     Empty Database deletes) → created from the FM23 save (ADDR, identity, contract, attributes). File
+     285,697 records. Left: 13 created persons without birth city, 2 without nationality / DOB (orphans of
+     group B, not in the FM23 save); 15 non-players without attributes (presidents / directors / managers:
+     staff attributes not written). PENDING (relations of created persons): FM17 pass.
+     Re-import 2026-12-12 (user): Baldini / Battisti at Sora, but 73 of 94 changes failed (CA on): they
+     exist in FM24's default database as NON-players (Empty Database deletes them) - the ADDR does nothing →
+     person type Ptyp 2 written first (as the port does for Buffon). Weight / height 0 = not set (FM23: 555 of
+     1,062 players without weight, the game generates it) → not written. Filipe da Costa: no weight, not
+     declared for a nation (no caps) = his state in the retro database. File 285,686 records. To test.
+     STANDARD CHECK (user, 2026-12-12): after the full pipeline of a country, the import's failed changes are
+     checked in the editor through the Persons / Clubs tabs filtered by errors - for every country.
      Retired numbers: LATER (user, 2026-12-12). Cren rows: rsnp person (null for Totti), rsnn number, rsnr
      reason, no date → post-2003 rows need a source (research per club); FM24 rows not located in server_db.
   6. club league history (Clhs) from 2003/04 on: delete FM24's rows - DONE 2026-12-10 (`fm24_club_history.py`,

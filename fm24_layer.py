@@ -667,26 +667,34 @@ def drop_foreign_refs(out, stats):
     return keep
 
 
-CLEAR_WHEN_EMPTIED = {str(int.from_bytes(x, "big")): x.decode() for x in (b"Cafl", b"Coin")}
+CLEAR_WHEN_EMPTIED = {str(int.from_bytes(x, "big")): x.decode() for x in (b"Cafl", b"Coin", b"CSrs")}
 
 
 def clear_emptied_lists(out, stats):
-    """Club affiliations (Cafl) and other income (Coin): the port only DELETES their FM23 (2022) rows - the list
-    is empty in 2003 - and the rows FM24 differs on stay (user's import 2026-12-12: Inter 26 affiliation and
-    9 income deletes, most "Não"). When every record of the port for that club list is a delete, the deletes
-    become one clear (lsop 3), which also reaches FM24's own rows."""
+    """Club affiliations (Cafl), other income (Coin), reserve teams to create (CSrs): the port DELETES (and
+    sometimes edits) their FM23-era rows and FM24's rows differ - the deletes fail (user's imports 2026-12-12:
+    Inter affiliations / income, Juventus income 2015-2021, Sassuolo reserve teams). The port's records of a
+    club list before its first add (deletes and sets of old rows) become one clear (lsop 3) at that place;
+    adds and what follows them are kept. A list with deletes after an add is left as it is."""
     key = re.compile(r'"database_table_type" value="3"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
                      r'<unsigned id="property" value="(\d+)"')
-    ops = {}
-    for r in out:
+    ops = collections.defaultdict(list)
+    for n, r in enumerate(out):
         m = key.search(r[:400])
         if m and m.group(2) in CLEAR_WHEN_EMPTIED:
-            ops.setdefault(m.groups(), set()).add('lsop" value="2"' in r)
-    emptied = {k for k, v in ops.items() if v == {True}}
+            op = re.search(r'<integer id="lsop" value="(\d)"', r)
+            ops[m.groups()].append((n, op.group(1) if op else "?"))
+    replace = {}
+    for k, v in ops.items():
+        first_add = next((i for i, (n, op) in enumerate(v) if op in ("0", "3")), len(v))
+        head = v[:first_add]
+        if any(op == "2" for n, op in head) and all(op != "2" for n, op in v[first_add:]):
+            replace[k] = {n for n, op in head}
     res, done = [], set()
-    for r in out:
+    for n, r in enumerate(out):
         m = key.search(r[:400])
-        if m and m.groups() in emptied:
+        if m and m.groups() in replace and n in replace[m.groups()]:
+            name = CLEAR_WHEN_EMPTIED[m.group(2)]
             if m.groups() not in done:
                 done.add(m.groups())
                 res.append("\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="3"/>',
@@ -696,8 +704,8 @@ def clear_emptied_lists(out, stats):
                                        "\t\t\t</record>", '\t\t\t<integer id="version" value="3569"/>',
                                        f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
                                        "\t\t</record>"]))
-                stats[f"club {CLEAR_WHEN_EMPTIED[m.group(2)]}: deletes → one clear (lists)"] += 1
-            stats[f"club {CLEAR_WHEN_EMPTIED[m.group(2)]}: deletes replaced"] += 1
+                stats[f"club {name}: deletes → one clear (lists)"] += 1
+            stats[f"club {name}: deletes / old-row sets replaced"] += 1
             continue
         res.append(r)
     return res
@@ -832,6 +840,201 @@ LEGEND_SINCE = 2000      # user 2026-12-12: not a legend / icon yet in 2003 when
 ORPHAN_ABSENT = set()          # filled by main from <country>_orphans.json ("absent")
 
 
+def create_absent_persons(country, out, stats):
+    """Base persons of the file FM24 does not have (not in the FM24 save, not among the Empty Database's
+    deletes - Buffon 11133: user's import 2026-12-12, the editor made him on his first change, a nameless
+    retired person under a new id): a creation record (ADDR, dcty 2 with player data, else 1) right before
+    the person's first record, as the 2001/02 project's promoted persons (Assunção). An ADDR on a person that
+    exists does nothing."""
+    sq = DB.src(f"{country}_fm23_squad_check.json")
+    SQUAD_MISSING.update({x["uid"]: x["person"] for x in json.load(open(sq, encoding="utf-8"))
+                          if x.get("person")} if os.path.exists(sq) else {})
+    ident = DB.src(f"{country}_fm24_identity.json")
+    ident24 = set(json.load(open(ident, encoding="utf-8"))) if os.path.exists(ident) else set()
+    gone = {int(x) for x in json.load(open(DB.src("empty_db_deleted.json")))}
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    first, player, dele = {}, set(), set()
+    pdata = {str(int.from_bytes(x, "big")) for x in (b"Plhs", b"PCAB", b"PPAB")}
+    for n, r in enumerate(out):
+        m = key.search(r[:400])
+        if not m:
+            continue
+        u, prop = int(m.group(1)), m.group(2)
+        if u % MULT:
+            continue
+        first.setdefault(u, n)
+        if prop == "1145392197":
+            dele.add(u)
+        if prop in pdata or int(prop).to_bytes(4, "big")[:2] == b"PD":
+            player.add(u)
+    absent = {u for u in first if u not in dele and str(u // MULT) not in ident24 and u // MULT not in gone}
+    # absent orphans (records that applied to nobody in the port's game) with no name in any source: the port
+    # re-created them under other ids (41 of Italy's 47 have a port creation with the same birth date -
+    # Chiumento 837115) → dropped, never created (user 2026-12-12: list of created persons)
+    f19 = json.load(open(DB.src("fm19_save_persons.json"), encoding="utf-8"))
+    p23 = DB.src(f"{country}_fm23_names.json")
+    f23 = json.load(open(p23, encoding="utf-8")) if os.path.exists(p23) else {}
+    named = {int(m.group(1)) for r in out for m in [key.search(r[:400])]
+             if m and m.group(2) in (IDENT_PROPS["Pfna"], IDENT_PROPS["Psna"], IDENT_PROPS["Pcna"])}
+    ghost = {u for u in absent if u // MULT in ORPHAN_ABSENT and u not in named and str(u // MULT) not in f23
+             and not ((f19.get(str(u // MULT)) or {}).get("Psna") or (f19.get(str(u // MULT)) or {}).get("Pcna"))}
+    if ghost:
+        out = [r for r in out if not ((m := key.search(r[:400])) and int(m.group(1)) in ghost)]
+        stats["absent orphans without a name anywhere: persons dropped"] = len(ghost)
+        first = {}
+        for n, r in enumerate(out):
+            m = key.search(r[:400])
+            if m:
+                first.setdefault(int(m.group(1)), n)
+    want = {first[u]: u for u in absent - ghost}
+    res = []
+    for n, r in enumerate(out):
+        if n in want:
+            u = want[n]
+            res.append("\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="55"/>',
+                '\t\t\t<large id="db_unique_id" value="4294967297"/>', f'\t\t\t<unsigned id="property" value="{ADDR_ID}"/>',
+                '\t\t\t<record id="new_value">', '\t\t\t\t<integer id="database_table_type" value="1"/>',
+                f'\t\t\t\t<unsigned id="dcty" value="{2 if u in player else 1}"/>',
+                f'\t\t\t\t<large id="db_unique_id" value="{u}"/>', "\t\t\t</record>",
+                '\t\t\t<integer id="version" value="3569"/>',
+                f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+                '\t\t\t<boolean id="is_client_field" value="true"/>', "\t\t</record>"]))
+            stats["base persons absent from FM24: creation record (ADDR) added"] += 1
+            ABSENT_CREATED.add(u)
+        res.append(r)
+    return absent_person_fill(country, res, stats)
+
+
+ABSENT_CREATED = set()
+SQUAD_MISSING = {}      # uid → FM23-save person: under contract in the port's game, never named by the file
+
+
+def absent_person_fill(country, out, stats):
+    """The persons create_absent_persons creates start EMPTY in FM24 (Buffon, user's import 2026-12-12: no
+    height, no birth city, not declared for his nation): every field the file does not write comes from the
+    FM19 save (2003 values, same id) - ethnicity / hair / skin, personality, height / weight, reputations,
+    positions, international caps (+ declared for the nation, PnrI 83), attributes, heritage nation; birth
+    city / nationality where the FM19 index maps (identity_fm19). Records go after the person's last one."""
+    import person_builder as PB
+    f19 = json.load(open(DB.src("fm19_save_persons.json"), encoding="utf-8"))
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    have, last = collections.defaultdict(set), {}
+    for n, r in enumerate(out):
+        m = key.search(r[:400])
+        if m and int(m.group(1)) in ABSENT_CREATED:
+            have[int(m.group(1))].add(int(m.group(2)).to_bytes(4, "big").decode("latin1"))
+            last[int(m.group(1))] = n
+    nat_map = IDENT_MAPS.get("Pnti", {})
+    add = {}
+    p23 = DB.src(f"{country}_fm23_names.json")
+    f23 = json.load(open(p23, encoding="utf-8")) if os.path.exists(p23) else {}
+    p23p = DB.src(f"{country}_fm23_persons.json")
+    fm23 = json.load(open(p23p, encoding="utf-8")) if os.path.exists(p23p) else {}
+    squad = SQUAD_MISSING
+    for u in ABSENT_CREATED | set(squad):
+        pid = str(u // MULT)
+        p19 = dict(f19.get(pid) or {})
+        for k, ik in (("Pnti", "Pnti_index"), ("Pcbi", "Pcbi_index")):
+            p19[k] = IDENT_MAPS.get(k, {}).get(p19.get(ik))
+        # the port's own game first (FM23 save, fm23_save_reader.py: the 2003 world as the port has it), the
+        # FM19 save for what it lacks (orphans of group B are only there; hair colour only there)
+        p23 = squad.get(u) or fm23.get(pid) or {}
+        p = dict(p19)
+        for k, v in p23.items():
+            if v not in (None, {}, "") and not (k in ("Pfna", "Psna", "Pcna") and (p19.get("Psna") or p19.get("Pcna"))):
+                p[k] = v
+        if not (p.get("Psna") or p.get("Pcna")) and pid in f23:
+            p.update(dict(zip(("Pfna", "Psna", "Pcna"), f23[pid])))   # names: FM23 save (Filipe da Costa)
+        if not p:
+            continue
+        b, h = PB.Builder(u), have[u]
+        if u in squad:      # never named by the file: creation + identity + contract (Sora: Baldini, Battisti)
+            b.out.append(addr_record(u, 2))
+            # they EXIST in FM24's default database (Empty Database deletes them), there as non-players: the
+            # ADDR does nothing and every player field failed (Baldini: 73 of 94, user 2026-12-12) - person type
+            # 2 first, as the port writes it for Buffon
+            if p.get("rtype") in (2, 3) and "Ptyp" not in h:
+                b.integer("Ptyp", 2, 0)
+            if p.get("Pdob"):
+                b.date("Pdob", p["Pdob"])
+            c = p.get("contract") or {}
+            if c.get("Ttea"):
+                b.ref("Pcti", "Ttea", c["Ttea"])
+                b.date("Pcex", c["Pcex"])
+                b.date("Pcjd", c["Pcjd"])
+        for prop in ("Pfna", "Psna", "Pcna"):          # absent orphans (identity_fm19 skips them): Fernando Couto
+            if p.get(prop) and prop not in h:
+                b.string(prop, p[prop])
+        for prop, f in (("Pnti", "Nnat"), ("Pcbi", "city")):
+            if p.get(prop) and prop not in h:
+                b.ref(prop, f, p[prop])
+        for prop, odvl in (("Peth", -1), ("Phcl", 0), ("Pskt", -1)):
+            if p.get(prop) is not None and prop not in h:
+                b.integer(prop, p[prop], odvl)
+        for prop, v in (p.get("personality") or {}).items():
+            if prop not in h:
+                b.integer(prop, v, 10)
+        for prop in ("Phes", "Pwes", "PCAB", "PPAB"):
+            # 0 = not set (FM23: 555 of 1,062 players have no weight - the game generates it; Filipe da Costa)
+            if p.get(prop) and prop not in h:
+                b.integer(prop, p[prop])
+        for prop in ("PCRP", "PHRP", "PWRP"):
+            if p.get(prop) is not None and prop not in h:
+                b.integer(prop, round(p[prop]))
+        pos = dict(p.get("positions") or {})
+        if p.get("Pgoa") is not None:
+            pos["Pgoa"] = p["Pgoa"]
+        for prop, v in pos.items():
+            if prop not in h:
+                b.integer(prop, 0 if v == 1 else v)
+        intl = p.get("international") or {}
+        for prop, v in intl.items():
+            if v and prop not in h:
+                b.rec(prop, [f'<integer id="new_value" value="{v}"/>', '<unsigned id="odvl" value="0"/>'])
+        if (intl.get("Piap") or intl.get("Puia")) and "PnrI" not in h:
+            b.integer("PnrI", 83)                       # declared for his nation (person_builder: 83)
+        for group in ("attributes_ca_shifted_1_100", "attributes_non_ca_1_100"):
+            for prop, v in (p.get(group) or {}).items():
+                if prop not in h:
+                    b.attribute(prop, PB.to20(v))
+        if "Phgn" not in h:
+            for x in p.get("relations") or []:
+                if x["list"] == "Phgn" and x["extra"] != 255 or x["list"] != "Phgn":
+                    continue
+                idx = int(x["raw"][:8], 16).to_bytes(4, "big")[::-1]
+                nat = nat_map.get(int.from_bytes(idx, "big"))
+                if nat:
+                    b.list_row("Phgn", {"nati": nat, "hgty": 1})
+        if b.out:
+            add[u] = [shift_new_value_date(to_fm24(r), FM23_TO_FM24_YEARS) if u in squad else to_fm24(r)
+                      for r in b.out]
+            stats["absent persons: fields filled (FM23 save, then FM19 save)"] += len(b.out)
+            if u in squad:
+                stats["persons of the port's squads the file never names: created (FM23 save)"] += 1
+    res = []
+    at = {last[u]: u for u in add if u in last}
+    for n, r in enumerate(out):
+        res.append(r)
+        if n in at:
+            res.extend(add[at[n]])
+    for u in add:
+        if u not in last:
+            res.extend(add[u])
+    return res
+
+
+def addr_record(u, dcty):
+    return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="55"/>',
+        '\t\t\t<large id="db_unique_id" value="4294967297"/>', f'\t\t\t<unsigned id="property" value="{ADDR_ID}"/>',
+        '\t\t\t<record id="new_value">', '\t\t\t\t<integer id="database_table_type" value="1"/>',
+        f'\t\t\t\t<unsigned id="dcty" value="{dcty}"/>', f'\t\t\t\t<large id="db_unique_id" value="{u}"/>',
+        "\t\t\t</record>", '\t\t\t<integer id="version" value="3569"/>',
+        f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+        '\t\t\t<boolean id="is_client_field" value="true"/>', "\t\t</record>"])
+
+
 def merge_orphan_duplicates(out, stats):
     """Base persons absent from FM23 / FM24 (ORPHAN_ABSENT: FM19-era ids, no FM19 save name - Aldair
     2000066648, Cafu 2000066637) whose port re-creation (FM22 layer) has the same name and birth date: the
@@ -861,17 +1064,21 @@ def merge_orphan_duplicates(out, stats):
     # 19/6, re-creation "Morais" 7/6)
     sigs = (lambda u: (info[u].get("1348890209"), info[u].get("1349742177"), info[u].get("dob")),
             lambda u: (info[u].get("1348890209"), info[u].get("1348693601"), info[u]["dob"][2])
-            if info[u].get("1348693601") else None)
+            if info[u].get("1348693601") else None,
+            # 3rd (user's list 2026-12-12): surname + birth year, one candidate only (Thuram 2000066836
+            # "Lilian" / port's "Lillian"; Redondo 2000066583 6/7 / port's 6/6)
+            lambda u: (norm(info[u]["1349742177"]), info[u]["dob"][2]) if info[u].get("1349742177") else None)
     move = {}
     for sig in sigs:
         created = collections.defaultdict(list)
-        for u in info:
-            if u % MULT and u not in dele and info[u].get("dob") and sig(u):
+        for u in info:          # targets: port creations, or base persons present in FM24 (Pirlo 703963 for
+            # the absent 1915386318 - the editor CREATES a person whose id it lacks: Buffon 11133, user 2026-12-12)
+            if (u % MULT or u // MULT not in ORPHAN_ABSENT) and u not in dele and info[u].get("dob") and sig(u):
                 created[sig(u)].append(u)
         for u in info:
             if (u % MULT == 0 and u // MULT in ORPHAN_ABSENT and info[u].get("dob") and u not in dele
                     and u not in move and sig(u)):
-                c = created.get(sig(u), [])
+                c = [x for x in created.get(sig(u), []) if x != u]
                 if len(c) == 1 and c[0] not in move.values():
                     move[u] = c[0]
     # moved records go after the re-creation's last record (its ADDR comes late in the file: records before it
@@ -883,7 +1090,7 @@ def merge_orphan_duplicates(out, stats):
             kept.append(r)
             continue
         u, prop = int(m.group(1)), m.group(2)
-        if prop in props[move[u]] and prop != "1349281907" or 'lsop" value="2"' in r or prop == "1094992978":
+        if prop in props[move[u]] or 'lsop" value="2"' in r or prop == "1094992978":
             stats["orphan duplicates: base record dropped (the re-creation has it)"] += 1
             continue
         moved[move[u]].append(r.replace(f'<large id="db_unique_id" value="{u}"/>',
@@ -1148,12 +1355,62 @@ def identity_records(country, out, stats):
                               odvl, "\t\t</record>"])
             new.append(to_fm24(rec))
             stats[f"identity (FM24 save): {k} written"] += 1
+        # (FM19 fallback below)
         # second nationalities: NOT written. The merge keeps FM24's rows of the persons it re-creates (user's
         # Roma test 2026-12-12: Samuel got Spain twice, no failed change) - pnrs_row kept for a case that needs it
         if WRITE_PNRS and v.get("empty_db_deleted") and (u, PNRS_ID) not in have:
             for row in v.get("PNRs") or []:
                 new += pnrs_row(u, row["nation"], row["ntin"])
                 stats["identity (FM24 save): second nationalities added"] += 1
+    new += identity_fm19(json.load(open(path, encoding="utf-8")), have, uids, deleted, stats)
+    return new
+
+
+IDENT_MAPS = {}
+
+
+def identity_fm19(ident24, have, uids, deleted, stats):
+    """Base persons of the file with no identity in the FM24 save (not in FM24 at all - Buffon 11133: the editor
+    creates him on the first change, nameless "Registo não encontrado" - or not loaded in the save: Martins
+    831776; user 2026-12-12): names from the FM19 save (same id); nationality / birth city from its indexes,
+    mapped to ids by the persons both saves have (majority)."""
+    f19 = json.load(open(DB.src("fm19_save_persons.json"), encoding="utf-8"))
+    maps = {}
+    for k, ik in (("Pnti", "Pnti_index"), ("Pcbi", "Pcbi_index")):
+        votes = collections.defaultdict(collections.Counter)
+        for pid, v in ident24.items():
+            x = f19.get(pid)
+            if x and x.get(ik) is not None and v.get(k) is not None:
+                votes[x[ik]][v[k]] += 1
+        maps[k] = {i: c.most_common(1)[0][0] for i, c in votes.items()
+                   if c.most_common(1)[0][1] >= 2 and c.most_common(1)[0][1] >= 0.8 * sum(c.values())}
+    new = []
+    for u in sorted(uids):
+        pid = str(u // MULT)
+        if u % MULT or pid in ident24 or u in deleted or u // MULT in ORPHAN_ABSENT or not (f19.get(pid) or {}).get("Psna"):
+            continue
+        x = f19[pid]
+        vals = {"Pfna": x.get("Pfna"), "Psna": x.get("Psna"), "Pcna": x.get("Pcna"),
+                "Pnti": maps["Pnti"].get(x.get("Pnti_index")), "Pcbi": maps["Pcbi"].get(x.get("Pcbi_index"))}
+        for k, prop in IDENT_PROPS.items():
+            if vals.get(k) in (None, "") or (u, prop) in have:
+                continue
+            if k in ("Pnti", "Pcbi"):
+                f = "Nnat" if k == "Pnti" else "city"
+                val = (f'\t\t\t<record id="new_value">\n\t\t\t\t<unsigned id="id" value="1853322860"/>\n'
+                       f'\t\t\t\t<integer id="{f}" value="{vals[k]}"/>\n\t\t\t</record>')
+                odvl = (f'\t\t\t<record id="odvl">\n\t\t\t\t<unsigned id="id" value="1868854892"/>\n'
+                        f'\t\t\t\t<integer id="{f}" value="{vals[k]}"/>\n\t\t\t</record>')
+            else:
+                val = f'\t\t\t<string id="new_value" value={quoteattr(vals[k])}/>'
+                odvl = f'\t\t\t<string id="odvl" value={quoteattr(vals[k])}/>'
+            new.append(to_fm24("\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="1"/>',
+                f'\t\t\t<large id="db_unique_id" value="{u}"/>', f'\t\t\t<unsigned id="property" value="{prop}"/>', val,
+                '\t\t\t<integer id="version" value="3569"/>',
+                f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>', odvl, "\t\t</record>"])))
+            stats[f"identity (FM19 save, not in the FM24 save): {k} written"] += 1
+    stats["identity: FM19 nation / city index maps"] = len(maps["Pnti"]) * 10000 + len(maps["Pcbi"])
+    IDENT_MAPS.update(maps)
     return new
 
 
@@ -1211,7 +1468,10 @@ def club_history_records(country, base, stats):
             v = {k: int(x) for k, x in re.findall(r'id="(\w+)" value="(-?\d+)"', o)}
             if u in want and v.get("year", 0) >= DB.SEASON_END_YEAR:
                 k = tuple(v.get(c) for c in H.ROW_KEY)
-                if k in want[u] and k not in covered[u]:
+                # two rows in one season (Acireale 2009 / 2010): the port's delete failed, ours (orde null) works
+                # (user's imports 2026-12-12: orde null Sim, orde 1 / 2 Não) → ours
+                two = sum(1 for r2 in want[u].values() if r2["year"] == v.get("year")) > 1
+                if k in want[u] and k not in covered[u] and not two:
                     covered[u].add(k)
                     stats["club history: port deletes of FM24 rows kept"] += 1
                 else:
@@ -1554,7 +1814,6 @@ def main():
     po_ = DB.src(f"{country}_orphans.json")
     if os.path.exists(po_):
         ORPHAN_ABSENT.update(int(k) for k in json.load(open(po_, encoding="utf-8")).get("absent", {}))
-    out = merge_orphan_duplicates(out, stats)
     out = [contract_expiry_odvl(r, stats) for r in out]
     # recommended-CA job (NRCJ) on port-created persons: rejected by FM24 in the editor's own form (Lippi,
     # Sonzogni; same record works on Zanetti, sample above) - an editor helper field, the value stays: dropped
@@ -1563,8 +1822,11 @@ def main():
                                   and int(UID_RE.search(r).group(1)) % MULT)]
     stats["recommended-CA job of created persons dropped"] = n - len(out)
     out += identity_records(country, out, stats)
+    out = merge_orphan_duplicates(out, stats)          # after the names: base targets get theirs there
+    out = create_absent_persons(country, out, stats)
     out = drop_foreign_refs(out, stats)
-    out = clear_emptied_lists(out, stats)
+    # clear_emptied_lists (port deletes of Cafl / Coin / CSrs → one clear): REVERTED, user 2026-12-12 - row
+    # deletes as the port writes them (the port never clears; failures of rows FM24 differs on stay)
     out += clear_finance_lists(country, out, stats)
     out += club_nulls(country, out, stats)
     out += club_record_nulls(country, out, stats)
