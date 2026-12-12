@@ -12,7 +12,7 @@ an fmf. container like a save). Decoded 2026-12-10:
   table_37.dat  team league history: header 13 bytes, then 465,712 records of 40 bytes
                   u32 competition INDEX, u32 team INDEX, i32 (mostly -1), u16 year (season end), u8 position
                   (1 = first), u8 played, u8 won, u8 drawn, u8 lost, u16 goals for, u16 goals against,
-                  u16 points, u8, u8 teams, then [u32 index][u32 id][u32 id] (the row's own entity)
+                  i16 points (Mezzocorona 2017: -2), u8 orde (0 = null), u8 teams, then [u32 index][u32 id][u32 id] (the row's own entity)
   table_24.dat  teams: [u32 index][u32 team id][u32 team id] records (84,507); a club's first team has the
                   club's id (82,512 of 84,506)
   table_25.dat  competitions: [u32 index][u32 id][u32 id] records (index 22 = Serie A 32)
@@ -84,10 +84,14 @@ def history_rows(x):
     n = struct.unpack_from("<I", x, 8)[0]
     rows, k = [], 13
     for _ in range(n):
-        (comp, team, _x, year, pos, play, won, drawn, lost, gf, ga, pts, _z,
-         teams) = struct.unpack_from("<xIIiHBBBBBHHHBB", x, k)
+        (comp, team, _x, year, pos, play, won, drawn, lost, gf, ga, pts, orde,
+         teams) = struct.unpack_from("<xIIiHBBBBBHHhBB", x, k)
+        # orde (u8 before teams; 2026-12-12: equals the port deletes' orde on 1,934 rows - 0 = null)
         rows.append({"comp_index": comp, "team_index": team, "year": year, "posi": pos, "teams": teams,
-                     "play": play, "wins": won, "draw": drawn, "lost": lost, "gfor": gf, "gaga": ga, "poin": pts})
+                     "play": play, "wins": won, "draw": drawn, "lost": lost, "gfor": gf, "gaga": ga, "poin": pts,
+                     "orde": orde or None})
+        if pts == -1:   # blank points (65535; such deletes passed as null) - real negatives: Mezzocorona 2017 -2
+            rows[-1]["poin"] = 65535
         k += 40
     return rows
 

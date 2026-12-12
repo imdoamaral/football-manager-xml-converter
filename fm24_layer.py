@@ -670,6 +670,143 @@ def drop_foreign_refs(out, stats):
 CLEAR_WHEN_EMPTIED = {str(int.from_bytes(x, "big")): x.decode() for x in (b"Cafl", b"Coin", b"CSrs")}
 
 
+def deletes_only_lists_to_clear(out, stats):
+    """Club lists the mod ONLY deletes from (no add, no set): the FM19 original deletes every row of its base's
+    other income (Coin: Lecce 57, Benevento 30) and affiliations (Cafl: Milan / Inter 26) of 71 Italian lists
+    and adds none - the author wants them EMPTY in 2003; the port copied those FM19 records unchanged
+    (versions 2636 / 2640), so in FM24 (and in the port's own FM23 game) they name rows that do not exist and
+    fail, FM24's modern rows staying (user's import 2026-12-12: Lecce 57 failures). The faithful FM24 form is
+    one clear (lsop 3) per such list (user 2026-12-12: the FM19 original prevails over the port). Mixed lists
+    (Sassuolo reserve teams: deletes + 2003 adds) are left as they are."""
+    key = re.compile(r'"database_table_type" value="3"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    ops = collections.defaultdict(list)
+    for n, r in enumerate(out):
+        m = key.search(r[:400])
+        if m and m.group(2) in CLEAR_WHEN_EMPTIED:
+            op = re.search(r'<integer id="lsop" value="(\d)"', r)
+            ops[m.groups()].append(op.group(1) if op else "?")
+    only = {k for k, v in ops.items() if v and all(x == "2" for x in v)}
+    # mixed lists with deletes (Napoli / Juventus income: 5 deletes + 1 edit of an FM19 base row; Como / Torino
+    # reserve teams: FM19 adds + deletes of base rows - user's import 2026-12-12): one clear first, deletes
+    # dropped, edits of base rows (before any add) → an add of the edited row (FM19-world dates +5 years),
+    # the mod's adds and their edits kept
+    def base_edit(v):           # an edit before the list's first add = an edit of a row the mod keeps
+        first = next((i for i, x in enumerate(v) if x in ("0", "3")), len(v))
+        return "1" in v[:first]
+    # reserve teams with a kept, edited base row (1124, 43058693...: a clear would remove the club's youth
+    # team) are left as they are; income edits become adds
+    # income lists with an edit of a base row and no deletes too (Treviso 1176: the FM19 edit failed - user's
+    # import 2026-12-12 #4)
+    mixed = {k for k, v in ops.items() if k not in only and
+             (("2" in v and (CLEAR_WHEN_EMPTIED[k[1]] == "Coin" or not base_edit(v)))
+              or (CLEAR_WHEN_EMPTIED[k[1]] == "Coin" and base_edit(v)))}
+    out = mixed_lists(out, mixed, key, stats)
+    res, done = [], set()
+    for r in out:
+        m = key.search(r[:400])
+        if m and m.groups() in only:
+            name = CLEAR_WHEN_EMPTIED[m.group(2)]
+            if m.groups() not in done:
+                done.add(m.groups())
+                res.append("\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="3"/>',
+                                       f'\t\t\t<large id="db_unique_id" value="{m.group(1)}"/>',
+                                       f'\t\t\t<unsigned id="property" value="{m.group(2)}"/>',
+                                       '\t\t\t<record id="new_value">', '\t\t\t\t<integer id="lsop" value="3"/>',
+                                       "\t\t\t</record>", '\t\t\t<integer id="version" value="3569"/>',
+                                       f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+                                       "\t\t</record>"]))
+                stats[f"club {name}: deletes-only list → one clear (FM19 intent)"] += 1
+            stats[f"club {name}: row deletes replaced by the clear"] += 1
+            continue
+        res.append(r)
+    return res
+
+
+FM19_TO_FM24_YEARS = 5     # FM19 world 2018/19 = 2003/04 = FM24 world 2023/24
+
+
+def mixed_lists(out, mixed, key, stats):
+    def clear(u, prop):
+        return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="3"/>',
+                          f'\t\t\t<large id="db_unique_id" value="{u}"/>', f'\t\t\t<unsigned id="property" value="{prop}"/>',
+                          '\t\t\t<record id="new_value">', '\t\t\t\t<integer id="lsop" value="3"/>', "\t\t\t</record>",
+                          '\t\t\t<integer id="version" value="3569"/>',
+                          f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>', "\t\t</record>"])
+    started, added, res = set(), set(), []
+    pending = {}            # (club, prop) → [(olvl text, row dict)] edited base rows, emitted as adds at the end
+    for r in out:
+        m = key.search(r[:400])
+        if not m or m.groups() not in mixed:
+            res.append(r)
+            continue
+        k, name = m.groups(), CLEAR_WHEN_EMPTIED[m.group(2)]
+        if k not in started:
+            started.add(k)
+            res.append(clear(*k))
+            stats[f"club {name}: mixed list → clear first"] += 1
+        op = re.search(r'<integer id="lsop" value="(\d)"', r)
+        op = op.group(1) if op else "?"
+        if op == "2":
+            stats[f"club {name}: mixed list, row delete dropped"] += 1
+            continue
+        if op == "0":
+            added.add(k)
+        elif op == "1" and k not in added:
+            # edit of a base row: the row as edited becomes an add (Coin columns; other lists: dropped)
+            col = re.search(r'<record id="new_value">\s*<unsigned id="id" value="(\d+)"/>\s*<(\w+) id="value" value="([^"]*)"', r)
+            olvl = r[r.index('<record id="olvl">'):]
+            row = dict(re.findall(r'<(?:integer|boolean) id="(\w+)" value="([^"]*)"', olvl))
+            for d in ("start_date", "end_date"):
+                dm = re.search(rf'<date id="{d}" day="(\d+)" month="(\d+)" year="(\d+)"', olvl)
+                row[d] = dm.groups() if dm else None
+            if name != "Coin" or not col:
+                stats[f"club {name}: mixed list, edit of a base row dropped"] += 1
+                continue
+            row[int(col.group(1)).to_bytes(4, "big").decode("latin1")] = col.group(3)
+            pending.setdefault(k, []).append(row)
+            continue
+        res.append(r)
+    for (u, prop), rows in pending.items():
+        for row in rows:
+            res.extend(coin_add(u, prop, row))
+            stats["club Coin: edited base row → added (FM19 value, dates +5)"] += 1
+    return res
+
+
+def coin_add(u, prop, row):
+    """lsop 0 + column sets on the default row (port form: cash 0, dates 1900, type 6, rnin / fxin false)."""
+    state = {"cash": ("integer", "0"), "start_date": ("date", ("1", "1", "1900")),
+             "end_date": ("date", ("1", "1", "1900")), "type": ("integer", "6"),
+             "rnin": ("boolean", "false"), "fxin": ("boolean", "false")}
+    want = {"cash": ("integer", row.get("cash", "0")), "type": ("integer", row.get("type", "6")),
+            "rnin": ("boolean", row.get("rnin", "false")), "fxin": ("boolean", row.get("fxin", "false"))}
+    for d in ("start_date", "end_date"):
+        if row.get(d) and row[d][2] != "1900":
+            want[d] = ("date", (row[d][0], row[d][1], str(int(row[d][2]) + FM19_TO_FM24_YEARS)))
+    cols = {"cash": "cash", "start_date": "stdt", "end_date": "endt", "type": "type", "rnin": "rnin", "fxin": "fxin"}
+    def cell(tag, name, v):
+        if tag == "date":
+            return f'<date id="{name}" day="{v[0]}" month="{v[1]}" year="{v[2]}" time="0"/>'
+        return f'<{tag} id="{name}" value="{v}"/>'
+    def rec(body):
+        return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="3"/>',
+                          f'\t\t\t<large id="db_unique_id" value="{u}"/>', f'\t\t\t<unsigned id="property" value="{prop}"/>',
+                          '\t\t\t<record id="new_value">', *["\t\t\t\t" + x for x in body], "\t\t\t</record>",
+                          '\t\t\t<integer id="version" value="3569"/>',
+                          f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>', "\t\t</record>"])
+    out = [rec(['<unsigned id="id" value="1853322860"/>', '<integer id="lsop" value="0"/>'])]
+    for c, (tag, v) in want.items():
+        if state[c][1] == v:
+            continue
+        olvl = ['<record id="olvl">', '\t<unsigned id="id" value="1869379180"/>'] + \
+               ["\t" + cell(t, n, x) for n, (t, x) in state.items()] + ["</record>"]
+        out.append(rec([f'<unsigned id="id" value="{int.from_bytes(cols[c].encode(), "big")}"/>',
+                        cell(tag, "value", v), '<integer id="lsop" value="1"/>'] + olvl))
+        state[c] = (tag, v)
+    return out
+
+
 def clear_emptied_lists(out, stats):
     """Club affiliations (Cafl), other income (Coin), reserve teams to create (CSrs): the port DELETES (and
     sometimes edits) their FM23-era rows and FM24's rows differ - the deletes fail (user's imports 2026-12-12:
@@ -838,6 +975,169 @@ LEGEND_SINCE = 2000      # user 2026-12-12: not a legend / icon yet in 2003 when
 
 
 ORPHAN_ABSENT = set()          # filled by main from <country>_orphans.json ("absent")
+
+
+OLVL_REF_RE = re.compile(r'<integer id="(competition|stad|Ttea|Nnat|city|Cclu|Pers|lang)" value="(\d+)"/>')
+
+
+def olvl_large_refs(out, stats):
+    """Entity refs inside olvl as <large> (the FM24 rule; FM19-era rows the port copied keep FM19's <integer>
+    form: the 2026-12-12 import failed every reserve-team edit with it - Juve Stabia, Cosenza... - and passed
+    every one with <large>). uid = the one the file uses for that id elsewhere, else id x MULT."""
+    seen = {}
+    for r in out:
+        for k, v in re.findall(r'<large id="(\w+)" value="(\d+)"/>', r):
+            seen.setdefault((k, int(v) & 0xFFFFFFFF), int(v))
+    res = []
+    for r in out:
+        i = r.find('<record id="olvl">')
+        if i >= 0 and OLVL_REF_RE.search(r, i):
+            def big(m):
+                stats[f"olvl refs: <integer {m.group(1)}> → <large>"] += 1
+                return f'<large id="{m.group(1)}" value="{seen.get((m.group(1), int(m.group(2))), int(m.group(2)) * MULT)}"/>'
+            r = r[:i] + OLVL_REF_RE.sub(big, r[i:])      # after the olvl: only version / db_random_id
+        res.append(r)
+    return res
+
+
+CSRS_PROP = int.from_bytes(b"CSrs", "big")
+
+
+def csrs_fm19_base_ops(out, stats):
+    """Reserve teams to create (CSrs): the FM19 copies (version <= 2961) of edits / deletes of base rows (before
+    the list's first add or clear) name FM19's rows - 2026-12-12 import: Union Brescia, Giana, Imolese, Olbia,
+    Pisa... all failed (with <large> refs too). Structure follows FM23 / FM24 (merge_rules.md) → dropped; FM24's
+    reserve teams stay. The port's own ops (3029 / 3507) are kept."""
+    started, res = set(), []
+    for r in out:
+        if f'<unsigned id="property" value="{CSRS_PROP}"/>' in r[:400]:
+            u = UID_RE.search(r).group(1)
+            op = re.search(r'<integer id="lsop" value="(\d)"', r)
+            op = op.group(1) if op else "?"
+            if op in ("0", "3"):
+                started.add(u)
+            elif op in ("1", "2") and u not in started and int(re.search(r'id="version" value="(\d+)"', r).group(1)) <= 2961:
+                stats["club CSrs: FM19 copy of a base-row edit / delete dropped"] += 1
+                continue
+        res.append(r)
+    return res
+
+
+def successor_refs(country, out, stats):
+    """References to clubs absent from FM24 → the FM24 successor (rosters json "successor"); the absent club's
+    own records are left (they name nothing in FM24)."""
+    try:
+        succ = json.load(open(DB.ref("rosters", f"{country}.json"), encoding="utf-8")).get("successor") or {}
+    except FileNotFoundError:
+        return out
+    if not succ:
+        return out
+    res = []
+    for r in out:
+        r2 = r
+        for old, new in succ.items():
+            old, new = int(old), int(new)
+            if str(old) not in r2 and str(old * MULT) not in r2:
+                continue
+            head = re.search(r'<large id="db_unique_id" value="(\d+)"', r2)
+            if head and int(head.group(1)) == old * MULT:
+                continue
+            r2 = re.sub(rf'(<large id="(?:Ttea|Cclu|team|club)" value="){old * MULT}("/>(\s*<integer id="DBID" value="){old}")?',
+                        lambda m: f'{m.group(1)}{new * MULT}"/>' + (f'{m.group(3)}{new}"' if m.group(2) else ""), r2)
+            r2 = re.sub(rf'(<integer id="(?:Ttea|Cclu|team|club)" value="){old}"', rf'\g<1>{new}"', r2)
+        if r2 != r:
+            stats["references to clubs absent from FM24 → successor"] += 1
+        res.append(r2)
+    return res
+
+
+def nation_table_records(country, stats):
+    """Nation transfer values (NTRv) / weekly wages (NWGv) by reputation band: the FM19 original sets them for
+    2003 (Italy 19 sets: 191-200 transfer 85,000,000 → 55,000,000, wage 245,000 → 100,000), the FM23 port
+    lost them (user 2026-12-12: "detalhes que só o mod original trata"). Written in FM24 form (table type 10;
+    olvl = FM24's stored value, from reference/2003/nation_tables/<country>.json - the 2001/02 project's
+    editor readings; ambiguous FM24 values sent once per candidate, as convert_to_fm24.nation_table_record).
+    The FM19 records are cached in <country>_fm19_nation_tables.json."""
+    path = DB.ref("nation_tables", f"{country}.json")
+    if not os.path.exists(path):
+        stats["nation tables: no FM24 values for the country (reference/2003/nation_tables) - skipped"] += 1
+        return []
+    d = json.load(open(path, encoding="utf-8"))
+    nation_uid = d["nation"] * MULT
+    props = {int.from_bytes(x, "big"): x.decode() for x in (b"NTRv", b"NWGv")}
+    cache = DB.src(f"{country}_fm19_nation_tables.json")
+    if os.path.exists(cache):
+        rows = json.load(open(cache, encoding="utf-8"))
+    else:
+        rx = re.compile(r'<large id="db_unique_id" value="(\d+)"/>\s*<unsigned id="property" value="(\d+)"/>')
+        rows = []
+        for r in H.records(DB.VALIDATION_XML):
+            m = rx.search(r, 0, 400)
+            if m and int(m.group(1)) == nation_uid and int(m.group(2)) in props:
+                v = re.search(r'<integer id="value" value="(\d+)"/>\s*<integer id="lsop" value="1"/>\s*'
+                              r'<record id="olvl">\s*<integer id="value" value="(\d+)"/>\s*<integer id="repu" '
+                              r'value="(\d+)"', r)
+                if v:
+                    rows.append([props[int(m.group(2))], int(v.group(3)), int(v.group(1))])
+        json.dump(rows, open(cache, "w"))
+    num, den = d["rate_euro_per_stored"]
+    rates = ((num - 0.5) / den, num / den, (num + 0.5) / den)
+    over = d.get("stored_overrides") or {}
+    state, out = {}, []
+    for name, repu, value in rows:
+        if (name, repu) in state:
+            cands = [state[(name, repu)]]
+        elif f"{name}:{repu}" in over:
+            cands = [over[f"{name}:{repu}"]]
+        else:
+            euro = d[name][repu]
+            mid = euro * den / num
+            cands = [x for x in range(int(mid) - 3, int(mid) + 4) if any(round(x * r) == euro for r in rates)]
+        for c in cands:
+            out.append("\n".join([
+                "\t\t<record>", '\t\t\t<integer id="database_table_type" value="10"/>',
+                f'\t\t\t<large id="db_unique_id" value="{nation_uid}"/>',
+                f'\t\t\t<unsigned id="property" value="{int.from_bytes(name.encode(), "big")}"/>',
+                '\t\t\t<record id="new_value">', '\t\t\t\t<unsigned id="id" value="1986096245"/>',
+                f'\t\t\t\t<integer id="value" value="{value}"/>', '\t\t\t\t<integer id="lsop" value="1"/>',
+                '\t\t\t\t<record id="olvl">', f'\t\t\t\t\t<integer id="value" value="{c}"/>',
+                f'\t\t\t\t\t<integer id="repu" value="{repu}"/>', "\t\t\t\t</record>", "\t\t\t</record>",
+                '\t\t\t<integer id="version" value="3569"/>',
+                f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>', "\t\t</record>"]))
+        state[(name, repu)] = value
+        stats[f"nation tables (FM19 original): {name} sets"] += 1
+        stats["nation tables: ambiguous FM24 value, extra copies (expected failures)"] += len(cands) - 1
+    return out
+
+
+def drop_ops_on_empty_lists(out, stats):
+    """Persons the file CREATES (an ADDR: port creations, create_absent_persons, the squad persons) start with
+    every list empty: a row delete, a clear or a column set before the first add of that list names a row
+    that does not exist and always fails (user's import 2026-12-12: Couto languages, Berlusconi non-player
+    history set + career plan clear, Buffon / Ekong language deletes - FM19 / FM23 base rows) → dropped."""
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    created = set()
+    for r in out:
+        if 'value="1094992978"' in r[:400]:
+            m = re.findall(r'<large id="db_unique_id" value="(\d+)"', r)
+            if len(m) > 1:
+                created.add(int(m[-1]))
+    added, res = set(), []
+    for r in out:
+        m = key.search(r[:400])
+        if m and int(m.group(1)) in created:
+            k = (int(m.group(1)), m.group(2))
+            op = re.search(r'<record id="new_value">\s*(?:<unsigned id="id" value="\d+"/>\s*)?(?:.*?)'
+                           r'<integer id="lsop" value="(\d)"/>', r, re.S)
+            lsop = op.group(1) if op else None
+            if lsop == "0":
+                added.add(k)
+            elif lsop in ("1", "2", "3") and k not in added:
+                stats[f"created persons: list op {lsop} on an empty list dropped"] += 1
+                continue
+        res.append(r)
+    return res
 
 
 def create_absent_persons(country, out, stats):
@@ -1471,15 +1771,25 @@ def club_history_records(country, base, stats):
                 # two rows in one season (Acireale 2009 / 2010): the port's delete failed, ours (orde null) works
                 # (user's imports 2026-12-12: orde null Sim, orde 1 / 2 Não) → ours
                 two = sum(1 for r2 in want[u].values() if r2["year"] == v.get("year")) > 1
-                if k in want[u] and k not in covered[u] and not two:
+                # the stored row's team count too (Paternò 2010, Pizzighettone 2014: port 16, FM24 15 / 13 -
+                # user's import 2026-12-12) - else ours, from FM24's row
+                same = k in want[u] and want[u][k].get("teams") == v.get("maximum_number_teams")
+                if same and k not in covered[u] and not two:
                     covered[u].add(k)
                     stats["club history: port deletes of FM24 rows kept"] += 1
                 else:
                     stats["club history: port deletes of rows FM24 lacks dropped"] += 1
                     continue
         kept.append(r)
+    # a club whose list the port clears (Cisco Roma 43460739: lsop 3, then our 5 deletes failed - user's import
+    # 2026-12-12) needs no deletes
+    cleared = {int(UID_RE.search(r).group(1)) for r in kept
+               if f'<unsigned id="property" value="{CLHS_ID}"/>' in r[:400] and 'lsop" value="3"' in r}
     new = []
     for u, rows in want.items():
+        if u in cleared:
+            stats["club history: list cleared by the port, deletes skipped"] += len(rows)
+            continue
         for k, row in rows.items():
             if k not in covered[u]:
                 rec = port_history_to_fm24(H.delete_record(u // MULT, row))
@@ -1488,11 +1798,13 @@ def club_history_records(country, base, stats):
                 rec = re.sub(r'<integer id="(posi|poin|play|wins|draw|lost|gfor|gaga)" value="(255|65535)"/>',
                              lambda m: f'<null id="{m.group(1)}"/>' if int(m.group(2)) == BLANK[m.group(1)]
                              else m.group(0), rec)
-                new.append(rec)
-                if row["year"] in (2005, 2006):
-                    # the 2004/05 and 2005/06 rows mostly have orde 1 (port deletes: 193 of 235), which the save
-                    # does not hold - both forms, one of them fails (Ancona / Lecco 2005-2006, test 2026-12-10)
+                if row.get("orde"):
+                    # the database's own orde (fm24_club_history: u8 before teams); before 2026-12-12 the 2004/05
+                    # and 2005/06 rows were sent in both forms, one failing (Reggina / Ancona, user's import)
+                    rec = rec.replace('<null id="orde"/>', f'<integer id="orde" value="{row["orde"]}"/>')
+                elif "orde" not in row and row["year"] in (2005, 2006):
                     new.append(new_random(rec.replace('<null id="orde"/>', '<integer id="orde" value="1"/>')))
+                new.append(rec)
     stats["club history: FM24 rows deleted (FM24 database)"] = len(new)
     for u, rows in rebuild.items():
         new += [port_history_to_fm24(r) for r in H.build_records(u // MULT, rows)]
@@ -1824,7 +2136,22 @@ def main():
     out += identity_records(country, out, stats)
     out = merge_orphan_duplicates(out, stats)          # after the names: base targets get theirs there
     out = create_absent_persons(country, out, stats)
+    out = drop_ops_on_empty_lists(out, stats)
+    out += nation_table_records(country, stats)
+    out = successor_refs(country, out, stats)
+    out = olvl_large_refs(out, stats)
+    out = csrs_fm19_base_ops(out, stats)
+    for c in json.load(open(DB.ref("rosters", f"{country}.json"), encoding="utf-8")).get("extinct") or []:
+        out.append("\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="3"/>',
+                              f'\t\t\t<large id="db_unique_id" value="{c * MULT}"/>',
+                              f'\t\t\t<unsigned id="property" value="{int.from_bytes(b"Cext", "big")}"/>',
+                              '\t\t\t<boolean id="new_value" value="true"/>', '\t\t\t<integer id="version" value="3569"/>',
+                              f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+                              '\t\t\t<boolean id="odvl" value="false"/>', '\t\t\t<boolean id="is_client_field" value="true"/>',
+                              "\t\t</record>"]))
+        stats["clubs made extinct (rosters json)"] += 1
     out = drop_foreign_refs(out, stats)
+    out = deletes_only_lists_to_clear(out, stats)
     # clear_emptied_lists (port deletes of Cafl / Coin / CSrs → one clear): REVERTED, user 2026-12-12 - row
     # deletes as the port writes them (the port never clears; failures of rows FM24 differs on stay)
     out += clear_finance_lists(country, out, stats)
