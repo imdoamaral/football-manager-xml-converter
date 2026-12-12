@@ -1,0 +1,37 @@
+{
+ "_source": "editor sample anexos-claude/italy_fm24_retired_numbers.xml (user 2026-12-12): FM24 retired numbers of the club deleted (not retired in 2003/04); add clubs from further samples",
+ "1099": [
+  {
+   "rsnp": 3023498063298011,
+   "rsnn": 21,
+   "rsnr": 4
+  },
+  {
+   "rsnp": 3483218477867,
+   "rsnn": 9,
+   "rsnr": 4
+  },
+  {
+   "rsnp": 193273528365,
+   "rsnn": 3,
+   "rsnr": 2
+  }
+ ],
+ "1100": [
+  {
+   "rsnp": 3562297415739364,
+   "rsnn": 16,
+   "rsnr": 4
+  },
+  {
+   "rsnp": null,
+   "rsnn": 10,
+   "rsnr": 4
+  },
+  {
+   "rsnp": null,
+   "rsnn": 6,
+   "rsnr": 4
+  }
+ ]
+}
