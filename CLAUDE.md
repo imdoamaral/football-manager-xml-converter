@@ -164,7 +164,8 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
    in the FM24 editor (`NEW_ID_BASE`).
 2. `python split_fm_xml.py <country>` → `fm21_save_reader.py <save> <country> --uids-file output/fm21/unassigned_persons.txt`
    → split again (save-nationality fallback) → `fm21_save_reader.py <save> <country>` → `fm21_club_history.py` → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
-3. User imports `<country>_fm24_final.xml` in FM24 (check the "Sucesso" column), checks 2–3 big squads, then works
+3. User imports `<country>_fm24_final.xml` in FM24 and checks the failed changes through the Persons / Clubs tabs
+   filtered by errors (standard step for every country, user 2026-12-12), checks 2–3 big squads, then works
    through `output/fm24/<country>_checklist.md` (essential: competitions active; cosmetic: manual deletes).
 4. Editor samples only when something in the checklist fails.
 

@@ -20,6 +20,7 @@ Second nationalities (PNRs): the relation list after the birth city (other_natio
 merge keeps FM24's rows of the persons it re-creates (user's Roma test 2026-12-12: Samuel got Spain twice).
 Not read yet: ethnicity / hair / skin (their FM24 offsets do not match the FM21 ones).
 
+Usage (FM23 names): python fm24_identity.py --fm23-names <country>
 Usage: python fm24_identity.py "<FM24 save.fm>" <country>
     writes output/2003/src/<country>_fm24_identity.json
            {person id: {Pfna, Psna, Pcna, Pnti, Pcbi, PNRs: [{nation, ntin}], empty_db_deleted}}
@@ -99,7 +100,34 @@ def empty_db_deleted(path=None):
     return ids
 
 
+def fm23_names(country):
+    """Names of the file's base persons from the port's own day-one FM23 save (DB.SAVE): the FM23 base holds
+    the persons the port did not rename (Ekong 831081, Villa 43021442 - absent from FM24 and the FM19 save).
+    → <country>_fm23_names.json {id: [first, surname, common]}. Same person layout reader as FM24 (names)."""
+    b = R.load_game_db(DB.SAVE)
+    F, SU, C = R.find_name_tables(b)
+    rx = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"')
+    base = {int(m.group(1)) for rec in H.records(DB.src(f"{country}.xml")) for m in [rx.search(rec, 0, 400)]
+            if m and int(m.group(1)) % MULT == 0}
+    recs = {}
+    for anchor in [u for u in sorted(base) if b.find(struct.pack("<Q", u)) >= 0][::max(1, len(base) // 6)][:6]:
+        w = R.walk_person_records(b, anchor)
+        if len(w) > len(recs):
+            recs = w
+    out = {}
+    for u in base & set(recs):
+        s, e = recs[u]
+        x = identity(b[s:e], F, SU, C)
+        if x and (F.get(x[1]) or SU.get(x[2]) or C.get(x[3])):
+            out[str(u // MULT)] = [F.get(x[1]), SU.get(x[2]), C.get(x[3])]
+    path = DB.src(f"{country}_fm23_names.json")
+    json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
+    print(f"{country}: FM23 save person records {len(recs):,}; names of {len(out)} of {len(base)} base persons → {path}")
+
+
 def main():
+    if len(sys.argv) >= 3 and sys.argv[1] == "--fm23-names":
+        return fm23_names(sys.argv[2].lower())
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     save, country = sys.argv[1], sys.argv[2].lower()

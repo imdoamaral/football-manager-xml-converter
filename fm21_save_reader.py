@@ -524,12 +524,15 @@ def read_patch_persons(xml_path):
         d = re.search(r'<date id="new_value" day="(\d+)" month="(\d+)" year="(\d+)"', r)
         if d:
             vals[uid][fc] = datetime.date(int(d[3]), int(d[2]), int(d[1])).isoformat()
-        inner = re.search(r'<record id="new_value">\s*<integer id="(Nnat|city|Ttea)" value="(\d+)"', r)
+        # FM23 file form: <unsigned id="id"/> line first, <large> uid refs for created entities
+        inner = re.search(r'<record id="new_value">\s*(?:<unsigned id="id" value="\d+"/>\s*)?'
+                          r'<(?:integer|large) id="(Nnat|city|Ttea)" value="(\d+)"', r)
         club = re.search(r'<record id="value">\s*<integer id="Cclu" value="(\d+)"', r)
         if club and fc in ("Pfvc", "Pdsc"):
             vals[uid].setdefault("_clubs_" + fc, []).append(int(club.group(1)))
         if inner:
-            vals[uid][fc] = int(inner.group(2))
+            v = int(inner.group(2))
+            vals[uid][fc] = v // MULT if v > 2 ** 32 and v % MULT == 0 else v
     return vals, created
 
 
