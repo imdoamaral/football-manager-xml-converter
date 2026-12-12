@@ -47,3 +47,17 @@ FM17 pass, fields required (user, 2026-12-10, seen on the Totti pilot): hidden a
 dirtiness (PDdt), important matches (PDim), injury proneness (PDij) and versatility (PDvs, user 2026-12-10) come from FM17. Replace vs fill-only-if-missing:
 decided when the pass is done. fm17_save_reader.py does not decode them yet (2001/02 FM17 work skipped hidden
 attributes).
+
+## FM19 original vs FM23 port — approved by the user 2026-12-12
+Principle (user): faithful to the original mod (FM19, the author's research) while using the port's compatibility
+with FM24. The port copies many FM19 records unchanged (versions 2636-2959) without redoing them for the FM23
+base, so their deletes / edits name rows that FM23 / FM24 do not hold.
+| Kind of data | Wins | Why |
+|---|---|---|
+| What exists in 2003 (lists the author empties, other income, transfer / wage values, histories, captains) | FM19 | the author's research; the port's copies do not work on the new base (71 club lists, 2026-12-12) |
+| Person data (attributes, positions, personality, height) | FM23 | the port copies them well, already on FM23's ability scale |
+| Ids, structure (divisions, B teams), fields FM19 lacks (reserve teams to create) | FM23 | FM24 compatibility |
+| What FM19 has and the port lacks | FM19 | port gap (nation NTRv / NWGv tables, 2026-12-12) |
+| A port-own record (version above FM19's) contradicting FM19 | FM19 for facts, FM23 for game mechanics | case by case |
+Standard steps per country: audit what the FM19 file has and the port lacks; reinterpret the intent of FM19
+records aimed at FM19-base rows (deletes-only list → clear; edited base row kept → add of the edited row).

@@ -635,7 +635,86 @@ Findings 2026-12-06:
      such rows; Castel di Sangro test OK, user 2026-12-11). User decision: lower leagues (Eccellenza and below) NOT included (no `--all`).
      Same database also holds people (people_db / pl_hist) and names (server_db name tables) - the identity
      item (5) can use it too;
-  7. deletes of FM24-only persons (players that appeared after 2003).
+  7. deletes of FM24-only persons (players that appeared after 2003). STARTED 2026-12-12 (user). FM24 save "todas as ligas"
+     (389,641 person records) vs the Empty Database's 674,200 deletes: FM24's database ids end at 2002042199
+     (the last delete); everything above is made by the game at start (newgens born 2007, generated staff -
+     the "Pierluca Donnarumma" 2002093486 is one) and never in a database. Database persons the Empty
+     Database keeps: 83 - Chinese / Brazilian officials and staff, 28 players (24 born 2005-2007: Cesaro,
+     Moisa, Durakiewicz...; Robinson, Eliel, Haojie Li), 3 women (type 4), 8 empty stubs (type 5). None Italian
+     of note; none is post-2003 star. So FM24-only persons are already gone after the merge (Donnarumma,
+     Zaniolo, Mourinho deleted). Limit: persons of FM24's database not loaded in that save are not covered
+     (people_db.dat not decoded). What remains of item 7 = ROWS that name deleted persons in lists the merge
+     keeps (club favourite / disliked persons - the Cdsp pending item; legends already rebuilt on file persons).
+     DECISION (user 2026-12-12): option (b) - wait for the mass check through a save after the merge (item 4)
+     to see where empty rows remain; no list change now. The 28 surviving players: not deleted.
+- FAILED CHANGES after the full import (user's Persons / Clubs tabs sorted by failures, 2026-12-12; Italian
+  competitions without failures):
+  - Clubs (Lecce 57, Inter 30, Milan 29, Fiorentina 23 ... Como 2): the port's row deletes of other income
+    (Coin) and affiliations (Cafl) - FM19 / FM23 rows (Lecce: 57 Coin deletes = 57 failures, 2017-2019 FM19
+    rows, version 2636) that FM24 does not have; FM24's modern rows stay. User 2026-12-12: "what does the
+    2019 version do? The FM19 original prevails over the port" → analysed: the FM19 original deletes EVERY
+    row of its base's Coin / Cafl in 71 Italian lists and adds none (author: empty in 2003); the port copied
+    those records unchanged (2636 / 2640), so they failed in the port's own game too. Coin was also already
+    cleared for every roster club by clear_finance_lists (the deletes hit an empty list). RULE
+    deletes_only_lists_to_clear: a club list (Coin / Cafl / CSrs) the file only deletes from → one clear:
+    Coin 38, Cafl 26, CSrs 12 lists (527 row deletes replaced). Mixed lists stay (Sassuolo CSrs: 2 expected
+    failures). D'Arrigo: club 1133 = Giulianova, absent from FM24; Real Giulianova 43315321 already holds its
+    2003/04 division slot → rosters json "successor" {1133: 43315321}, fm24_layer.successor_refs redirects
+    every reference (41 records). File 284,876 records. To test.
+  Re-import 2026-12-12 (user): D'Arrigo OK, Milan / Inter affiliations empty OK. Left: Napoli / Juventus 6
+  (Coin: 5 FM19 deletes + 1 FM19 EDIT of a base row - the author keeps one income at its 2003 value: Napoli
+  8,977,144 → 2,977,144); Reggina / Ancona 2 (the 2004/05-2005/06 club history deletes sent in both orde
+  forms: orde 1 Sim, null Não); Como / Torino 1 (CSrs: FM19 adds + a delete of a base row).
+  - ORDE DECODED: the u8 before "teams" in FM24's table_37 rows = orde (0 = null): equal on 1,934 port
+    deletes (1,745 null, 189 = 1). fm24_club_history writes it, fm24_layer uses it (no double forms).
+  - mixed_lists (club Coin / Cafl / CSrs lists with deletes AND adds / edits): one clear first, deletes
+    dropped, a Coin edit of a base row → an add of the edited row (FM19-world dates +5: Napoli 2020-2024),
+    the mod's adds kept. Reserve-team lists with an edit of a base row the mod KEEPS (1124, 43058693...) are
+    left alone (a clear would remove the club's youth team). Coin 2 lists, CSrs 7. File 284,006 records.
+  Re-import 2026-12-12 #2 (user): Napoli income OK; 26 clubs still failing (Cisco Roma 5, Union Brescia 4...).
+  - FM19-era rows copied by the port keep <integer> entity refs inside olvl: every reserve-team edit with them
+    failed, every one with <large> passed → olvl_large_refs (all records: 404 Cclu, 99 Nnat, 96 lang, 50
+    competition, 48 stad, 5 Pers).
+  - Port Clhs deletes kept only when the team count matches FM24's row too (Paternò 2010, Pizzighettone 2014).
+  - Cisco Roma: the port clears its Clhs list → our 5 deletes skipped.
+  - Not explained yet: Mezzocorona 7980357 (1 failure, only Clhs deletes; its FM24 2019 row is odd: 67 pts in
+    21 games, lost / gfor blank). Two "Reggina": 1165 = the 2003 club (the mod's), 2000294941 = FM24's
+    refounded Reggina 1914 (no division, history after 2003 deleted, finances cleared) - extinct? user's call.
+    Ancona: only 1104 has changes (Ancona Lumignacco / Portuali Ancona are other clubs). File 284,001 records.
+  - FM17 coverage measured (Italy file, 1,062 FM23 players, surname + real birth date): FM17 has them as
+    PLAYERS: born <=1970 0%, 1971-74 1%, 1975-78 6%, 1979-82 35%, >=1983 91%; CA >= 140: 15 of 104. The rest
+    are non-players (no hidden attributes / positions) or absent. An FM11-FM13 save would cover 1971-78.
+  Re-import 2026-12-12 #3 (user): olvl <large> did NOT fix the reserve-team (CSrs) failures → FM19 copies
+  (version <= 2961) of base-row edits / deletes dropped (52; structure follows FM23 / FM24, merge_rules.md).
+  Mezzocorona: FM24 2017 row has -2 points (signed i16; read as 65534) → fm24_club_history reads points signed,
+  -1 = blank (65535). Reggina 1914 2000294941 made extinct (user; rosters json "extinct", Cext true).
+  Hidden attributes (PDcy, PDdt, PDim, PDij, PDvs) are set by BOTH mods (FM19 patch ~4-5k each, FM23 port
+  16-35k each) and ~1,750-1,890 each reach the Italy file: the FM17 pass is not needed for them.
+  Re-import 2026-12-12 #4 (user): Mezzocorona OK (history ends 2003 = 2002/03, correct), Reggina 1914 extinct
+  OK. Left: Treviso 1 income edit (FM19 edit of a base row, no deletes) → now clear + add as Napoli; ~18
+  reserve-team (CSrs) EDITS of base rows by the port itself (versions 3029 / 3507; Union Brescia 3, Virtus
+  Verona 2, 1 each at Legnago, Giana, Fiorenzuola, Olbia, Latina, Turris, Virtus Francavilla, Mantova, Monopoli,
+  Alessandria, Benevento, Pisa, Sassuolo) - some edits of the same kind pass, so FM24's stored row differs per
+  club; effect: the youth team's league. Known residual unless FM24's CSrs rows get decoded.
+  Re-import 2026-12-12 #5 (user): Treviso OK. 14 clubs left, all CSrs edits (Union Brescia 3, Virtus Verona 2,
+  12 clubs 1 each). USER DECISION (a): accepted as a known residual. Italy's club tab is done.
+  - Persons: created persons (Buffon, Ekong, Couto, Berlusconi...) got deletes / sets / clears of FM19 /
+    FM23 base rows on lists that start empty → drop_ops_on_empty_lists (ops before the first add of the
+    list, created persons only): 7 sets, 21 deletes, 312 clears dropped. Base persons in FM24: language
+    deletes FM24 differs on (Zé Maria, Dida, Pincolini: pending low priority); Giraldi 1403533: non-player
+    history clear (Pnph) - a clear of an empty list seems to fail sometimes; D'Arrigo (created, 2 fails, no list
+    op): cause unknown - needs the editor's detail.
+- NATION TABLES (user 2026-12-12: "the FM23 port does not adjust Italy's transfer values / weekly wages?"):
+  confirmed - the FM19 original has 19 sets for Italy (NTRv 8, NWGv 11: 191-200 transfer 85M → 55M, wage
+  245,000 → 100,000), the port none. nation_table_records writes them in FM24 form (table type 10, olvl =
+  FM24 stored value from reference/2003/nation_tables/italy.json, copied from the 2001/02 project's editor
+  readings). File 285,365 records. To test (transfer / wage screen of Italy).
+  Audit of FM19 non-person records the port lacks: NTRv 213 / NWGv 207 (all nations), Tchl 628 (national
+  team competition history deletes; Italy 18 - FM24's post-2003 national rows, World Cup 2006 etc., stay),
+  Tcap 6 / Tvcp 5 (national captains nulled; Italy 1 each - FM24's captain is an Empty Database delete),
+  club finance fields Ctbu / CMWE / Crmb / Ccba / Crep of 36 non-Italian clubs. NEXT candidates: national
+  team history (Tchl) from FM24's rows like the club history; other countries' nation tables need their
+  FM24 values (editor readings) per country.
 - Orphans: FM19-base Totti (12230) is not in the FM23 base; his 131 FM19 records in the FM23 file apply to
   nobody; the FM20 port re-created him (uid 3965281820113271952) without history, weight, wage... ~1,810 FM19
   persons are orphaned this way (2,556 orphan base persons in the FM23 file). Match FM19 → re-created by

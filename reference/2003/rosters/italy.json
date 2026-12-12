@@ -949,5 +949,13 @@
    "fm24": "43127172",
    "target": null
   }
- }
+ },
+ "successor": {
+  "1133": 43315321
+ },
+ "_successor": "Clubs of the file absent from FM24 → their FM24 successor (already holding the club's 2003/04 division slot): every reference (contracts, history rows...) is redirected by fm24_layer.successor_refs. Giulianova 1133 → Real Giulianova 43315321 (user's import 2026-12-12: D'Arrigo's club '* NENHUM REGISTO ENCONTRADO PARA 1133', job / wage failed).",
+ "extinct": [
+  2000294941
+ ],
+ "_extinct": "FM24 clubs that did not exist in 2003/04 and nothing else removes: made extinct (Cext). 2000294941 = Reggina 1914, FM24's refounded Reggina (the 2003 club is 1165; user 2026-12-12)."
 }
