@@ -412,7 +412,128 @@ Findings 2026-12-06:
      save reader - check that it gives names, nationality (+ second), birth city and covers every person the
      file changes; if persons are missing, the user creates an FM24 game with more leagues / full detail (as
      for FM19). Decoding FM24's shipped database (people_db.dat + name tables) only if saves are not enough.
-     Postponed by the user ("em outro momento", 2026-12-10). Undelete records: not used;
+     Postponed by the user ("em outro momento", 2026-12-10). Undelete records: not used.
+     STARTED 2026-12-11 (user: item 5): `fm24_identity.py` reads the FM24 save "todas as ligas" (person
+     layout = FM21's + one u32: nation index at DOB+9, birth city index at DOB+25; checked on 754 persons
+     against the FM21 save: nation 752, city 741, names 733) → `<country>_fm24_identity.json` (Italy: 1,138
+     base persons; 720 not in FM24). fm24_layer.identity_records writes Pfna / Psna / Pcna / Pnti / Pcbi with
+     odvl = same value when no record of the file sets them (Italy ~1,115 each; file 277,764 records). Not
+     yet: second nationalities, ethnicity / hair / skin (FM24 offsets unknown). Test: Roma file
+     `italy_1100_test_fm24.xml` (17 persons) - import, merge, new game: OK (user, 2026-12-11: no failed
+     change; Samuel, Montella, Dellas, Tomic, Chivu, Lupatelli, D'Agostino right).
+     Second nationalities (2026-12-12, user: "siga"): relation list after the birth city ([01][n] at DOB+33,
+     16-byte entries, kind 8 / sub 9 = other nation, extra = ntin; checked on Thiago Motta / Eder / Retegui).
+     Written (editor-sample form: add, ntin set when not 80, nation set) only for persons the Empty Database
+     deletes - all 1,138 Italian ones - and whose PNRs no record of the file touches: Italy 105 rows (file
+     277,975 records). Roma test (user, 2026-12-12): no failed change, but Samuel had Spain TWICE - the merge
+     keeps FM24's second-nation rows of the persons it re-creates (only identity fields are lost); Emerson OK.
+     → rows no longer written (WRITE_PNRS = False); the reader stays (other_nations) for checks.
+   - Full Italy import (user, 2026-12-12): 277,867 changes, errors on 5 persons only:
+     Seedorf 11946 favourite person = Jurgen Seedorf, created in another country's file → FIXED
+     (drop_foreign_refs: lists pointing at a port-created person this file does not create; Italy 4 records,
+     also a club icon row of club 1189); Dida 3301076 language deletes and Zanetti 7931 career-plan delete:
+     FM23 rows FM24 does not have (FM24 keeps Italian 10 / "wants to be Inter player" - plausible for 2003,
+     left); Leonardo 11096 contract expiry (Pcex without odvl, FM24 director with blank contract) and Lippi
+     (created person 2000067663, NRCJ recommended-CA role odvl 2 ≠ the created person's default): one field
+     each, by hand. Merge / new game checks pending.
+     Club errors (same import): Inter etc. - "Outras Receitas" (Coin) and "Afiliações Actuais" (Cafl) deletes
+     "Não". The port only deletes those lists' FM23 (2022) rows (2003 lists empty); FM24's rows differ. FIXED
+     (clear_emptied_lists): a club list whose port records are all deletes → one clear (Italy: 26 Cafl, 38
+     Coin lists; 502 deletes replaced; file 277,322 records). Test: `italy_inter_milan_club_test_fm24.xml`
+     (Inter + Milan club records only, 143).
+     Follow-up (user, 2026-12-12; the editor's change list cannot be sorted: errors found per division):
+     - ~276 persons OUTSIDE Italy with 4 failed changes (Rincón, Berisha...): identity records on persons the
+       file DELETES → FIXED (identity skipped when the file has a DELE for the person).
+     - Milan's debt (2022) left: the port clears Cdbt only for some clubs → FIXED (clear_finance_lists: Cdbt
+       cleared for every roster club, FM24 and 2003/04 sides: 272). Inter's installments (Casadei, Onana) and
+       the other finance lists: property ids unknown → editor sample asked.
+     - Leonardo 11096 and Giraldi 1403533 (both PCJO 38 = Director, port; FM24 directors): Pcex (contract
+       expiry, no odvl) fails for both - the only failures of each. Lippi and Sonzogni (created managers,
+       NRCJ 0 odvl 2): fail for both. Editor sample asked to see the FM24 form.
+     Editor sample `anexos-claude/italy_fm24_finances_contract_role.xml` (user, 2026-12-12) → FIXED:
+     finance lists Coin / Cdbt / Csoc / Camc / Cmti (installments) cleared for every roster club unless the
+     port already clears or edits that list (~260-300 each); Pcex without odvl gets odvl 1 Jan 1900 (46;
+     Leonardo / Giraldi: an FM24 person without a club contract has no expiry field); NRCJ of created persons
+     dropped (the editor's own form, 0 / odvl 2, is the same and still fails for them; editor helper field).
+     File 277,616 records. Full re-import pending.
+   - Wrong-information findings on Roma (user, 2026-12-12; not failed changes) - analysis:
+     - club records (Tcap captain / Tvcp vice, C??n name / C??p player / dates of CH* transfer, CM*, CO*,
+       CY*, CW* records): the port only nulls what FM23's base had; it blanks the NAME of 66 record groups
+       without touching their player ref (CHR Alisson, 14 clubs...) and nulls Tcap of 20 clubs, Tvcp of 13
+       only. Records FM23 = FM24 the port left (Dzeko 39 goals, De Sanctis 2013, Totti fastest goal 2009)
+       need FM24's values: decode the club records in server_db, then null a record whose date is from
+       2003/04 on or whose player was not at the club by 2003. Test `italy_roma_nulls_test_fm24.xml`: Tvcp and
+       CHRp null WITHOUT odvl (does the editor accept them?).
+     - retired shirt numbers (Totti 10, De Rossi 16; Aldair 6 is right for 2003/04): rule = delete rows of
+       players active in 2003; property / row form unknown → editor sample asked (with Roma's sell-on clause
+       list, not one of Coin/Cdbt/Csoc/Camc/Cmti).
+     - club favourite persons (post-2003 persons): most are persons the Empty Database deletes → check after
+       the merge before any research.
+     - "Importância da Juventude" = Youth Importance (club's weight on youth development / playing U21s).
+     Done after the Roma sample (`anexos-claude/italy_roma_finances_numbers_records.xml`, Tvcp / CHRp nulls
+     without odvl accepted): Cbbl (sell-on) added to the finance clears; Tcap + Tvcp nulled for every roster
+     club the port does not set (282 / 289); C??p nulled where the port blanks C??n (67);
+     `fm24_club_records.py` decodes server_db table_45 (club records, ~45,000 entries) → person / transfer
+     records dated from 1 July 2003 on blanked for roster clubs unless the port writes them (Italy ~700
+     records; Roma: Dzeko CMO, De Sanctis CMC, Totti CFG / COP / COS, Alisson CHR, Schick CHF). File 282,184
+     records; Roma club test `italy_roma_club_test_fm24.xml`: OK (user, 2026-12-12: records gone, Pruzzo /
+     Fasanelli / Volk kept, captains and transfer records empty, Abraham's clause gone, no failed change).
+     Streaks mapped from the sample `anexos-claude/italy_club_records_delete.xml` (12 CWR, 13 CLR, 14 CWL,
+     15 CWW, 18 CWC, 19 CWS; g = 0, s / e null): 90 more blanked; file 282,454 records.
+     Match records mapped from `anexos-claude/italy_fm24_club_records_player_records_games.xml` (7 CHA,
+     8 CBW, 9 CBD, 25 CHS, 26 CLA, 29 CAA, 30 CHL; every field null, as the editor writes them; CMC s is an
+     integer): ~430 more blanked; file 284,254 records (full re-import pending). Types 3 / 4 (apps / goals in
+     every competition, Totti 784 / 307) have no editor field: left.
+     Re-import check (user, 2026-12-12): records OK on Roma and Milan. New findings on Roma:
+     - legends / icons (Clgl 1131177836 / CIcl 1128883052, row columns stage_name, ratio, rrea, cnst, stid):
+       FM24's rows are untouched (the port rebuilds them for few clubs - Italy 1 record). Rows point at FM24
+       person ids absent from the retro world ("NENHUM REGISTO": Totti, Cafu, Aldair, Sensi...) or at no
+       person (name only: De Rossi, Di Bartolomei) → the game creates a person from the name = a second Totti
+       next to the file's. FM24's rows are in server_db table_45 too (entries with ratio / rrea / person /
+       name). Proposal: rebuild each roster club's lists (clear + add) from FM24's rows, the person linked to
+       the file's person of the same name, and drop rows of persons who were not legends yet in 2003 (De Rossi;
+       rule to decide).
+     - club favourite / disliked persons (Mourinho, Zaniolo): FM24 rows; proposal: drop rows whose person had
+       no link with the club by 2003 (2003 history) or did not exist in 2003.
+     - captains of the era: now wanted (user). Options: research Serie A / B 2003/04 captains, blank below.
+     - retired numbers: proposals wanted (user).
+     Decisions (user 2026-12-12): all four proposals accepted; captains option (a) research Serie A + B.
+     Done (fm24_layer.py, fm24_club_records.legend_rows → <country>_fm24_legends.json):
+     - legends / icons: table_45 rows [club][person or -1][name][ratio][0x4f legend / 0x00 icon - Zidane /
+       Pirlo in the Juve samples][rrea][cnst]. Row named like ONE file person (accents ignored, namesakes: the
+       one with a spell at the club, absent orphans out) → stid set to that person (301 legends, 103 icons);
+       person joined the club from 2000/01 on (first Plhs year) → row deleted (57 + 28: De Rossi, Trezeguet,
+       Materazzi...); same person twice → lower ratio deleted (Candela). Rows of persons not in the file are
+       left (name-only ones: the game creates the person).
+     - captains: reference/2003/captains_italy.json (it.wikipedia season squads, 13 clubs found; 12 captains + 2
+       vices set, Ballotta (Modena) not in the file = FM24-only person, item 7). Others stay null.
+     Re-import check (user 2026-12-12): legends / icons linked, De Rossi out, captains OK. Aldair (editor
+     2002043867) and Cafu (2002043866) had no history / weight: the port's FM22 re-creation is the player, the
+     history sat on the FM19-era base person (2000066648 / 2000066637, absent from FM24, no creation → applies
+     to nobody). merge_orphan_duplicates: base persons in the orphans' "absent" list with ONE re-creation of the
+     same first name + surname + birth date (else first name + common name + birth year: Cafu "Moraes" 19/6 vs
+     "Morais" 7/6) → their records of the properties the re-creation lacks move to it (Plhs, Pwes...), row
+     deletes and the rest dropped. Italy: 10 persons. Remaining same-name + birth-date pairs: absent base +
+     FM24 base (Pirlo, Del Piero, Kallon - the absent one applies to nobody, harmless) and real ones to check in
+     game: two port creations (Garilli, Servi, Bolzan, Proietti, Egbedi, Iori, Masiello) or base + creation
+     (Baiocco 705928, Morgia 3803724).
+     Club favourite / disliked persons (Cfvp 1130788464 row leve, pers, perm, rrea, rnsp / Cdsp 1130656624 row
+     leve, pers, perm + is_client_field; editor sample italy_fm24_favorite_person_deleted.xml, Roma + Milan):
+     FM24's rows not located in server_db, no internal 2003 source (FM19 retro XML has none, FM19/FM23 bases
+     are recent). relation_clears (both lists cleared for every roster club) REVERTED (user 2026-12-12: neither
+     list is emptied). PENDING (future, user): the disliked list (Cdsp) could be cleared; favourites stay as
+     FM24 has them. Function kept in fm24_layer.py, not called. Add format known
+     (port: lsop 0, then sets on the default row leve 100, pers null, perm false, rrea 1, rnsp false) if a
+     2003 source turns up.
+     Retired numbers (Cren 1131570542, olvl rsnp record Pers | null, rsnn, rsnr): editor sample
+     italy_fm24_retired_numbers.xml → reference/2003/retired_numbers_italy.json (Roma 6 / 10 / 16, Milan 3 /
+     9 / 21). retired_number_deletes REVERTED (user 2026-12-12): retired numbers stay as FM24 has them.
+     PENDING (future, user): retired numbers of the 2003 world; json and function kept, not called. Other
+     clubs: FM24's rows not located; need samples (or by hand).
+     Research candidates (unverified): Inter 3 / 4, Fiorentina 13, Cagliari 11 / 13, Brescia 10, Parma 6,
+     Livorno 25, Vicenza 25, Chievo 31, Genoa 7, Messina 41, Siena.
+     Retired numbers: LATER (user, 2026-12-12). Cren rows: rsnp person (null for Totti), rsnn number, rsnr
+     reason, no date → post-2003 rows need a source (research per club); FM24 rows not located in server_db.
   6. club league history (Clhs) from 2003/04 on: delete FM24's rows - DONE 2026-12-10 (`fm24_club_history.py`,
      details in its docstring): FM24 save with every league (user, `anexos-claude/Sem Título - Football
      Manager 24.3 (todas as ligas).fm`); blocks → clubs by the port's own Clhs deletes (116 clubs, content

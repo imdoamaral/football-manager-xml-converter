@@ -1,0 +1,16 @@
+{
+  "_source": "it.wikipedia 2003-04 season articles (squad table '(capitano)' / '(vice capitano)' or infobox), read 2026-12-12; clubs missing here: captain not found on the page, left null (the game picks one)",
+  "1099": {"captain": "Paolo Maldini"},
+  "1100": {"captain": "Francesco Totti"},
+  "1111": {"captain": "Giuseppe Signori"},
+  "1135": {"captain": "Javier Zanetti"},
+  "1139": {"captain": "Alessandro Del Piero"},
+  "1140": {"captain": "Giuseppe Favalli"},
+  "1147": {"captain": "Marco Ballotta", "vice": "Mauro Mayer"},
+  "1165": {"captain": "Francesco Cozza"},
+  "1114": {"captain": "Gianfranco Zola"},
+  "1129": {"captain": "Angelo Di Livio"},
+  "1150": {"captain": "Dario Marcolin", "vice": "Davide Dionigi"},
+  "1159": {"captain": "Amedeo Mangone"},
+  "1166": {"captain": "Roberto Breda"}
+}
