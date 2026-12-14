@@ -724,7 +724,10 @@ Findings 2026-12-06:
   shifted: the porter shifted them in the XML text each year (2,595 of 2,666 persons +4 years FM19 → FM23 with
   the FM19 record version kept). (First plan "FM23 .fmf as base + separate layer XML" dropped: the user opens
   XMLs over the default FM24 database → one file per country, port records + layer.)
-FM17 pass: left out of the first 2003/04 flow, done at the end (user, 2026-12-06). Add/replace rules
+FM13 REPLACES FM17 as the late overlay source (user, 2026-12-13): wider coverage of 2003/04-era players (FM17 had born <=1970 0%, 1971-74 1%, 1975-78 6% as players). Scope = ALL fields suggested for the FM17 pass (merge_rules.md tables + hidden attributes + job preferences / future coaches), not only personality and relations; FM13 installed (game + editor); save / database reader not written yet.
+FM13 decisions (user, 2026-12-13): (a) FM13 REPLACES in every REPLACE field above (personality, positions, feet, preferred number, birth-date fix, staff attributes) - as planned for FM17; ADD fields as above. Hidden attributes (PDcy, PDdt, PDim, PDij, PDvs): FM13 value REPLACES the FM19 / FM23 one - those come from the original 2003/04 mod, taken from CM 03/04, where many values are inflated for FM. Persons absent from FM13 keep the current values.
+In-game minimum checklist (reusable per country): `reference/2003/ingame_checklist.md`.
+(Old) FM17 pass: left out of the first 2003/04 flow, done at the end (user, 2026-12-06). Add/replace rules
 for every overlay source: `reference/merge_rules.md`. Required fields so far (user, 2026-12-10, Totti pilot):
 hidden attributes consistency PDcy, dirtiness PDdt, important matches PDim, injury proneness PDij, versatility PDvs
 (user 2026-12-10) (not decoded
