@@ -34,6 +34,8 @@ save, PbvE).
 
 ## Order of sources (2003/04 work) — confirmed by the user 2026-12-06
 FM17 is left out of the first flow (user, 2026-12-06): a separate pass at the end, adjusted then.
+FM13 replaces FM17 in that late pass (user, 2026-12-13: wider 2003/04 coverage), with every field of the tables above.
+FM13 decisions (user, 2026-12-13): (a) FM13 REPLACES in every REPLACE field above (personality, positions, feet, preferred number, birth-date fix, staff attributes) - as planned for FM17; ADD fields as above. Hidden attributes (PDcy, PDdt, PDim, PDij, PDvs): FM13 value REPLACES the FM19 / FM23 one - those come from the original 2003/04 mod, taken from CM 03/04, where many values are inflated for FM. Persons absent from FM13 keep the current values.
 | Kind of field | Order |
 |---|---|
 | Retro (attributes, CA/PA, club, contract, wage, value, reputation) | FM19 patch (MadScientist) ↔ FM23 port, validation decides per category |
