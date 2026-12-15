@@ -1418,8 +1418,18 @@ def merge_orphan_duplicates(out, stats):
                 c = [x for x in created.get(sig(u), []) if x != u]
                 if len(c) == 1 and c[0] not in move.values():
                     move[u] = c[0]
-    # moved records go after the re-creation's last record (its ADDR comes late in the file: records before it
-    # name a person that does not exist yet and FM24 skips them silently - user 2026-12-12, Aldair / Cafu)
+    out = move_records(out, move, props, stats, "orphan duplicates")
+    stats["orphan duplicates: persons merged into the re-creation"] = len(move)
+    return out
+
+
+def move_records(out, move, props, stats, label):
+    """Records of each person u of move go to move[u]: properties the target lacks are moved (uid rewritten;
+    row deletes and the creation record dropped), the rest dropped.
+    Moved records go after the target's last record (its ADDR comes late in the file: records before it
+    name a person that does not exist yet and FM24 skips them silently - user 2026-12-12, Aldair / Cafu)."""
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
     kept, moved = [], collections.defaultdict(list)
     for r in out:
         m = key.search(r[:400])
@@ -1428,11 +1438,11 @@ def merge_orphan_duplicates(out, stats):
             continue
         u, prop = int(m.group(1)), m.group(2)
         if prop in props[move[u]] or 'lsop" value="2"' in r or prop == "1094992978":
-            stats["orphan duplicates: base record dropped (the re-creation has it)"] += 1
+            stats[f"{label}: record dropped (the kept person has it)"] += 1
             continue
         moved[move[u]].append(r.replace(f'<large id="db_unique_id" value="{u}"/>',
                                         f'<large id="db_unique_id" value="{move[u]}"/>', 1))
-        stats["orphan duplicates: base record moved to the port's re-creation"] += 1
+        stats[f"{label}: record moved to the kept person"] += 1
     last = {}
     for i, r in enumerate(kept):
         for t in re.findall(r'<large id="db_unique_id" value="(\d+)"', r):
@@ -1443,8 +1453,71 @@ def merge_orphan_duplicates(out, stats):
         new.append(r)
         for t in [t for t, j in last.items() if j == i]:
             new.extend(moved[t])
-    stats["orphan duplicates: persons merged into the re-creation"] = len(move)
     return new
+
+
+def merge_port_duplicates(out, stats):
+    """Persons the port itself has twice (both alive in the port's FM23 game - merged Italy save 2026-12-15:
+    Baiocco 705928 + 2946580882479807739, Masiello, Iori... 9 pairs): same first name, surname and birth date,
+    neither deleted. User 2026-12-15: MERGE - the person with more records is kept, the other's records of
+    properties the kept one lacks move to it, the rest is dropped (a created copy is then never created; a base
+    copy is the Empty Database's delete, or FM24's own person when absent from that list - reported)."""
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    info, props, dele, count = collections.defaultdict(dict), collections.defaultdict(set), set(), collections.Counter()
+    for r in out:
+        m = key.search(r[:400])
+        if not m:
+            continue
+        u, prop = int(m.group(1)), m.group(2)
+        props[u].add(prop)
+        count[u] += 1
+        if prop == DELE_ID:
+            dele.add(u)
+        elif prop in ("1348890209", "1349742177"):
+            v = re.search(r'<string id="new_value" value="([^"]*)"', r)
+            if v and v.group(1):
+                info[u][prop] = norm(v.group(1))
+        elif prop == "1348759394":
+            v = re.search(r'<date id="new_value" day="(\d+)" month="(\d+)" year="(\d+)"', r)
+            if v:
+                info[u]["dob"] = v.groups()
+    groups = collections.defaultdict(list)
+    for u, d in info.items():
+        if u not in dele and d.get("1349742177") and d.get("dob"):
+            groups[(d.get("1348890209"), d["1349742177"], d["dob"])].append(u)
+    gone = {int(x) for x in json.load(open(DB.src("empty_db_deleted.json")))}
+    move = {}
+    for g in groups.values():
+        if len(g) < 2:
+            continue
+        keep = max(g, key=lambda u: count[u])
+        for u in g:
+            if u != keep:
+                move[u] = keep
+                print(f"  port duplicate: {u // MULT if u % MULT == 0 else u} → {keep // MULT if keep % MULT == 0 else keep}"
+                      f" ({info[u].get('1348890209')} {info[u]['1349742177']} {'-'.join(info[u]['dob'][::-1])})")
+                if u % MULT == 0 and u // MULT not in gone:
+                    print(f"  port duplicate: base person {u // MULT} dropped but not deleted by the Empty Database")
+    out = move_records(out, move, props, stats, "port duplicates")
+    # the dropped copy's creation record goes; every other record naming it (history, club lists...) names
+    # the kept person
+    res = []
+    for r in out:
+        if f'value="{ADDR_ID}"' in r[:400] and int(UID_RE.findall(r)[-1]) in move:
+            stats["port duplicates: creation record dropped"] += 1
+            continue
+        if any(f'value="{u}"' in r for u in move):
+            for u, k in move.items():
+                if f'value="{u}"' in r:
+                    r = r.replace(f'value="{u}"', f'value="{k}"')
+                    if u % MULT == 0:
+                        r = re.sub(rf'(<integer id="DBID" value="){u // MULT}"', rf'\g<1>{k & 0xFFFFFFFF}"', r)
+            stats["port duplicates: references to the dropped copy → kept person"] += 1
+        res.append(r)
+    out = res
+    stats["port duplicates: persons merged"] = len(move)
+    return out
 
 
 def norm(n):                                             # "Cafu" (FM24 legend) = "Cafú" (the file)
@@ -2251,6 +2324,7 @@ def main():
     stats["recommended-CA job of created persons dropped"] = n - len(out)
     out += identity_records(country, out, stats)
     out = merge_orphan_duplicates(out, stats)          # after the names: base targets get theirs there
+    out = merge_port_duplicates(out, stats)
     out = create_absent_persons(country, out, stats)
     out = drop_ops_on_empty_lists(out, stats)
     out += nation_table_records(country, stats)
