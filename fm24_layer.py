@@ -450,7 +450,7 @@ def ptyp_first(records, ptyp_template, stats):
     (after his creation record, ADDR, for created persons); FM23-base persons with player data and no Ptyp get
     a Ptyp 2 (a no-op where FM24 already has a player). Records = port records, in file order."""
     info = []
-    first, last_ptyp, player, has_addr = {}, {}, set(), set()
+    first, last_ptyp, player, nonplayer, has_addr = {}, {}, set(), set(), set()
     for n, r in enumerate(records):
         uids = UID_RE.findall(r)
         if not uids:
@@ -473,10 +473,18 @@ def ptyp_first(records, ptyp_template, stats):
             name = fourcc(prop)
             if name in PLAYER_PROPS or name.startswith("PD"):
                 player.add(u)
+            elif name.startswith("ND") or name in NONPLAYER_PROPS:
+                nonplayer.add(u)
     for u in player - set(last_ptyp):
         if u % MULT == 0 and ptyp_template:
             last_ptyp[u] = from_template(ptyp_template, u, 2)
             stats["Ptyp 2 added (base person with player data, no person type)"] += 1
+    # non-players the Empty Database deletes are not re-created by the merge without a person type (user's merged
+    # editor 2026-12-15: Ancelotti 20178, Galliani 703420 absent; Baldini / Battisti came back with a Ptyp first)
+    for u in nonplayer - player - set(last_ptyp):
+        if u % MULT == 0 and ptyp_template:
+            last_ptyp[u] = from_template(ptyp_template, u, 1)
+            stats["Ptyp 1 added (base person with non-player data, no person type)"] += 1
     out, moved = [], 0
     for n, r in enumerate(records):
         i = info[n]
@@ -567,6 +575,8 @@ def fm19_history_block(pid, deleted_rows, hb):
 
 
 CDVI_ID = "1130657385"
+NONPLAYER_PROPS = {"PCJO", "Ncra", "Ncrr", "Nhmr", "Npta", "Nwrr"}   # non-player job / reputations (with ND* staff attributes)
+PCWG_ID = "1348695911"   # Pcwg, current wage
 C2DV_ID = "1127375990"   # club: division of its B team
 
 
@@ -1168,7 +1178,10 @@ def create_absent_persons(country, out, stats):
             dele.add(u)
         if prop in pdata or int(prop).to_bytes(4, "big")[:2] == b"PD":
             player.add(u)
-    absent = {u for u in first if u not in dele and str(u // MULT) not in ident24 and u // MULT not in gone}
+    # the Empty Database's deletes too (user's merged editor 2026-12-15: Chiellini 831079, Quagliarella 6100739,
+    # Nedved 8440 absent - FM24 retired them under new ids, Nedved = retired person 2002041317, so their old ids
+    # are not re-created by the merge); an ADDR on a person that exists does nothing
+    absent = {u for u in first if u not in dele and str(u // MULT) not in ident24}
     # absent orphans (records that applied to nobody in the port's game) with no name in any source: the port
     # re-created them under other ids (41 of Italy's 47 have a port creation with the same birth date -
     # Chiumento 837115) → dropped, never created (user 2026-12-12: list of created persons)
@@ -1360,6 +1373,15 @@ def merge_orphan_duplicates(out, stats):
             v = re.search(r'<date id="new_value" day="(\d+)" month="(\d+)" year="(\d+)"', r)
             if v:
                 info[u]["dob"] = v.groups()
+    # absent orphans get their FM19-save names only later (absent_person_fill): read them here, or they never
+    # match (Fernando Couto 1108 created next to the port's re-creation - user's game 2026-12-14)
+    f19 = json.load(open(DB.src("fm19_save_persons.json"), encoding="utf-8"))
+    for u in info:
+        sp = f19.get(str(u // MULT)) if u % MULT == 0 and u // MULT in ORPHAN_ABSENT else None
+        if sp and not str(sp.get("Pdob") or "1900").startswith("1900"):
+            for prop, k in (("1348890209", "Pfna"), ("1349742177", "Psna"), ("1348693601", "Pcna")):
+                if sp.get(k) and prop not in info[u]:
+                    info[u][prop] = norm(sp[k])
     # 1st: first name, surname, birth date; 2nd: first name, common name, birth year (Cafu: base "Moraes"
     # 19/6, re-creation "Morais" 7/6)
     sigs = (lambda u: (info[u].get("1348890209"), info[u].get("1349742177"), info[u].get("dob")),
@@ -1367,7 +1389,11 @@ def merge_orphan_duplicates(out, stats):
             if info[u].get("1348693601") else None,
             # 3rd (user's list 2026-12-12): surname + birth year, one candidate only (Thuram 2000066836
             # "Lilian" / port's "Lillian"; Redondo 2000066583 6/7 / port's 6/6)
-            lambda u: (norm(info[u]["1349742177"]), info[u]["dob"][2]) if info[u].get("1349742177") else None)
+            lambda u: (norm(info[u]["1349742177"]), info[u]["dob"][2]) if info[u].get("1349742177") else None,
+            # 4th: shown name (common name, else first + surname) + birth date (Fernando Couto: FM19 "Fernando"
+            # "Couto" / port "Fernando Manuel" "Silva Couto", common name "Fernando Couto")
+            lambda u: (info[u].get("1348693601") or f'{info[u].get("1348890209", "")} {info[u].get("1349742177", "")}'.strip(),
+                       info[u]["dob"]) if (info[u].get("1348693601") or info[u].get("1349742177")) else None)
     move = {}
     for sig in sigs:
         created = collections.defaultdict(list)
@@ -1905,7 +1931,9 @@ def main():
     for (u, prop), r in last.items():
         if prop == "Ptyp" and '<integer id="new_value" value="5"/>' in r and u not in deleted:
             sp = save19.get(str(u // MULT), {}) if u % MULT == 0 else {}
-            if sp.get("rtype") in (1, 2, 3) and sp.get("Psna"):
+            # a real birth date too: 956682 decoded as "Kishan Raj" with DOB 1900 and three persons' names - a
+            # misaligned save record; kept, FM24 refused all 88 changes (user's import 2026-12-14)
+            if sp.get("rtype") in (1, 2, 3) and sp.get("Psna") and not str(sp.get("Pdob", "1900")).startswith("1900"):
                 stats["person type 5 kept (alive in the FM19 save)"] += 1
                 continue
             deleted.add(u)
@@ -1934,7 +1962,12 @@ def main():
     print("reading the FM19 XML...")
     rec19 = {}
     olvl19 = {}                       # db_random_id → the MadScientist's original olvl (real dates)
+    wage19 = {}                       # FM19 uid → the MadScientist's last current wage (Pcwg)
     for r in H.records(DB.VALIDATION_XML):
+        if f'property" value="{PCWG_ID}"' in r[:400] and '<integer id="database_table_type" value="1"/>' in r[:120]:
+            mw = re.search(r'<integer id="new_value" value="(\d+)"', r)
+            if mw:
+                wage19[int(UID_RE.search(r).group(1))] = int(mw.group(1))
         m = RID_RE.search(r)
         if m and m.group(1) in dated_olvl and 'id="olvl"' in r and \
                 (UID_RE.search(r).group(1), PROP_RE.search(r).group(1)) == dated_olvl[m.group(1)]:
@@ -1958,6 +1991,18 @@ def main():
             stats[f"FM19 save {k}"] += 1
         else:
             stats[f"skipped (no template) {k}"] += 1
+    # wages: the FM19 original's (user 2026-12-15) - a port layer (version 2961, also 3029 / 3035) raised them x2.5
+    # median (Montella 49,500 → 175,000); the port's value stays only where FM19 has none
+    u19_of = {int(u23): int(c["fm19"]) for u23, c in compare.items()}
+    for (u, prop), r in last.items():
+        if prop != "Pcwg" or u in deleted:
+            continue
+        w19 = wage19.get(u19_of.get(u, u))
+        mw = re.search(r'<integer id="new_value" value="(\d+)"', r)
+        if w19 and mw and int(mw.group(1)) != w19:
+            out.append(re.sub(r'(<integer id="odvl" value=")\d+', rf"\g<1>{mw.group(1)}",
+                              from_template(r, u, w19)))
+            stats["wage: FM19 original value restored"] += 1
 
     # history
     plhs = prop_id("Plhs")
@@ -2121,7 +2166,10 @@ def main():
     if os.path.exists(po):
         gone = {int(k) * MULT for k in json.load(open(po, encoding="utf-8"))["replaced"]}
         n = len(out)
-        out = [r for r in out if int(UID_RE.search(r).group(1)) not in gone]
+        # person records only: entity ids are shared across tables (orphan person 1157 = club Perugia 1157,
+        # whose Serie A Cdvi was dropped - Serie A 19 / Serie C Girone B 21, user's merge 2026-12-14)
+        out = [r for r in out if not (int(UID_RE.search(r).group(1)) in gone
+                                      and '<integer id="database_table_type" value="1"/>' in r[:120])]
         stats["records of base persons the port re-created (orphans) dropped"] = n - len(out)
     po_ = DB.src(f"{country}_orphans.json")
     if os.path.exists(po_):
