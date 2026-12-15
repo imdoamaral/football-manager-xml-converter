@@ -11,7 +11,7 @@ work the same mechanics apply to every source, the ORDER of sources per field is
 | Field | Props | Notes |
 |---|---|---|
 | Personality | Pada, Pamb, Pcvy, Ploy, Ppre, Ppro, Pspo, Ptem | |
-| Positions | Pdls … Pwbr, Pgoa | stored 1 = empty → editor 0 |
+| Positions | Pdls … Pwbr, Pgoa | stored 1 = empty → editor 0 (2001/02 work); FM13 pass writes 0 as 0 (user 2026-12-15: 1 showed as 1 in FM24) - personality 0 too (the game draws it at start) |
 | Feet | PDlf, PDri | |
 | Preferred number | Ppsq | |
 | Birth date | Pdob | only on a surname + name + birth-year match where the day differs (Pelizzoli, E. Mancini) |
@@ -26,7 +26,7 @@ work the same mechanics apply to every source, the ORDER of sources per field is
 | Achievements ("Feitos") | Pacl | added, seasons up to the retro season only |
 | Career plans | Pcpl | added; only the "wants to be / player / club" layout decoded; low priority (rarely filled) |
 | Second nationality | PNRs | only pertinent cases (naturalised and capped: Camoranesi) |
-| Job preference | PP* | value 20 for the source's job (future coaches, groups A/B/C/S); other preferences left as FM24 has them |
+| Job preference | PP* | value 20 for the source's job (future coaches, groups A/B/C/S); other preferences left as FM24 has them ; 2003/04: FM13 job (2012) first, else FM24 job (2023); group A cut born <= 1973 with FM13 staff attributes + CA/PA (user 2026-12-15) |
 
 **NOT taken from an overlay**: career history (stays as the retro data; user 2026-12-05), hair length (Phln, dropped
 for everyone), wage unless the retro data sets it, values the game generates at start (job preferences read from a
@@ -35,7 +35,7 @@ save, PbvE).
 ## Order of sources (2003/04 work) — confirmed by the user 2026-12-06
 FM17 is left out of the first flow (user, 2026-12-06): a separate pass at the end, adjusted then.
 FM13 replaces FM17 in that late pass (user, 2026-12-13: wider 2003/04 coverage), with every field of the tables above.
-FM13 decisions (user, 2026-12-13): (a) FM13 REPLACES in every REPLACE field above (personality, positions, feet, preferred number, birth-date fix, staff attributes) - as planned for FM17; ADD fields as above. Hidden attributes (PDcy, PDdt, PDim, PDij, PDvs): FM13 value REPLACES the FM19 / FM23 one - those come from the original 2003/04 mod, taken from CM 03/04, where many values are inflated for FM. Persons absent from FM13 keep the current values.
+FM13 decisions (user, 2026-12-13): (a) FM13 REPLACES in every REPLACE field above (personality, positions, feet, preferred number, birth-date fix, staff attributes) - as planned for FM17; ADD fields as above. Hidden attributes (PDcy, PDdt, PDim, PDij, PDvs): FM13 value REPLACES the FM19 / FM23 one - those come from the original 2003/04 mod, taken from CM 03/04, where many values are inflated for FM. Persons absent from FM13 keep the current values. (b) FM13 favourite / disliked PERSONS are NOT taken (user, 2026-12-15): FM13 describes 2012 and its person relations clash with 2003/04 (Totti dislikes Cassano and Capello - his team-mate and coach in 2002/03; Spalletti, Chivu favourites come later). Person relations stay as FM24 / FM19 have them. FM13 favourite / disliked CLUBS are taken with the rule above (a club FM24 already holds → level set on FM24's row, read from an FM24 save by fm24_save_relations.py; own 2003/04 club never disliked). FM17 person relations also left out (user, 2026-12-15: shown on Totti / Cassano - FM17 is 2016/17 and clashes too: Capello disliked, Sampdoria block for Cassano). Person relations stay as FM24 / FM19 have them.
 | Kind of field | Order |
 |---|---|
 | Retro (attributes, CA/PA, club, contract, wage, value, reputation) | FM19 patch (MadScientist) ↔ FM23 port, validation decides per category |
