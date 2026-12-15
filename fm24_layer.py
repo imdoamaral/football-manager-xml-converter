@@ -1978,6 +1978,64 @@ def save_type(pid):
     return _TYPES.get(pid)
 
 
+FM13_SHIFT = 20                                   # file birth dates = real + 20 years
+
+
+def fm13_records(country, out, stats):
+    """FM13 late overlay (user 2026-12-13, merge_rules.md): REPLACE fields - personality, positions, feet,
+    hidden attributes (consistency, dirtiness, important matches, injury proneness, versatility) and the birth
+    day where FM13 differs on a first name + surname + year match - from <country>_fm13.json
+    (fm13_db_reader.py, FM13 database 13.3). The file's records of those properties for the person are dropped,
+    one set record with the FM13 value is written (template = any record of the property). Scales: all 1-20
+    in the file; FM13 positions 0 = none → 1 (the file's empty value); personality 0 (Totti's adaptability,
+    FM13 editor) → 1, FM24's minimum."""
+    path = DB.src(f"{country}_fm13.json")
+    if not os.path.exists(path):
+        print(f"  FM13: {path} missing - run fm13_db_reader.py {country}")
+        return out
+    data = json.load(open(path, encoding="utf-8"))
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    new = {}
+    for k, v in data.items():
+        u = int(k) * MULT if int(k) < 2 ** 32 else int(k)
+        vals = {}
+        for f, x in (v.get("personality") or {}).items():
+            vals[f] = max(1, x)
+        if v.get("positions") and any(v["positions"].values()):
+            vals.update({f: max(1, x) for f, x in v["positions"].items()})
+        if v.get("feet") and any(v["feet"].values()):
+            vals.update({f: max(1, x) for f, x in v["feet"].items()})
+        if v.get("hidden") and any(v["hidden"].values()):
+            vals.update({f: max(1, x) for f, x in v["hidden"].items()})
+        if v.get("file_dob") and v.get("dob"):
+            y, mo, d = map(int, v["dob"].split("-"))
+            vals["Pdob"] = ["date", y + FM13_SHIFT, mo, d]
+        if vals:
+            new[u] = vals
+    names = {f for vals in new.values() for f in vals}
+    pid = {prop_id(f): f for f in names}
+    tpl, kept = {}, []
+    for r in out:
+        m = key.search(r[:400])
+        if m and m.group(2) in pid:
+            tpl.setdefault(pid[m.group(2)], r)
+            if int(m.group(1)) in new and pid[m.group(2)] in new[int(m.group(1))]:
+                stats["FM13: replaced record dropped"] += 1
+                continue
+        kept.append(r)
+    for u, vals in new.items():
+        for f, x in vals.items():
+            if f not in tpl:
+                stats[f"FM13: no template for {f}"] += 1
+                continue
+            kept.append(from_template(tpl[f], u, x))          # templates are final (FM24) records
+            stats["FM13: values written"] += 1
+        stats["FM13: persons"] += 1
+    stats["FM13: birth days fixed"] = sum("Pdob" in v for v in new.values())
+    return kept
+
+
 def person_check(country, out):
     """Persons the merge would not have (user 2026-12-15: ~123 created persons missed, then Chiellini / Nedved /
     Ancelotti - absent after the merge). Every person the file changes, not deleted, must
@@ -2350,6 +2408,7 @@ def main():
     out += legend_records(country, out, stats)
     # relation_clears / retired_number_deletes: reverted (user 2026-12-12: no list emptied, retired numbers
     # left as FM24 has them - both pending, reference/status.md)
+    out = fm13_records(country, out, stats)
     person_check(country, out)
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
