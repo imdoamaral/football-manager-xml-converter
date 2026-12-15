@@ -1981,6 +1981,31 @@ def save_type(pid):
 FM13_SHIFT = 20                                   # file birth dates = real + 20 years
 
 
+PDCN_ID = 1348756334      # 'Pdcn' days in club / nation (list)
+
+
+def days_in_nation_clears(out, stats):
+    """'Dias no Clube/País' emptied for every 2003/04 person of the file (game type 1 / 2) the FM19 original
+    does not already clear (user 2026-12-15: FM24 keeps the real career up to 2023 - Pirlo: United States 1,091,
+    Juventus Next Gen 335, Fatih Karagümrük 353). Persons with any Pdcn record of their own are left as they are."""
+    rx = re.compile(r'<integer id="database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                    r'<unsigned id="property" value="(\d+)"')
+    persons, has = set(), set()
+    for r in out:
+        m = rx.search(r[:400])
+        if m:
+            persons.add(int(m.group(1)))
+            if int(m.group(2)) == PDCN_ID:
+                has.add(int(m.group(1)))
+    res = []
+    for u in sorted(persons - has):
+        k = u // MULT if u % MULT == 0 else u
+        if save_type(k) in (1, 2):
+            res.append(clear_record(u, PDCN_ID))
+    stats["days in club / nation emptied (FM24's post-2003 values)"] = len(res)
+    return res
+
+
 def fm13_records(country, out, stats):
     """FM13 late overlay (user 2026-12-13, merge_rules.md): REPLACE fields - personality, positions, feet,
     staff attributes and staff CA / PA (non-players in 2003/04: the port's / FM19's game type 1), preferred
@@ -2573,6 +2598,7 @@ def main():
     # left as FM24 has them - both pending, reference/status.md)
     out = fm13_records(country, out, stats)
     out += future_coaches(country, out, stats)
+    out += days_in_nation_clears(out, stats)
     person_check(country, out)
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
