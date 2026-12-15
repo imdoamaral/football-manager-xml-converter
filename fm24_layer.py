@@ -475,6 +475,17 @@ def ptyp_first(records, ptyp_template, stats):
                 player.add(u)
             elif name.startswith("ND") or name in NONPLAYER_PROPS:
                 nonplayer.add(u)
+    # also the Empty Database's deletes the file only changes a contract or a name for (Ballardini, Cellino:
+    # coaches / presidents of 2003 - the person check's list): their type in the port's game (FM23 save, else FM19
+    # save) - 1 non-player, 2 player; deleted / stub there (16, 5) = left out, the merge drops them as the port did
+    gone = {int(x) * MULT for x in json.load(open(DB.src("empty_db_deleted.json")))}
+    for u in first:
+        if u in gone and u not in player and u not in last_ptyp:
+            t = save_type(u // MULT)
+            if t == 1:
+                nonplayer.add(u)
+            elif t == 2:
+                player.add(u)
     for u in player - set(last_ptyp):
         if u % MULT == 0 and ptyp_template:
             last_ptyp[u] = from_template(ptyp_template, u, 2)
@@ -1880,10 +1891,67 @@ def comp_history_records(country, stats):
     return out, comps, manual
 
 
+COUNTRY = None
+_TYPES = {}
+
+
+def save_type(pid):
+    """A person's record type in the port's game (FM23 save), else in the FM19 save: 1 non-player, 2 player,
+    5 stub, 16 deleted; None when in neither."""
+    if not _TYPES:
+        for path in (DB.src("fm19_save_persons.json"), DB.src(f"{COUNTRY}_fm23_persons.json")):
+            if os.path.exists(path):
+                _TYPES.update({int(k): v.get("rtype") for k, v in json.load(open(path, encoding="utf-8")).items()})
+    return _TYPES.get(pid)
+
+
+def person_check(country, out):
+    """Persons the merge would not have (user 2026-12-15: ~123 created persons missed, then Chiellini / Nedved /
+    Ancelotti - absent after the merge). Every person the file changes, not deleted, must
+    (1) exist in FM24 under that id (the FM24 save's identity json) or have a creation record (ADDR) before his
+        first change;
+    (2) when the Empty Database deletes him (the merge re-creates him), carry a person type (Ptyp) as his first
+        change - the merge drops a deleted person without one (Ancelotti, Galliani). Persons the port creates get
+        their type from the ADDR (dcty).
+    Prints the persons that fail; both lists must be empty before an import."""
+    ident = DB.src(f"{country}_fm24_identity.json")
+    ident24 = set(json.load(open(ident, encoding="utf-8"))) if os.path.exists(ident) else None
+    gone = {int(x) for x in json.load(open(DB.src("empty_db_deleted.json")))}
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    first, addr, dele, names = {}, set(), set(), {}
+    for r in out:
+        if f'value="{ADDR_ID}"' in r[:400]:
+            addr.add(int(UID_RE.findall(r)[-1]))
+            continue
+        m = key.search(r[:400])
+        if not m:
+            continue
+        u, prop = int(m.group(1)), m.group(2)
+        if prop == DELE_ID:
+            dele.add(u)
+        if prop in ("1349742177", "1348693601"):
+            v = re.search(r'<string id="new_value" value="([^"]*)"', r)
+            if v and v.group(1):
+                names[u] = v.group(1)
+        if u not in first:
+            first[u] = (prop, u in addr)
+    no_addr = [u for u in first if u not in dele and u % MULT == 0 and not first[u][1]
+               and ident24 is not None and str(u // MULT) not in ident24]
+    no_type = [u for u in first if u not in dele and u % MULT == 0 and u // MULT in gone and first[u][0] != PTYP_ID
+               and save_type(u // MULT) in (1, 2)]
+    for title, us in (("not in FM24 and no creation record (ADDR)", no_addr),
+                      ("deleted by the Empty Database, first change is not the person type", no_type)):
+        print(f"PERSON CHECK - {title}: {len(us)}")
+        for u in us[:30]:
+            print(f"    {u // MULT if u % MULT == 0 else u}  {names.get(u, '?')}  first change {fourcc(first[u][0])}")
+
+
 def main():
     if len(sys.argv) < 2 or DB.NAME != "2003":
         sys.exit(__doc__)
-    country = sys.argv[1].lower()
+    global COUNTRY
+    country = COUNTRY = sys.argv[1].lower()
     country_xml = DB.src(f"{country}.xml")
     compare = json.load(open(DB.src(f"{country}_fm19_compare.json"), encoding="utf-8"))
     save19 = json.load(open(DB.src("fm19_save_persons.json"), encoding="utf-8"))
@@ -2208,6 +2276,7 @@ def main():
     out += legend_records(country, out, stats)
     # relation_clears / retired_number_deletes: reverted (user 2026-12-12: no list emptied, retired numbers
     # left as FM24 has them - both pending, reference/status.md)
+    person_check(country, out)
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
         for r in out:
