@@ -10,6 +10,8 @@ Usage:
     python -m retro2003.fm23_save_reader <country>
         reads DB.SAVE (FM23 day-one save) and output/2003/src/<country>.xml
         writes output/2003/src/<country>_fm23_persons.json   {id: decoded person}   (base persons of the file)
+               output/2003/src/<country>_fm23_created_persons.json {file uid: decoded person} (port-created
+               persons, matched by surname + birth date; only fm24_layer.attribute_reset reads it)
                output/2003/src/<country>_fm23_squad_check.json (contracted persons the file does not name)
 
 FM23 person layout (2026-12-12, voted on 1,255 players present in both the FM19 and the FM23 save):
@@ -133,6 +135,33 @@ def main():
     tables = tables_from_port(b, names, vals, recs)
     print(f"{country}: save person records {len(recs):,}; tables", {k: len(v) for k, v in tables.items() if v})
     out = {str(u // MULT): decode(b[s:e], names, tables) for u, (s, e) in recs.items() if u in vals and u % MULT == 0}
+    # port-created persons (re-keyed in the save): by surname + birth date, one candidate on each side
+    # (2026-12-16, for fm24_layer.attribute_reset - Zotti, De Rossi, Aquilani...); key = the file's uid
+    want = collections.defaultdict(list)
+    for u, v in vals.items():
+        if u % MULT and v.get("Pdob") and (v.get("Psna") or v.get("Pcna")):
+            want[(I_norm(v.get("Psna") or v.get("Pcna")), str(v["Pdob"])[:10])].append(u)
+    F, SU, C = names
+    hits = collections.defaultdict(list)
+    for u, (s, e) in recs.items():
+        r = b[s:e]
+        if u in vals or r[0] not in (1, 2, 3):
+            continue
+        x = I.identity(r, F, SU, C)
+        if not x:
+            continue
+        sur = SU.get(x[2]) or C.get(x[3]) or ""
+        k = (I_norm(sur), R.to_date(*struct.unpack_from("<HH", r, x[0])))
+        if k in want:
+            hits[k].append((s, e))
+    created_out = {}
+    for k, us in want.items():
+        if len(us) == 1 and len(hits.get(k, [])) == 1:
+            s_, e_ = hits[k][0]
+            created_out[str(us[0])] = dict(decode(b[s_:e_], names, tables), matched="surname + birth date")
+    json.dump(created_out, open(DB.src(f"{country}_fm23_created_persons.json"), "w", encoding="utf-8"),
+              ensure_ascii=False, indent=0)
+    print(f"port-created persons of the file decoded (surname + birth date): {len(created_out)} of {len(want)}")
     json.dump(out, open(DB.src(f"{country}_fm23_persons.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print(f"base persons of the file decoded: {len(out)}")
 

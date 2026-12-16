@@ -13,7 +13,7 @@ default FM24 database, merged with the Empty Database, failed changes checked in
 records, legends / icons, captains, orphans, port duplicates merged, person check before import (both lists 0).
 FM13 overlay: personality, positions, feet, hidden attributes, birth days, staff attributes, preferred moves,
 club relations, achievements, future coaches (groups A / B / C / S; A needs FM13 staff CA / PA). Days in club / nation emptied. Last build
-334,117 records (2026-12-16).
+335,655 records (2026-12-16).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
@@ -31,8 +31,12 @@ now free agents; 2 of them have no name in the file (3266182137932848476, 411014
 **Waiting for the user**
 - Re-import of the 2026-12-16 Italy file: any failed change other than the known language deletes.
 - Manual Roma edits (`anexos-claude/italy_fm24_final_roma_att.xml`, 693 values of 24 players): NOT in the file
-  (csv deleted at the user's request, 2026-12-16; user: the FM07-08 overlay comes first). The build the user has
-  open in the editor (morning of 2026-12-16) still has them: import the current file instead.
+  (csv deleted at the user's request, 2026-12-16; user: the FM07-08 overlay comes first). They became the default
+  of the user's editor database, so the file now writes EVERY attribute of Roma's players (`attribute_reset`,
+  FM23 save values, then the FM13 pass): 59 players, 1,040 attributes; all 1,069 edited attributes covered.
+- FM07-08 overlay done (`python -m retro2003.fm0708_reader <country>`, then the build): fills the groups FM13 has
+  no value for; Italy 278 persons (positions 264, feet 258, hidden 260, moves 157, personality 45, staff 3).
+  Review `output/2003/fm24/italy_fm0708_matches.md` (98 pairs by surname + birth date whose FM07-08 data is used; mark wrong ones).
 - Earlier checks still open:
   - Totti: adaptability and empty positions 0.
   - Future coaches of group A (Aloisi, Davids): player / non-player with staff attributes.
