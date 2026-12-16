@@ -117,6 +117,14 @@ def main():
     for u, d in src.items():
         if d.get("dob") and (d.get("s") or d.get("c")):
             idx[(norm(d.get("s") or d.get("c")),) + d["dob"]].append(u)
+    # pairs the user marked REJECTED in the review list (read before it is rewritten): (file key, FM07-08 uid)
+    rejected = set()
+    md = DB.out(f"{country}_fm0708_matches.md")
+    if os.path.exists(md):
+        for line in open(md, encoding="utf-8"):
+            c = [x.strip() for x in line.split("|")]
+            if len(c) >= 7 and "REJECTED" in c[5] and c[3].isdigit():
+                rejected.add((c[1], int(c[3])))
     used, out, review, stats = set(), {}, [], collections.Counter()
     for u, (f, s, c, dob) in fp.items():
         k = str(u // MULT) if u % MULT == 0 else str(u)
@@ -138,6 +146,10 @@ def main():
             h = idx.get((norm(s or c), dob.year, dob.month, dob.day), [])
             if len(h) == 1 and groups(src[h[0]]):
                 hit, how = h[0], "surname + birth date"
+        if hit is not None and (k, hit) in rejected:
+            stats["rejected (user)"] += 1
+            review.append((k, " ".join(x for x in (f, s or c) if x), hit, dob, "REJECTED (user)"))
+            continue
         if hit is None or hit in used:
             continue
         used.add(hit)
@@ -145,13 +157,13 @@ def main():
         out[k] = dict(g, fm0708_uid=hit, match=how)
         stats[f"matched: {how}"] += 1
         if how != "id" and fills(f13.get(k) or {}, g):
-            review.append((k, " ".join(x for x in (f, s or c) if x), hit, dob))
+            review.append((k, " ".join(x for x in (f, s or c) if x), hit, dob, ""))
     json.dump(out, open(DB.src(f"{country}_fm0708.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     lines = [f"# {country.title()}: FM07-08 persons matched by surname + birth date", "",
              "Review: a wrong pair gives the person another player's positions / personality. "
-             "Mark a wrong row 'REJECTED' in the last column and tell Claude.", "",
+             "Mark a wrong row 'REJECTED' in the last column and rerun the reader (kept out, kept in the list).", "",
              "| File key | Name | FM07-08 uid | Birth date | Review |", "|---|---|---|---|---|"]
-    lines += [f"| {k} | {n} | {h} | {d} | |" for k, n, h, d in sorted(review, key=lambda x: x[1])]
+    lines += [f"| {k} | {n} | {h} | {d} | {r} |" for k, n, h, d, r in sorted(review, key=lambda x: x[1])]
     open(DB.out(f"{country}_fm0708_matches.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print(dict(stats), f"→ {DB.src(f'{country}_fm0708.json')}")
 
