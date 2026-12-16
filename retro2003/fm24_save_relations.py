@@ -12,6 +12,7 @@ Usage:
           persons who are non-players in FM24 (future-coach rule: who became a coach / director after 2012 -
           Pirlo, Nesta, Gattuso; fm24_save_reader.job). FM24 uid = the FM13 (SI) id x MULT: SI ids are stable,
           and it also finds persons the file re-created under new ids (Totti).
+        → output/2003/src/fm24_club_ids.json - the club ids of the FM24 database (fm24_layer's CLUB CHECK)
 
 Format (FM24 save, checked on De Rossi 829412 - Pirlo, Gerrard, Conte, Guardiola, Mourinho favourite, Zeman
 disliked; Roma favourite 100, Lazio disliked 100): right after the identity block's personality bytes,
@@ -79,6 +80,11 @@ def main():
             out[k] = rows
     from fmretro import fm24_save_reader as S
     teams = S.team_table(b, recs)
+    # every club of the FM24 database (the save's team table): fm24_layer's CLUB CHECK lists the persons the file
+    # puts at a club FM24 lacks (Buglio 6100166, D'Arrigo 1133: their job fails - manual, user 2026-12-16)
+    cpath = DB.src("fm24_club_ids.json")
+    json.dump(sorted(set(teams.values())), open(cpath, "w", encoding="utf-8"))
+    print(f"FM24 clubs: {len(set(teams.values())):,} → {cpath}")
     jobs = {}
     for k, v in fm13.items():
         u = v["fm13_id"] * MULT

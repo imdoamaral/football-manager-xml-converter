@@ -16,13 +16,16 @@ Layout (found 2026-12-15 on Totti / Pirlo / Del Piero, field order by correlatio
   Personality table: 9-byte records, each followed by its trailer [idx][person id][person id]:
   [0][Pada][Pamb][Ploy][Ppre][Ppro][Pspo][Ptem][Pcvy] (the FM17 order). The trailer gives the person's id.
   Player table: 70-byte records followed by [idx][person id][person id] (1-20 scale, 0 = none):
-  2 GK, 3 DL, 4 DC, 5 DR, 6 DM, 7 ML, 8 MC, 9 MR, 10 AML, 11 AMC, 12 AMR, 13 ST, 14 WBL, 15 WBR;
+  1 GK, 2 sweeper (no FM24 position, not taken; 2026-12-16: Bonucci 19, Nesta 14 - read as GK before), 3 DL, 4 DC, 5 DR, 6 DM, 7 ML, 8 MC, 9 MR, 10 AML, 11 AMC, 12 AMR, 13 ST, 14 WBL, 15 WBR;
   40 left foot, 41 right foot; hidden: 57 dirtiness, 60 consistency, 63 important matches,
   64 injury proneness, 65 versatility.
 Match to the file's persons: surname (accent-free) + real birth date (file dates = real + 20 years), else
-first name + surname + birth year when one candidate.
+first name + surname + birth year when one candidate, else the loose rules of loose_match (another year,
+surname spelling, first-name variant; 2026-12-16) → review list output/2003/fm24/<country>_fm13_loose_matches.md;
+matches the user rejects: mark the row's Note "REJECTED (user)" in that list (read back on the next run).
 """
 import datetime
+import difflib
 import json
 import os
 import re
@@ -39,7 +42,7 @@ MULT = 2 ** 32 + 1
 NONE = 0xFFFFFFFF
 FILE_SHIFT = 20                                   # file birth dates = real + 20 years (2003/04 as 2023/24)
 PERSONALITY = ["Pada", "Pamb", "Ploy", "Ppre", "Ppro", "Pspo", "Ptem", "Pcvy"]
-POSITIONS = {2: "Pgoa", 3: "Pdls", 4: "Pdce", 5: "Pdrs", 6: "Pdmc", 7: "Pmls", 8: "Pmce", 9: "Pmrs",
+POSITIONS = {1: "Pgoa", 3: "Pdls", 4: "Pdce", 5: "Pdrs", 6: "Pdmc", 7: "Pmls", 8: "Pmce", 9: "Pmrs",
              10: "Paml", 11: "Pamc", 12: "Pamr", 13: "Pace", 14: "Pwbl", 15: "Pwbr"}
 FEET = {40: "PDlf", 41: "PDri"}
 HIDDEN = {57: "PDdt", 60: "PDcy", 63: "PDim", 64: "PDij", 65: "PDvt"}   # PDvt = versatility (FM24 prop)
@@ -332,6 +335,57 @@ def file_persons(country):
     return out
 
 
+def similar(a, b):
+    """Surname spelling variant: one contains the other, or difflib ratio >= 0.75 (Chiumento / Chiumiento 0.95,
+    Sars / Sarr 0.75; homonyms with the same birth date measured <= 0.55: Banello / Farina 0.31)."""
+    a, b = a.replace(" ", ""), b.replace(" ", "")
+    return bool(a and b) and (a in b or b in a or difflib.SequenceMatcher(None, a, b).ratio() >= 0.75)
+
+
+def loose_match(first, sur, common, dob, p13, by_fdm, by_fd, by_sdm):
+    """Fallback rules when surname + exact date and first name + surname + year fail (2026-12-16; Italy: the
+    port shifted a few persons' birth year - Lanzaro / Curci by one, officials and coaches by 2-14: Capello,
+    Trapattoni, Berlusconi; surname spellings differ - Chiumento / Chiumiento). One candidate each:
+      year     first name + surname + day and month, any year
+      surname  first name + exact date, surname a spelling variant (similar())
+      first    surname + day and month, first name a variant (Walter / Walter Alfredo Novellino, year +2;
+               Mauricio / Maurizio Zamparini)"""
+    names, f, dm = {norm(sur), norm(common)} - {""}, norm(first), dob.isoformat()[5:]
+    if f:
+        c = list(dict.fromkeys(x for s in names for x in by_fdm.get((f, s, dm), [])))
+        if c:
+            return c, "year"
+        c = [x for x in by_fd.get((f, dob.isoformat()), [])
+             if any(similar(s, t) for s in names for t in {norm(p13[x]["Psna"]), norm(p13[x]["Pcna"])} - {""})]
+        if c:
+            return c, "surname"
+        c = list(dict.fromkeys(x for s in names for x in by_sdm.get((s, dm), [])
+                               if norm(p13[x]["Pfna"]) != f and similar(f, norm(p13[x]["Pfna"]))))
+        if c:
+            return c, "first"
+    return [], ""
+
+
+def write_review(country, review, fps, p13):
+    path = DB.out(f"{country}_fm13_loose_matches.md")
+    lines = [f"# FM13 loose matches ({country})", "",
+             "Persons matched to FM13 by a fallback rule (fm13_db_reader.loose_match): year = same first name, surname,"
+             " day and month, another year; surname = same first name and date, surname spelled differently; first ="
+             " same surname, day and month, first name a variant. The FM13 pass writes FM13's birth date (+20) for"
+             " them. Check the doubtful ones.", "",
+             "| File person | File birth | FM13 person | FM13 birth | Rule | Note |", "|---|---|---|---|---|---|"]
+    for u, pid, how, note in sorted(review, key=lambda r: (r[2], fps[r[0]][1] or fps[r[0]][2] or "")):
+        f, s, c, dob = fps[u]
+        v = p13[pid]
+        fm = " ".join(x for x in (v["Pfna"], v["Psna"]) if x) or v["Pcna"]
+        if v["Pcna"] and v["Psna"]:
+            fm += f" ({v['Pcna']})"
+        lines.append(f"| {' '.join(x for x in (f, s) if x) or c} ({u & 0xFFFFFFFF}) | {dob} | {fm} ({pid}) | {v['dob']} | {how} | {note} |")
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+    print(f"loose matches: {len(review)} → {path}")
+
+
 def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
@@ -339,13 +393,29 @@ def main():
     db = sys.argv[sys.argv.index("--db") + 1] if "--db" in sys.argv else DEFAULT_DB
     p13 = persons(db)
     by_sd, by_fsy = defaultdict(list), defaultdict(list)
+    by_fdm, by_fd, by_sdm = defaultdict(list), defaultdict(list), defaultdict(list)
     for pid, v in p13.items():
+        if v["dob"]:
+            by_fd[(norm(v["Pfna"]), v["dob"])].append(pid)
         for sur in {norm(v["Psna"]), norm(v["Pcna"])} - {""}:
             if v["dob"]:
                 by_sd[(sur, v["dob"])].append(pid)
                 by_fsy[(norm(v["Pfna"]), sur, v["dob"][:4])].append(pid)
-    out, stat = {}, defaultdict(int)
-    for u, (first, sur, common, dob) in file_persons(country).items():
+                by_fdm[(norm(v["Pfna"]), sur, v["dob"][5:])].append(pid)
+                by_sdm[(sur, v["dob"][5:])].append(pid)
+    out, stat, loose = {}, defaultdict(int), {}
+    fps = file_persons(country)
+    # loose matches the user did not confirm (2026-12-16): rows marked "REJECTED (user)" in the review list
+    # output/2003/fm24/<country>_fm13_loose_matches.md, read before it is rewritten - (file person id, FM13 id)
+    rejected = set()
+    rp = DB.out(f"{country}_fm13_loose_matches.md")
+    if os.path.exists(rp):
+        for line in open(rp, encoding="utf-8"):
+            if "REJECTED (user)" in line:
+                ids = re.findall(r"\((\d+)\) \|", line)
+                if len(ids) >= 2:
+                    rejected.add((int(ids[0]), int(ids[1])))
+    for u, (first, sur, common, dob) in fps.items():
         if not dob or not (sur or common):
             stat["no birth date / name in the file"] += 1
             continue
@@ -359,8 +429,18 @@ def main():
             for s in {norm(sur), norm(common)} - {""}:
                 cand += by_fsy.get((norm(first), s, str(dob.year)), [])
             cand = list(dict.fromkeys(cand))
+        how = "exact" if cand else ""
+        if not cand:       # loose rules (2026-12-16): one candidate only, listed for review
+            cand, how = loose_match(first, sur, common, dob, p13, by_fdm, by_fd, by_sdm)
+        if len(cand) == 1 and (u & 0xFFFFFFFF, cand[0]) in rejected:
+            # rejected by the user: never matched (after a build the date may match exactly), kept in the list
+            loose.setdefault(cand[0], []).append((u, how if how != "exact" else "surname"))
+            continue
         if len(cand) != 1:
             stat["not found" if not cand else "several candidates"] += 1
+            continue
+        if how != "exact":
+            loose.setdefault(cand[0], []).append((u, how))
             continue
         v = dict(p13[cand[0]], fm13_id=cand[0])
         if v["dob"] and v["dob"] != dob.isoformat():
@@ -369,6 +449,30 @@ def main():
         stat["matched"] += 1
         for k in ("personality", "positions", "hidden"):
             stat[f"with {k}"] += k in v
+    exact_ids = {v["fm13_id"] for v in out.values()}
+    review = []
+    for pid, lst in loose.items():
+        if len(lst) == 1 and (lst[0][0] & 0xFFFFFFFF, pid) in rejected:
+            stat["loose match rejected by the user"] += 1
+            review.append((lst[0][0], pid, lst[0][1], "REJECTED (user)"))
+            continue
+        if len(lst) > 1 or pid in exact_ids:     # two file persons → one FM13 person (Aldo Spinelli): port duplicate
+            stat["loose match skipped: FM13 person claimed twice"] += len(lst)
+            for u, how in lst:
+                review.append((u, pid, how, "SKIPPED (FM13 person claimed twice)"))
+            continue
+        u, how = lst[0]
+        v = dict(p13[pid], fm13_id=pid, match=how)
+        dob = fps[u][3]
+        if v["dob"] and v["dob"] != dob.isoformat():
+            v["file_dob"] = dob.isoformat()
+        out[str(u // MULT if u % MULT == 0 else u)] = v
+        stat["matched"] += 1
+        stat[f"matched loosely: {how}"] += 1
+        for k in ("personality", "positions", "hidden"):
+            stat[f"with {k}"] += k in v
+        review.append((u, pid, how, ""))
+    write_review(country, review, fps, p13)
     # relations: persons only when the target is one of the file's persons (merge_rules), clubs by id
     by_index = {v["index"]: pid for pid, v in p13.items() if "index" in v}
     file_uid = {v["fm13_id"]: k for k, v in out.items()}
