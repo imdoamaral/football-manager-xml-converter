@@ -1,18 +1,26 @@
-# FM Retro Database 2001/02 — Project Context
+# FM Retro Databases → FM24 — Project Context
 
 ## Objective
-Split the FM 2021 patch file into separate XMLs by country (italy.xml, spain.xml, etc.)
-and convert them to the FM 2024 format.
+Turn retro FM databases into FM 2024 change files, one XML per country:
+- **2003/04 (current work, since 2026-12-06):** FM23 port + FM19 original + FM13 overlay → `retro2003/`
+  (`python -m retro2003.fm24_layer <country>`; Italy is the pilot). Profile `FM_DB=2003` (default).
+- **2001/02 (paused):** FM21 patch split by country and converted → `retro2001/`. Profile `FM_DB=2001`.
+  The sections below from "Source file" on describe this pipeline.
 
 ## Project structure
-Scripts: see each script's docstring (`ls *.py`). Outputs in `output/fm21/`, `output/fm24/`. Context that lives elsewhere:
-- `reference/ids_confirmed.md` — all IDs confirmed in the FM21 editor + minimum ID standard — READ before generating a country
-- `reference/findings_2026-11.md` — evidence behind the conversion rules, import test results, dead ends
-- `reference/rosters/<country>.json` — FM21/FM24 club lists per division (sortitoutsi), used by convert_to_fm24.py
-- `reference/staff_investigation.md` — OBSOLETE conclusion (staff was missing ADDR records, not a mod limitation)
-- `reference/merge_rules.md` — overlay sources (FM17/FM19/FM24): which fields REPLACE, which ADD, conflict rules, source order
-- `reference/status.md` — generation status per country, CURRENT WORK, open items and their history: read it when resuming work or before starting a new step; keep it updated there
-- `anexos-claude/` — editor samples + FM21 exports (gitignored)
+- Code (run from the repo root as modules, `python -m <package>.<script>`, with `PYTHONIOENCODING=utf-8`):
+  `fmretro/` shared library (db_profile, save readers, person_builder), `retro2003/`, `retro2001/`, `tools/`.
+  Usage in each script's docstring. Outputs in `output/2003/{src,fm24}` (2003) and `output/fm21`, `output/fm24` (2001).
+- `docs/status.md` — CURRENT state and open items: read it when resuming work or before a new step; keep it short
+  and current. Dated findings / user decisions go to the end of `docs/log/retro2003.md` (or `docs/log/retro2001.md`).
+- `docs/rules/merge_rules.md` — overlay sources (FM13/FM17/FM19/FM24): which fields REPLACE, which ADD, conflicts, order
+- `docs/rules/ids_confirmed.md` — all IDs confirmed in the FM21 editor + minimum ID standard — READ before generating a country
+- `docs/formats/` — editor XML, FM21 / FM17 save formats (FM13/FM19/FM23/FM24 formats: their readers' docstrings)
+- `docs/log/retro2001_findings.md` — evidence behind the 2001/02 conversion rules, import tests, dead ends
+- `docs/checklists/ingame_checklist_2003.md` — in-game minimum check after an import
+- `reference/` — data the code reads: `rosters/<country>.json` (FM21/FM24 club lists per division), nation tables,
+  comp names; 2003/04 data in `reference/2003/`
+- `anexos-claude/` — sources, saves, editor samples (gitignored)
 
 ## Source file (read-only)
 - **Path**: `football-manager-xml-converter\The 2001 02 DB MASTER.xml` — 483 MB, 13,102,216 lines, 1,141,867 records.
@@ -23,10 +31,10 @@ Scripts: see each script's docstring (`ls *.py`). Outputs in `output/fm21/`, `ou
 ## Critical rules
 - **NEVER guess IDs for competitions, nations, clubs, or any FM entity.** IDs come from the data (MASTER, saves) or
   the editor — never from memory or a pattern alone.
-- Before generating (or regenerating) a nation: `python check_country_ids.py <country>` (since 2026-12-05, user).
+- Before generating (or regenerating) a nation: `python -m retro2001.check_country_ids <country>` (since 2026-12-05, user).
   It checks the configured ids (`COMP_NATION` / `NNAT_NATION`) against the MASTER and the FM21 save's competition
   table and lists the competitions the country's clubs use. The user confirms in the editor **only what it flags**
-  (MISSING, NOT IN SAVE, UNUSED, NATION ID) — details in `reference/ids_confirmed.md`. The next free person id
+  (MISSING, NOT IN SAVE, UNUSED, NATION ID) — details in `docs/rules/ids_confirmed.md`. The next free person id
   in the FM24 editor (`NEW_ID_BASE`) is still read by the user (the editor renumbers created persons).
 - Competition IDs and nation IDs share the same integer namespace (e.g. 34 = Serie C1/A and Morocco). Competitions are
   captured via `rtype=25`, nations via `rtype=9` — never add a shared ID to both sets.
@@ -34,7 +42,7 @@ Scripts: see each script's docstring (`ls *.py`). Outputs in `output/fm21/`, `ou
 ---
 
 ## Step 1 — split_fm_xml.py (FM 2021)
-`python split_fm_xml.py <country>` → `output/fm21/<country>.xml`. Two streaming passes (never loads everything into RAM).
+`python -m retro2001.split_fm_xml <country>` → `output/fm21/<country>.xml`. Two streaming passes (never loads everything into RAM).
 
 **Pass 1** builds lookup dicts: person uid → club Ttea (Pcti 1348695145), person uid → nationality (Pnti 1349416041),
 club Ttea → nation (Plhs 1349281907), club uid → nation (Cdvi 1130657385), club uid → competition history (Clhs 1131178099).
@@ -53,7 +61,7 @@ of every target person/club.
 country with its own file (configured competition, not in REGIONS: italy, spain, england, germany, scotland,
 france, portugal, netherlands, turkey, denmark, greece, brazil, argentina) or `rest_of_world` (all other
 nations, regions merged; persons only, no clubs/competitions). Owner = nation of the 2001/02 club
-(configured competitions first, else the FM21 save's club table: `python save_club_nations.py` →
+(configured competitions first, else the FM21 save's club table: `python -m retro2001.save_club_nations` →
 `output/fm21/save_club_nations.json`, 435/438 right on the Italy/Spain rosters); no club → nationality
 (patch, else the save); deleted persons without a new club → their FM21-base club (the delete removes that
 old person), only clubs of the configured competitions (user: fewer changes; with the save's club table Italy
@@ -63,9 +71,9 @@ in Italy and Spain). The split prints the persons left without owner (784 on 202
 ---
 
 ## Step 2 — convert_to_fm24.py (FM 2024)
-`python convert_to_fm24.py <country>` → `output/fm24/<country>_fm24_final.xml`. Flag `--auto-deletes` (default OFF).
+`python -m retro2001.convert_to_fm24 <country>` → `output/fm24/<country>_fm24_final.xml`. Flag `--auto-deletes` (default OFF).
 
-### Format rules (verified against editor samples — evidence in `reference/findings_2026-11.md`)
+### Format rules (verified against editor samples — evidence in `docs/log/retro2001_findings.md`)
 | What | Rule |
 |---|---|
 | Header / footer | Copied from editor-saved FM24 files (old header caused the "base de dados antiga" warning) |
@@ -98,7 +106,7 @@ in Italy and Spain). The split prints the persons left without owner (784 on 202
    them if absent — Assunção). **KNOWN PROBLEM:** for persons that already exist in FM24 the editor merge (Empty
    Database + country .fmf, the modders' standard) rejects identity fields — names, birth date, nationality — whatever
    the odvl, so the mod's age shift is lost. Fix planned: re-create them with NEW IDs (needs FM21-base data the mod
-   did not change: attributes, personality — waiting for an export tool). Evidence in `reference/findings_2026-11.md`. dcty 2 if they have
+   did not change: attributes, personality — waiting for an export tool). Evidence in `docs/log/retro2001_findings.md`. dcty 2 if they have
    Plhs/PCAB/PPAB/PD* records, else 1. Persons with no name (neither in MASTER nor in the FM21 export) are skipped.
    Missing names / Pnti are filled from `anexos-claude/fm21_*.rtf` (as Pfna+Psna, Pcna only for single names, and Pnti
    with odvl — the format of the mod's created persons; Pcna alone left persons nameless in FM24) (FM21 in-game export with UID column; global except
@@ -147,7 +155,7 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
   the FM24 rows read from the save (FM24 stores them with season start = year-1, chtf 4…). The latest season
   (2023) is not in the save: rebuilt from the FM24 league history when the top three clubs are identified
   (Serie A), else manual. Cup final venues decoded (stadium table). Checklist 2.2 lists the rest.
-- **Club league history (Clhs), since 2026-12-05: automatic from two saves.** `python fm21_club_history.py
+- **Club league history (Clhs), since 2026-12-05: automatic from two saves.** `python -m fmretro.fm21_club_history
   "<FM21 save>" <country> "<FM24 save>"` (FM24 save = new game on the FM24 database with the country's league
   loaded; Italy: `anexos-claude/<FM24 save>.fm`) → json with each club's FM21 rows and its FM24-only
   rows. convert_to_fm24.py then deletes exactly the FM24 rows the FM21 history lacks (olvl = FM24 row): the
@@ -159,11 +167,11 @@ FM24 rules (editor) BEFORE an import test — a full import/merge/game cycle is 
 ---
 
 ## Per-country workflow (Italy is the reference, fully tested)
-0. Once (or after a new country's save run): `python save_club_nations.py` (club → nation from the FM21 save).
-1. `python check_country_ids.py <country>`; the user confirms only the flagged ids, and gives the next free person id
+0. Once (or after a new country's save run): `python -m retro2001.save_club_nations` (club → nation from the FM21 save).
+1. `python -m retro2001.check_country_ids <country>`; the user confirms only the flagged ids, and gives the next free person id
    in the FM24 editor (`NEW_ID_BASE`).
-2. `python split_fm_xml.py <country>` → `fm21_save_reader.py <save> <country> --uids-file output/fm21/unassigned_persons.txt`
-   → split again (save-nationality fallback) → `fm21_save_reader.py <save> <country>` → `fm21_club_history.py` → `python convert_to_fm24.py <country>` → `python build_checklist.py <country>`.
+2. `python -m retro2001.split_fm_xml <country>` → `fm21_save_reader.py <save> <country> --uids-file output/fm21/unassigned_persons.txt`
+   → split again (save-nationality fallback) → `fm21_save_reader.py <save> <country>` → `fm21_club_history.py` → `python -m retro2001.convert_to_fm24 <country>` → `python -m retro2001.build_checklist <country>`.
 3. User imports `<country>_fm24_final.xml` in FM24 and checks the failed changes through the Persons / Clubs tabs
    filtered by errors (standard step for every country, user 2026-12-12), checks 2–3 big squads, then works
    through `output/fm24/<country>_checklist.md` (essential: competitions active; cosmetic: manual deletes).
