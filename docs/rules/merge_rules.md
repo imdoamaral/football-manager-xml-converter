@@ -60,8 +60,12 @@ base, so their deletes / edits name rows that FM23 / FM24 do not hold.
 |---|---|---|
 | What exists in 2003 (lists the author empties, other income, transfer / wage values, histories, captains) | FM19 | the author's research; the port's copies do not work on the new base (71 club lists, 2026-12-12) |
 | Person data (attributes, positions, personality, height) | FM23 | the port copies them well, already on FM23's ability scale |
+
+Roma (user 2026-12-16): every attribute of its players is written explicitly (`fm24_layer.attribute_reset`, FM23 save values, port-created persons matched by surname + birth date), before the FM13 pass - edits saved in the user's editor database would otherwise survive the import.
 | Ids, structure (divisions, B teams), fields FM19 lacks (reserve teams to create) | FM23 | FM24 compatibility |
 | What FM19 has and the port lacks | FM19 | port gap (nation NTRv / NWGv tables, 2026-12-12) |
 | A port-own record (version above FM19's) contradicting FM19 | FM19 for facts, FM23 for game mechanics | case by case |
 Standard steps per country: audit what the FM19 file has and the port lacks; reinterpret the intent of FM19
 records aimed at FM19-base rows (deletes-only list → clear; edited base row kept → add of the edited row).
+
+FM07-08 overlay (user 2026-12-16; `retro2003.fm0708_reader`, `fm24_layer.fm0708_fill`): source = the 2007/08 retro database for FM24 (editor change file, FM24 ids, birth years real + 16). It fills, per person, only the groups FM13 gives no value for: positions, feet, hidden attributes (taken as FM07-08 has them, aged 4 years - Maldini's injury proneness 17), preferred moves, personality (only when FM13 has none; a partial FM07-08 personality = those fields only), staff attributes / CA / PA (non-players in 2003/04). Fields FM07-08 does not name are not touched. Players, coaches and directors. Order (user 2026-12-16): FM23 port / FM19 → FM13 → FM07-08 (only the groups FM13 left empty; FM07-08 never replaces an FM13 value).

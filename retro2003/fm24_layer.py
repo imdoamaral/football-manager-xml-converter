@@ -2006,6 +2006,85 @@ def days_in_nation_clears(out, stats):
     return res
 
 
+ATTRIBUTE_RESET_CLUBS = {1100}      # Roma (user 2026-12-16)
+
+
+def attribute_reset(country, out, stats):
+    """Every attribute (technical / mental / physical, hidden, feet) of the players of ATTRIBUTE_RESET_CLUBS written
+    explicitly (user 2026-12-16): manual edits saved into the user's editor database became its default, and an
+    attribute the file does not name keeps the edited value on import. Attributes the file already writes are left
+    as they are; the others get the FM23 save's value (<country>_fm23_persons.json and, for the port-created
+    persons, <country>_fm23_created_persons.json; 1-100 → 1-20, the port's
+    ability scale - merge_rules: attributes from FM23). Runs before fm13_records, whose REPLACE fields (hidden
+    attributes, feet) then win."""
+    from fmretro import person_builder as PB
+    p23 = json.load(open(DB.src(f"{country}_fm23_persons.json"), encoding="utf-8"))
+    pc = DB.src(f"{country}_fm23_created_persons.json")             # port-created persons (file uid keys)
+    if os.path.exists(pc):
+        p23.update(json.load(open(pc, encoding="utf-8")))
+    key = re.compile(r'<large id="db_unique_id" value="(\d+)"/>\s*<unsigned id="property" value="(\d+)"')
+    club, has = {}, set()
+    for r in out:
+        m = key.search(r[:400])
+        if not m:
+            continue
+        u, prop = int(m.group(1)), m.group(2)
+        if prop == PCTI_ID:
+            nv = r.split('<record id="new_value">', 1)[-1].split("</record>", 1)[0]
+            t = re.search(r'<integer id="(?:DBID|Ttea)" value="(\d+)"', nv)
+            club[u] = int(t.group(1)) if t and '<null id="new_value"/>' not in r else None
+        elif fourcc(prop).startswith("PD"):
+            has.add((u, fourcc(prop)))
+    res = []
+    for u, c in club.items():
+        if c not in ATTRIBUTE_RESET_CLUBS:
+            continue
+        k = str(u // MULT) if u % MULT == 0 else str(u)
+        p = p23.get(k) or {}
+        if p.get("rtype") != 2:
+            continue
+        b = PB.Builder(u)
+        for group in ("attributes_ca_shifted_1_100", "attributes_non_ca_1_100"):
+            for prop, v in (p.get(group) or {}).items():
+                if (u, prop) not in has:
+                    b.attribute(prop, PB.to20(v))
+        if b.out:
+            stats["attribute reset (Roma): players"] += 1
+            stats["attribute reset (Roma): attributes written (FM23 save)"] += len(b.out)
+        res += [to_fm24(r) for r in b.out]
+    return res
+
+
+def fm0708_fill(country, data, stats):
+    """FM07-08 overlay (user 2026-12-16, merge_rules.md): for each 2003/04 person, the field groups FM13 gives no
+    value for (positions / feet / hidden all 0 or absent, no personality, no staff, no moves) take FM07-08's
+    (<country>_fm0708.json, fm0708_reader.py) - only the fields FM07-08 names (a partial personality = those
+    fields only); FM13's groups are kept as they are (Maldini: FM13 personality). Hidden attributes taken as
+    FM07-08 has them, aged 4 years (user: Maldini's injury proneness 17). Players, coaches and directors alike;
+    staff attributes still only for 2003/04 non-players (fm13_records)."""
+    path = DB.src(f"{country}_fm0708.json")
+    if not os.path.exists(path):
+        print(f"  FM07-08: {path} missing - run python -m retro2003.fm0708_reader {country}")
+        return data
+    f07 = json.load(open(path, encoding="utf-8"))
+    merged = {k: dict(v) for k, v in data.items()}
+    for k, g in f07.items():
+        v = merged.setdefault(k, {})
+        used = False
+        for grp in ("personality", "positions", "feet", "hidden", "staff"):
+            mine = v.get(grp) or {}
+            if g.get(grp) and not any(x for x in mine.values() if x) and not (grp == "personality" and mine):
+                v[grp] = g[grp]
+                stats[f"FM07-08: {grp} (persons)"] += 1
+                used = True
+        if g.get("moves") and not v.get("moves"):
+            v["moves"] = g["moves"]
+            stats["FM07-08: moves (persons)"] += 1
+            used = True
+        stats["FM07-08: persons"] += used
+    return merged
+
+
 def fm13_records(country, out, stats):
     """FM13 late overlay (user 2026-12-13, merge_rules.md): REPLACE fields - personality, positions, feet,
     staff attributes and staff CA / PA (non-players in 2003/04: the port's / FM19's game type 1), preferred
@@ -2020,7 +2099,7 @@ def fm13_records(country, out, stats):
     if not os.path.exists(path):
         print(f"  FM13: {path} missing - run fm13_db_reader.py {country}")
         return out
-    data = json.load(open(path, encoding="utf-8"))
+    data = fm0708_fill(country, json.load(open(path, encoding="utf-8")), stats)
     key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
                      r'<unsigned id="property" value="(\d+)"')
     # birth date as the file has it before this pass (the reader matches against the built file, so its
@@ -2734,6 +2813,7 @@ def main():
     out += legend_records(country, out, stats)
     # relation_clears / retired_number_deletes: reverted (user 2026-12-12: no list emptied, retired numbers
     # left as FM24 has them - both pending, docs/status.md)
+    out += attribute_reset(country, out, stats)
     out = fm13_records(country, out, stats)
     out += future_coaches(country, out, stats)
     out += days_in_nation_clears(out, stats)
