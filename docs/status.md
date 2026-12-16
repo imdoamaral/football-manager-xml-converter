@@ -36,7 +36,8 @@ now free agents; 2 of them have no name in the file (3266182137932848476, 411014
   FM23 save values, then the FM13 pass): 59 players, 1,040 attributes; all 1,069 edited attributes covered.
 - FM07-08 overlay done (`python -m retro2003.fm0708_reader <country>`, then the build): fills the groups FM13 has
   no value for; Italy 278 persons (positions 264, feet 258, hidden 260, moves 157, personality 45, staff 3).
-  Review `output/2003/fm24/italy_fm0708_matches.md` (98 pairs by surname + birth date whose FM07-08 data is used; mark wrong ones).
+  Its 98 pairs by surname + birth date (`output/2003/fm24/italy_fm0708_matches.md`) accepted by the user
+  2026-12-16; a wrong one found later: mark it REJECTED there and rerun the reader.
 - Earlier checks still open:
   - Totti: adaptability and empty positions 0.
   - Future coaches of group A (Aloisi, Davids): player / non-player with staff attributes.
