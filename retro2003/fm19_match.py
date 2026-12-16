@@ -17,6 +17,12 @@ Rules, in order (2026-12-06):
            re-created by the FM20 port) → an FM23-created person with the same surname and first/common name and
            birth date + 4 years (the porter shifted every date in the XML text: FM19 starts in 2018, FM23 in 2022)
   dob      same, birth date + 4 and surname only, when exactly one candidate
+  name, year +-1   as name, the year one off (the port mis-shifted some re-creations: Lanzaro, Curci; 2026-12-16)
+  name + day/month (user 2026-12-16) - the country files' persons still without an FM19 person (identity from
+           the built country file, real birth date; FM23 base persons included) → an FM19 person nobody uses
+           with the same surname, first name and day / month of birth, any year (Pirlo, Del Piero, Lippi: other
+           FM19 id; Materazzi: FM19 year not shifted). Unique on both sides. Review list
+           output/2003/fm24/fm19_loose_matches.md; rows marked "REJECTED (user)" there stay out on the next run.
 Persons the FM23 file deletes are not targets.
 """
 
@@ -151,6 +157,10 @@ def main():
         how = "name"
         if len(c) != 1:
             c, how = by_dob.get((sur, dob), []), "dob"
+        if not c:       # the port shifted a few re-created persons by one year more / less (Lanzaro, Curci)
+            c = [t for y in (-1, 1) for t in by_name.get((sur, norm(p.get("f") or p.get("c")),
+                                                          (dob[0] + y, dob[1], dob[2])), [])]
+            how = "name, year +-1"
         if len(c) == 1:
             match[u] = (c[0], how)
             used[c[0]] += 1
@@ -164,12 +174,68 @@ def main():
             stats["dropped: two FM19 persons → one FM23"] += 1
             continue
         out[str(t)] = {"fm19": str(u), "how": how}
+    loose_matches(fm19, out, stats)
     path = DB.src("fm19_fm23_match.json")
     json.dump(out, open(path, "w", encoding="utf-8"), indent=0)
     print(dict(stats))
     print(f"matched: {len(out):,} FM23 persons → {path}")
     totti = out.get("3965281820113271952")
     print("check Totti (FM23 3965281820113271952):", totti)
+
+
+def loose_matches(fm19, out, stats):
+    """Last rule: surname + first name + day / month, any year, between the country files' unmatched persons and the
+    unused FM19 persons (see the module docstring). Adds to `out` and writes the review list."""
+    import glob, os
+    review = DB.out("fm19_loose_matches.md")
+    rejected, kept = set(), []
+    if os.path.exists(review):
+        for line in open(review, encoding="utf-8"):
+            if "REJECTED (user)" in line and line.startswith("|") and line.count("|") >= 6:
+                cells = [c.strip() for c in line.split("|")]
+                rejected.add((cells[1], cells[3]))
+                kept.append(line.rstrip("\n"))           # kept in the rewritten list
+    used19 = {int(v["fm19"]) for v in out.values()}
+    key = lambda f, s, c, mo, d: (norm(s or c), norm(f or c), mo, d)
+    side19 = collections.defaultdict(list)
+    for u, p in fm19.items():
+        if u not in used19:
+            side19[key(p.get("f"), p.get("s"), p.get("c"), p["dob"][1], p["dob"][2])].append(u)
+    from retro2003 import fm13_db_reader as X
+    side23 = collections.defaultdict(list)
+    for path in glob.glob(DB.src("*.xml")):            # the country files (split), identity from the built file
+        country = os.path.basename(path)[:-4]
+        if not os.path.exists(DB.out(f"{country}_fm24_final.xml")):
+            continue
+        for u, (f, sur, c, dob) in X.file_persons(country).items():
+            if str(u) in out or not dob or not (sur or c):
+                continue
+            p = {"Pfna": f, "Psna": sur, "Pcna": c}
+            side23[key(f, sur, c, dob.month, dob.day)].append((u, p, dob.year))
+    rows = []
+    for k, l23 in side23.items():
+        l19 = side19.get(k, [])
+        if len(l23) != 1 or len(l19) != 1:
+            continue
+        (u, p, y), u19 = l23[0], l19[0]
+        k23 = str(u // MULT if u % MULT == 0 else u)
+        k19 = str(u19 // MULT if u19 % MULT == 0 else u19)
+        name = " ".join(x for x in (p.get("Pfna"), p.get("Psna") or p.get("Pcna")) if x)
+        if (k23, k19) in rejected:
+            stats["name + day/month: rejected (user)"] += 1
+            continue
+        out[str(u)] = {"fm19": str(u19), "how": "name + day/month"}
+        stats["name + day/month"] += 1
+        y19 = fm19[u19]["dob"][0]
+        note = "" if y19 - y in (0, 15) else "check the year"      # FM19 save = real + 15; FM19 XML creations real
+        rows.append(f"| {k23} | {name} | {k19} | {y} | {y19} | {note} |")
+    lines = ["# FM19 loose matches (name + day / month, any year)", "",
+             "Persons of the country files matched to an unused FM19 person by surname, first name and day / month of "
+             "birth (fm19_match.loose_matches, user 2026-12-16). Birth years: the file's (real) and FM19's (FM19 save, "
+             "real + 15; persons the FM19 file creates: real). Rows marked 'check the year' have neither gap. Write REJECTED (user) in the last column of a wrong row: it stays out on the next run.", "",
+             "| File person | Name | FM19 person | Year (file) | Year (FM19) | Review |", "|---|---|---|---|---|---|"]
+    open(review, "w", encoding="utf-8").write("\n".join(lines + sorted(rows + kept, key=lambda r: r.split("|")[2])) + "\n")
+    print(f"loose matches (name + day/month): {len(rows)} → {review}")
 
 
 if __name__ == "__main__":

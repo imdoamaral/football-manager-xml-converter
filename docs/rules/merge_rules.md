@@ -45,6 +45,8 @@ FM13 decisions (user, 2026-12-13): (a) FM13 REPLACES in every REPLACE field abov
 | Real world (personality, relations, favourite clubs) | FM24 → FM19 (personality included: user 2026-12-06) |
 | Future career (job preference, future coach) | FM24 → FM19 |
 Base persons the layer does not touch keep FM24's values automatically.
+The user's manual edits in the FM24 editor (reference/2003/manual_edits/<country>.csv, retro2003.editor_edits) are applied
+LAST and win over every source (user 2026-12-16).
 FM17 pass, fields required (user, 2026-12-10, seen on the Totti pilot): hidden attributes consistency (PDcy),
 dirtiness (PDdt), important matches (PDim), injury proneness (PDij) and versatility (PDvs, user 2026-12-10) come from FM17. Replace vs fill-only-if-missing:
 decided when the pass is done. fm17_save_reader.py does not decode them yet (2001/02 FM17 work skipped hidden
