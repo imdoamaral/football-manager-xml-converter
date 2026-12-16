@@ -2264,39 +2264,79 @@ def manual_edits(country, out, stats):
     return kept
 
 
-def club_check(country, out):
-    """Persons the file puts at a club the FM24 database lacks (user 2026-12-16, HIGH PRIORITY manual work: Buglio
-    6100166, D'Arrigo 1133 - the club cell stays empty and the job / contract changes fail). Club ids of FM24 from
-    output/2003/src/fm24_club_ids.json (retro2003.fm24_save_relations); clubs the file creates are left out.
-    Writes output/2003/fm24/<country>_absent_clubs.md."""
+CONTRACT_PROPS = {prop_id(x) for x in ("Pcti", "PCJO", "Pcjd", "Pcex", "Pcsd", "Pcwg", "Psnu", "Ppsq", "PCNj", "Pces")}
+
+
+def absent_club_persons(out):
+    """{person uid: club id} of the persons whose last club (Pcti) is a club the FM24 database lacks and the file
+    does not create; club ids of FM24 from output/2003/src/fm24_club_ids.json (retro2003.fm24_save_relations).
+    None when that json is missing."""
     path = DB.src("fm24_club_ids.json")
     if not os.path.exists(path):
-        print("CLUB CHECK - skipped: run retro2003.fm24_save_relations first")
-        return
+        return None
     fm24 = set(json.load(open(path, encoding="utf-8")))
     created = {int(u) & 0xFFFFFFFF for r in out if f'value="{ADDR_ID}"' in r[:400] for u in UID_RE.findall(r)[-1:]}
     key = re.compile(r'<large id="db_unique_id" value="(\d+)"/>\s*<unsigned id="property" value="(\d+)"')
-    last, names = {}, {}
+    last = {}
     for r in out:
         m = key.search(r[:400])
-        if not m:
-            continue
-        u, prop = int(m.group(1)), m.group(2)
-        if prop == PCTI_ID:
+        if m and m.group(2) == PCTI_ID:
             nv = r.split('<record id="new_value">', 1)[-1].split("</record>", 1)[0]
             t = re.search(r'<integer id="(?:DBID|Ttea)" value="(\d+)"', nv)
-            last[u] = int(t.group(1)) if t and '<null id="new_value"/>' not in r else None
-        elif prop in ("1348890209", "1349742177", "1348693601"):
+            last[int(m.group(1))] = int(t.group(1)) if t and '<null id="new_value"/>' not in r else None
+    return {u: c for u, c in last.items() if c and c not in fm24 and c not in created}
+
+
+def free_absent_club_persons(out, stats):
+    """Persons at a club FM24 lacks become free agents (user 2026-12-16: Valenzana 6100166, 17 persons, nobody of
+    high potential): their contract records (club, job, dates, wage, squad number...) and the relation rows naming
+    that club are dropped - for a created person nothing then gives him a club; Buglio (FM24 base) has none in
+    FM24 either."""
+    bad = absent_club_persons(out)
+    if not bad:
+        return out
+    key = re.compile(r'<large id="db_unique_id" value="(\d+)"/>\s*<unsigned id="property" value="(\d+)"')
+    rel = {prop_id("Pfvc"), prop_id("Pdsc")}
+    res = []
+    for r in out:
+        m = key.search(r[:400])
+        if m and int(m.group(1)) in bad:
+            prop = m.group(2)
+            club = bad[int(m.group(1))]
+            if int(prop) in CONTRACT_PROPS or prop in CONTRACT_PROPS:
+                stats["free agents (club absent from FM24): contract records dropped"] += 1
+                continue
+            if (int(prop) in rel or prop in rel) and re.search(rf'<(?:integer|large) id="(?:DBID|Ttea)" value="{club}"', r):
+                stats["free agents (club absent from FM24): relation rows dropped"] += 1
+                continue
+        res.append(r)
+    stats["free agents (club absent from FM24): persons"] = len(bad)
+    return res
+
+
+def club_check(country, out):
+    """Persons the file still puts at a club the FM24 database lacks (user 2026-12-16, HIGH PRIORITY manual work:
+    the club cell stays empty and the job / contract changes fail). free_absent_club_persons runs first, so the
+    list is empty unless a source is missing. Writes output/2003/fm24/<country>_absent_clubs.md."""
+    bad = absent_club_persons(out)
+    if bad is None:
+        print("CLUB CHECK - skipped: run retro2003.fm24_save_relations first")
+        return
+    key = re.compile(r'<large id="db_unique_id" value="(\d+)"/>\s*<unsigned id="property" value="(\d+)"')
+    names = {}
+    for r in out:
+        m = key.search(r[:400])
+        if m and m.group(2) in ("1348890209", "1349742177", "1348693601"):
             v = re.search(r'<string id="new_value" value="([^"]*)"', r)
             if v and v.group(1):
-                names.setdefault(u, []).append(v.group(1))
-    bad = sorted((c, u) for u, c in last.items() if c and c not in fm24 and c not in created)
-    print(f"CLUB CHECK - persons at a club FM24 lacks (pick the club by hand in the editor): {len(bad)}")
+                names.setdefault(int(m.group(1)), []).append(v.group(1))
+    rows = sorted((c, u) for u, c in bad.items())
+    print(f"CLUB CHECK - persons at a club FM24 lacks (pick the club by hand in the editor): {len(rows)}")
     lines = [f"# {country.title()}: persons at a club the FM24 database lacks", "",
              "HIGH PRIORITY, manual (user 2026-12-16): the file cannot set these clubs; in the FM24 editor pick the "
              "person's club (Contrato > Clube) - the job / contract changes fail until then.", "",
              "| Club id (FM23) | Person (file key) | Name |", "|---|---|---|"]
-    for c, u in bad:
+    for c, u in rows:
         k = u // MULT if u % MULT == 0 else u
         lines.append(f"| {c} | {k} | {' '.join(names.get(u, ['?']))} |")
         print(f"    club {c}  {k}  {' '.join(names.get(u, ['?']))}")
@@ -2697,6 +2737,7 @@ def main():
     out = fm13_records(country, out, stats)
     out += future_coaches(country, out, stats)
     out += days_in_nation_clears(out, stats)
+    out = free_absent_club_persons(out, stats)
     out = manual_edits(country, out, stats)            # last: the user's editor values win
     person_check(country, out)
     club_check(country, out)

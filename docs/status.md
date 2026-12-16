@@ -13,7 +13,7 @@ default FM24 database, merged with the Empty Database, failed changes checked in
 records, legends / icons, captains, orphans, port duplicates merged, person check before import (both lists 0).
 FM13 overlay: personality, positions, feet, hidden attributes, birth days, staff attributes, preferred moves,
 club relations, achievements, future coaches (groups A / B / C / S; A needs FM13 staff CA / PA). Days in club / nation emptied. Last build
-334,144 records (2026-12-16).
+334,117 records (2026-12-16).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
@@ -22,18 +22,17 @@ staff values dropped for persons the file makes players (Valoti), FM13 level set
 (Sicignano). Manual editor edits: `python -m retro2003.editor_edits` captures them into
 reference/2003/manual_edits/<country>.csv, applied last by the layer (no csv at the moment).
 
-**HIGH PRIORITY - manual work the file cannot do (user 2026-12-16):** persons the file puts at a club the FM24
-database lacks - the club cell stays empty and their job / contract changes fail. Every build prints them (CLUB
-CHECK) and writes `output/2003/fm24/<country>_absent_clubs.md`. Italy: 17 persons, all at Valenzana 6100166 (FM23
-base club, absent from FM24; the port puts it in Serie C/A): Buglio (coach) and 16 players. Decide per club: create
-the club in the editor, or move its persons to another club.
+**HIGH PRIORITY - persons at a club the FM24 database lacks (user 2026-12-16):** the club cell stays empty and
+their job / contract changes fail. Rule: they become free agents (`free_absent_club_persons`: contract records and
+relation rows naming that club dropped); every build still prints the CLUB CHECK (must be 0) and writes
+`output/2003/fm24/<country>_absent_clubs.md`. Italy: Valenzana 6100166, 17 persons (Buglio + 16 players, PA <= 115)
+now free agents; 2 of them have no name in the file (3266182137932848476, 4110142666136002064) - to investigate.
 
 **Waiting for the user**
 - Re-import of the 2026-12-16 Italy file: any failed change other than the known language deletes.
-- Review `output/2003/fm24/fm19_loose_matches.md` (61 FM19 pairs by name + day / month; 2 marked 'check the year': Carmine Esposito, Roberto Bettega).
-- Manual rule test (attribute calibration; discussed in its own session, XML fixes in another): the Roma edits in
-  `anexos-claude/italy_fm24_final_roma_att.xml` were saved over an older build; to apply them, capture against
-  the build being edited (`editor_edits`), or redo them over the current file.
+- Manual Roma edits (`anexos-claude/italy_fm24_final_roma_att.xml`, 693 values of 24 players): NOT in the file
+  (csv deleted at the user's request, 2026-12-16; user: the FM07-08 overlay comes first). The build the user has
+  open in the editor (morning of 2026-12-16) still has them: import the current file instead.
 - Earlier checks still open:
   - Totti: adaptability and empty positions 0.
   - Future coaches of group A (Aloisi, Davids): player / non-player with staff attributes.
