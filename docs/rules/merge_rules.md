@@ -69,3 +69,7 @@ Standard steps per country: audit what the FM19 file has and the port lacks; rei
 records aimed at FM19-base rows (deletes-only list → clear; edited base row kept → add of the edited row).
 
 FM07-08 overlay (user 2026-12-16; `retro2003.fm0708_reader`, `fm24_layer.fm0708_fill`): source = the 2007/08 retro database for FM24 (editor change file, FM24 ids, birth years real + 16). It fills, per person, only the groups FM13 gives no value for: positions, feet, hidden attributes (taken as FM07-08 has them, aged 4 years - Maldini's injury proneness 17), preferred moves, personality (only when FM13 has none; a partial FM07-08 personality = those fields only), staff attributes / CA / PA (non-players in 2003/04). Fields FM07-08 does not name are not touched. Players, coaches and directors. Order (user 2026-12-16): FM23 port / FM19 → FM13 → FM07-08 (only the groups FM13 left empty; FM07-08 never replaces an FM13 value).
+
+Positions (user 2026-12-18): a player the file gives positions gets all 14; a position no source names is 0 (`fm24_layer.positions_complete`). History of FM19 base stubs revived by the MadScientist: the FM19 XML's rows, not the FM19 save block (`fm19_lost_fields.stub_history`).
+
+2026-12-18 (user): injury proneness from FM07-08 over FM13 (the other hidden attributes stay FM13's); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.

@@ -14,7 +14,8 @@ Usage:
 
 Matching: the file's base persons by their FM24 id (both FM24 ids; a person whose FM07-08 surname AND birth date
 both differ is left out), else the FM13 match's id; then surname + birth date, unique on both sides (FM07-08's
-created persons, renamed ones).
+created persons, renamed ones); then birth date + the same first name and a similar surname, or the same common
+name (spelling variants: Cafu de Morais / de Moraes).
 The change file holds only what differs from FM24: a group's fields it does not name are not taken (fields the
 FM24 database already has stay as the file has them).
 """
@@ -113,10 +114,12 @@ def main():
     print(f"reading {SOURCE} ...")
     src = read(SOURCE)
     print(f"FM07-08 persons with data: {len(src):,}")
-    idx = collections.defaultdict(list)
+    idx, by_dob = collections.defaultdict(list), collections.defaultdict(list)
     for u, d in src.items():
         if d.get("dob") and (d.get("s") or d.get("c")):
             idx[(norm(d.get("s") or d.get("c")),) + d["dob"]].append(u)
+        if d.get("dob"):
+            by_dob[d["dob"]].append(u)
     # pairs the user marked REJECTED in the review list (read before it is rewritten): (file key, FM07-08 uid)
     rejected = set()
     md = DB.out(f"{country}_fm0708_matches.md")
@@ -146,6 +149,14 @@ def main():
             h = idx.get((norm(s or c), dob.year, dob.month, dob.day), [])
             if len(h) == 1 and groups(src[h[0]]):
                 hit, how = h[0], "surname + birth date"
+        if hit is None and dob:
+            # spelling variants (user 2026-12-18: Cafu "de Morais" / "de Moraes"): same birth date and the same
+            # first name with a similar surname, or the same common name; one candidate
+            h = [x for x in by_dob.get((dob.year, dob.month, dob.day), [])
+                 if (f and norm(src[x].get("f")) == norm(f) and X.similar(norm(src[x].get("s")), norm(s)))
+                 or (c and norm(src[x].get("c")) == norm(c))]
+            if len(h) == 1 and groups(src[h[0]]):
+                hit, how = h[0], "first or common name + birth date, surname variant"
         if hit is not None and (k, hit) in rejected:
             stats["rejected (user)"] += 1
             review.append((k, " ".join(x for x in (f, s or c) if x), hit, dob, "REJECTED (user)"))
@@ -157,12 +168,13 @@ def main():
         out[k] = dict(g, fm0708_uid=hit, match=how)
         stats[f"matched: {how}"] += 1
         if how != "id" and fills(f13.get(k) or {}, g):
-            review.append((k, " ".join(x for x in (f, s or c) if x), hit, dob, ""))
+            review.append((k, " ".join(x for x in (f, s or c) if x), hit, dob, "surname variant - check" if how.startswith("first") else ""))
     json.dump(out, open(DB.src(f"{country}_fm0708.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=0)
-    lines = [f"# {country.title()}: FM07-08 persons matched by surname + birth date", "",
+    lines = [f"# {country.title()}: FM07-08 persons matched by name + birth date", "",
              "Review: a wrong pair gives the person another player's positions / personality. "
              "Mark a wrong row 'REJECTED' in the last column and rerun the reader (kept out, kept in the list).", "",
              "| File key | Name | FM07-08 uid | Birth date | Review |", "|---|---|---|---|---|"]
+
     lines += [f"| {k} | {n} | {h} | {d} | {r} |" for k, n, h, d, r in sorted(review, key=lambda x: x[1])]
     open(DB.out(f"{country}_fm0708_matches.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print(dict(stats), f"→ {DB.src(f'{country}_fm0708.json')}")
