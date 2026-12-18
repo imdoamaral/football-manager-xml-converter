@@ -2055,22 +2055,83 @@ def attribute_reset(country, out, stats):
     return res
 
 
+POSITIONS = ("Pgoa", "Pdls", "Pdce", "Pdrs", "Pwbl", "Pwbr", "Pdmc", "Pmls", "Pmce", "Pmrs", "Paml", "Pamc", "Pamr",
+             "Pace")
+
+
+def positions_complete(out, stats):
+    """Every player the file gives positions gets all 14 (user 2026-12-18): a position no source names is
+    written 0 - otherwise it keeps FM24's value (Rui Costa, FM24 base: centre back from his 2023 record) or the
+    editor's default for a created person (Emerson, Nakamura: a centre-back value). The last record of each
+    position wins, so only missing ones are added. Non-players (last person type 1, else the game type) left
+    out - FM24 refuses positions on them."""
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    pid = {prop_id(f): f for f in POSITIONS}
+    has, tpl, ptyp = collections.defaultdict(set), {}, {}
+    for r in out:
+        m = key.search(r[:400])
+        if not m:
+            continue
+        u, prop = int(m.group(1)), m.group(2)
+        if prop in pid:
+            has[u].add(pid[prop])
+            if '<integer id="new_value"' in r:
+                tpl.setdefault(pid[prop], r)
+        elif prop == PTYP_ID:
+            t = re.search(r'<integer id="new_value" value="(\d+)"', r)
+            if t:
+                ptyp[u] = int(t.group(1))
+    res = []
+    for u, got in has.items():
+        t = ptyp.get(u)
+        if t is None:
+            t = save_type(u // MULT if u % MULT == 0 else u)
+        if t == 1:
+            continue
+        miss = [f for f in POSITIONS if f not in got and f in tpl]
+        for f in miss:
+            res.append(from_template(tpl[f], u, 0))
+        if miss:
+            stats["positions completed with 0: players"] += 1
+            stats["positions completed with 0: values"] += len(miss)
+    return out + res
+
+
+# persons whose positions stay the port's 2003/04 ones - no FM13 / FM07-08 positions (user 2026-12-18): file keys
+POSITIONS_FROM_PORT = {
+    "1869285690301906018",      # Mancini (Roma): right winger in 2003/04; FM13 made him a striker
+}
+
+
 def fm0708_fill(country, data, stats):
     """FM07-08 overlay (user 2026-12-16, merge_rules.md): for each 2003/04 person, the field groups FM13 gives no
     value for (positions / feet / hidden all 0 or absent, no personality, no staff, no moves) take FM07-08's
     (<country>_fm0708.json, fm0708_reader.py) - only the fields FM07-08 names (a partial personality = those
     fields only); FM13's groups are kept as they are (Maldini: FM13 personality). Hidden attributes taken as
-    FM07-08 has them, aged 4 years (user: Maldini's injury proneness 17). Players, coaches and directors alike;
-    staff attributes still only for 2003/04 non-players (fm13_records)."""
+    FM07-08 has them, aged 4 years (user: Maldini's injury proneness 17). Exception: injury proneness from FM07-08
+    also over FM13's (user 2026-12-18). Positions of POSITIONS_FROM_PORT: neither source. Players, coaches and
+    directors alike; staff attributes still only for 2003/04 non-players (fm13_records)."""
     path = DB.src(f"{country}_fm0708.json")
     if not os.path.exists(path):
         print(f"  FM07-08: {path} missing - run python -m retro2003.fm0708_reader {country}")
         return data
     f07 = json.load(open(path, encoding="utf-8"))
     merged = {k: dict(v) for k, v in data.items()}
+    for k in POSITIONS_FROM_PORT:
+        if (merged.get(k) or {}).pop("positions", None) is not None:
+            stats["positions kept from the port (exception list)"] += 1
     for k, g in f07.items():
+        if k in POSITIONS_FROM_PORT:
+            g = {x: y for x, y in g.items() if x != "positions"}
         v = merged.setdefault(k, {})
         used = False
+        pdij = (g.get("hidden") or {}).get("PDij")
+        if pdij and any(x for x in (v.get("hidden") or {}).values() if x) and v["hidden"].get("PDij") != pdij:
+            # injury proneness: FM07-08 over FM13 (user 2026-12-18 - FM13 is 2012, veterans' values inflated:
+            # Buffon 17 → 10, Nesta 19 → 9); the other hidden attributes stay FM13's
+            v["hidden"] = dict(v["hidden"], PDij=pdij)
+            stats["FM07-08: injury proneness over FM13"] += 1
         for grp in ("personality", "positions", "feet", "hidden", "staff"):
             mine = v.get(grp) or {}
             if g.get(grp) and not any(x for x in mine.values() if x) and not (grp == "personality" and mine):
@@ -2393,6 +2454,47 @@ def free_absent_club_persons(out, stats):
     return res
 
 
+def favourite_club_duplicates(country, out, stats):
+    """A favourite / disliked club row the file adds (port / FM19: an add + its sets) for a club FM24 already holds
+    for the person (<country>_fm24_relations.json) is dropped (user 2026-12-18: Del Piero had Juventus twice, as a
+    player and as a fan) - the rule the FM13 rows already follow."""
+    path = DB.src(f"{country}_fm24_relations.json")
+    if not os.path.exists(path):
+        return out
+    fm24 = json.load(open(path, encoding="utf-8"))
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    lists = {prop_id("Pfvc"): "Pfvc", prop_id("Pdsc"): "Pdsc"}
+    groups, open_g = [], {}
+    for n, r in enumerate(out):
+        m = key.search(r[:400])
+        if not m or m.group(2) not in lists:
+            continue
+        u, lst = int(m.group(1)), lists[m.group(2)]
+        op = re.search(r'lsop" value="(\d)"', r)
+        op = int(op.group(1)) if op else None
+        if op == 0:
+            open_g[(u, lst)] = [n]
+            groups.append((u, lst, open_g[(u, lst)]))
+        elif op == 1 and (u, lst) in open_g:
+            open_g[(u, lst)].append(n)
+        else:
+            open_g.pop((u, lst), None)
+    drop = set()
+    for u, lst, idx in groups:
+        k = str(u // MULT) if u % MULT == 0 else str(u)
+        have = {x["club"] for x in fm24.get(k, []) if x["list"] == lst}
+        clubs = set()
+        for n in idx:
+            nv = out[n].split('<record id="new_value">', 1)[-1].split('<record id="olvl">', 1)[0]
+            for c in re.findall(r'<(?:integer|large) id="Cclu" value="(\d+)"', nv):
+                clubs.add(int(c) // MULT if int(c) >= 2 ** 32 else int(c))
+        if clubs & have:
+            drop.update(idx)
+            stats[f"favourite clubs: {lst} row FM24 already holds, dropped"] += 1
+    return [r for n, r in enumerate(out) if n not in drop]
+
+
 def club_check(country, out):
     """Persons the file still puts at a club the FM24 database lacks (user 2026-12-16, HIGH PRIORITY manual work:
     the club cell stays empty and the job / contract changes fail). free_absent_club_persons runs first, so the
@@ -2602,7 +2704,12 @@ def main():
             continue
         sp = save19.get(str(int(c["fm19"]) // MULT)) if int(c["fm19"]) % MULT == 0 else None
         hist = (sp or {}).get("history") or []
-        if int(u23) % MULT == 0 and str(int(u23) // MULT) in fm19_check:
+        if c.get("xml_history"):
+            # FM19 base stub revived by the MadScientist: the XML's rows are the whole career; the save's block
+            # is another person's (Kaka had Pirlo's career - fm19_lost_fields.stub_history, 2026-12-18)
+            hist = c["xml_history"]
+            stats["history: FM19 XML career (revived stub)"] += 1
+        elif int(u23) % MULT == 0 and str(int(u23) // MULT) in fm19_check:
             hist = fm19_check[str(int(u23) // MULT)]["rows"]
             stats["history: FM19 block replaced by the FM23 block (check)"] += 1
         rows = history_rows(hist, DB.SEASON_END_YEAR)
@@ -2816,6 +2923,8 @@ def main():
     out += attribute_reset(country, out, stats)
     out = fm13_records(country, out, stats)
     out += future_coaches(country, out, stats)
+    out = positions_complete(out, stats)
+    out = favourite_club_duplicates(country, out, stats)
     out += days_in_nation_clears(out, stats)
     out = free_absent_club_persons(out, stats)
     out = manual_edits(country, out, stats)            # last: the user's editor values win

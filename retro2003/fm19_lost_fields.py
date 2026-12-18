@@ -13,7 +13,8 @@ Per matched person and property:
   back to the base). FM19 value = the last record in the FM19 XML, else (FM19-base persons) the FM19 save's
   decoded value for the properties fm19_save_reader reads (the database value the MadScientist kept).
   Dates are compared after +4 years (the porter's shift FM19 → FM23). List properties (history, relations...):
-  rows each side adds.
+  rows each side adds. History of persons the FM19 base holds as stubs (revived by the MadScientist): the XML's
+  rows replayed ("xml_history" in the compare json), not the FM19 save's block (shifted on them, 2026-12-18).
 Classes: lost (FM19 has it, FM23 does not) / differs / equal. "FM23 kind" tells whether the FM23 person is
 created by the file (nothing outside the patch: lost = empty in the game) or a person of the FM23 base (lost =
 the FM23 base's own value, usually the modern one).
@@ -64,8 +65,10 @@ def value_of(rec):
 
 
 def collect(path, uids):
-    """uid → {"scalar": {prop: value}, "list": {prop: n rows added}, "created": bool} for the given uids."""
-    out = collections.defaultdict(lambda: {"scalar": {}, "list": collections.Counter(), "created": False})
+    """uid → {"scalar": {prop: value}, "list": {prop: n rows added}, "created": bool, "plhs": [Plhs records],
+    "stub": bool (person type set from 5 = stub)} for the given uids."""
+    out = collections.defaultdict(lambda: {"scalar": {}, "list": collections.Counter(), "created": False,
+                                           "plhs": [], "stub": False})
     for r in H.records(path):
         mp = re.search(r'<unsigned id="property" value="(\d+)"', r)
         if not mp:
@@ -83,7 +86,11 @@ def collect(path, uids):
         u, prop = int(mu.group(1)), fourcc(mp.group(1))
         if prop in NOISE:
             continue
+        if prop == "Ptyp" and '<integer id="odvl" value="5"/>' in r:
+            out[u]["stub"] = True
         op = re.search(r'<integer id="lsop" value="(\d+)"', r)
+        if op and prop == "Plhs":
+            out[u]["plhs"].append(r)
         if op:
             n = int(op.group(1))
             if n == 3:
@@ -95,6 +102,28 @@ def collect(path, uids):
             continue
         out[u]["scalar"][prop] = value_of(r)
     return out
+
+
+def stub_history(b):
+    """Career of a person the FM19 base holds as a stub (type 5: no history) and the MadScientist revives (Kaka,
+    Pirlo, Del Piero, Baggio... 2026-12-18): the XML's Plhs operations replayed on an empty list are the whole
+    career. The FM19 save's block for such a person is someone else's (the save alignment shifts on them: Kaka
+    had Pirlo's career, Pirlo another player's). Rows in the FM19 save block form; None when nothing replays."""
+    if not b["plhs"]:
+        return None
+    from retro2003 import fm24_layer as L
+    rows = L.replay_history([L.to_fm24(r) for r in b["plhs"]])
+    if not rows:
+        return None
+    out = []
+    for x in rows:
+        if not x.get("year") or int(x["year"]) == 1900 or not x.get("clid"):
+            continue
+        divi = int(x["divi"]) // MULT if x.get("divi") else -1
+        out.append({"year": int(x["year"]), "Ttea": int(x["clid"]) // MULT, "competition": divi,
+                    "apps": int(x.get("apps") or 0), "goals": int(x.get("gols") or 0),
+                    "flag": (x.get("onln") == "true") | (x.get("ytht") == "true") << 1})
+    return sorted(out, key=lambda r: r["year"]) or None
 
 
 def shift(v):
@@ -155,9 +184,12 @@ def main():
         kind = "created" if a["created"] else "base"
         v19 = {}
         sp = save19.get(str(u19 // MULT)) if u19 % MULT == 0 else None
+        xml_history = stub_history(b) if b["stub"] else None
         if sp:
             v19.update(save_values(sp))
-            if sp.get("history"):     # the save's career (FM19 base rows the MadScientist kept) beats the XML
+            if xml_history is not None:
+                b["list"]["Plhs"] = len(xml_history)
+            elif sp.get("history"):   # the save's career (FM19 base rows the MadScientist kept) beats the XML
                 b["list"]["Plhs"] = len(sp["history"])
         v19.update({k: v for k, v in b["scalar"].items() if v is not None})
         v19 = {k: shift(v) for k, v in v19.items()}
@@ -165,6 +197,8 @@ def main():
         name = " ".join(x for x in (nm.get("Pfna"), nm.get("Psna") or nm.get("Pcna")) if x) or str(u23)
         rec = {"name": name, "kind": kind, "fm19": str(u19), "lost": {}, "differs": [], "lists": {},
                "from_xml": sorted(k for k, v in b["scalar"].items() if v is not None)}
+        if xml_history is not None:
+            rec["xml_history"] = xml_history
         for k, v in v19.items():
             w = a["scalar"].get(k)
             if w is None and v in EMPTY:

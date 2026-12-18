@@ -12,8 +12,9 @@ default FM24 database, merged with the Empty Database, failed changes checked in
 **Done:** the port's records in FM24 form, divisions, competition / club / player history, identity, finances,
 records, legends / icons, captains, orphans, port duplicates merged, person check before import (both lists 0).
 FM13 overlay: personality, positions, feet, hidden attributes, birth days, staff attributes, preferred moves,
-club relations, achievements, future coaches (groups A / B / C / S; A needs FM13 staff CA / PA). Days in club / nation emptied. Last build
-335,655 records (2026-12-16).
+club relations, achievements, future coaches (groups A / B / C / S; A needs FM13 staff CA / PA). FM07-08 overlay
+for the groups FM13 lacks (Maldini, Nedved, Panucci...). Days in club / nation emptied. Last build
+345,763 records (2026-12-18).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
@@ -27,6 +28,16 @@ their job / contract changes fail. Rule: they become free agents (`free_absent_c
 relation rows naming that club dropped); every build still prints the CLUB CHECK (must be 0) and writes
 `output/2003/fm24/<country>_absent_clubs.md`. Italy: Valenzana 6100166, 17 persons (Buglio + 16 players, PA <= 115)
 now free agents; 2 of them have no name in the file (3266182137932848476, 4110142666136002064) - to investigate.
+
+**2026-12-18 (user's notes on the manual-update XML):** histories of the FM19 base stubs the MadScientist
+revives (Kaka had Pirlo's career; Pirlo, Del Piero, Baggio, Vieri, Thuram... another player's) now come from the
+FM19 XML's own rows (14 persons); all 14 positions written for 994 players (0 where no source names one: Rui
+Costa / Emerson / Nakamura centre-back values). Applied the same day (user): injury proneness from FM07-08 over
+FM13 (345 persons), no second favourite-club row where FM24 holds the club (5), looser FM07-08 matching (6 pairs,
+'surname variant - check' in the review list: Cafu, Fernando Couto, Guly, Sereni), Mancini's positions from the
+port (exception list POSITIONS_FROM_PORT). Later: FM13 club-relation decoding (only 1,157 of 2,593 FM13
+persons have club relations). The user's
+attribute edits (62 players of Roma / Milan / Juventus) are not captured.
 
 **Waiting for the user**
 - Re-import of the 2026-12-16 Italy file: any failed change other than the known language deletes.
@@ -46,8 +57,6 @@ now free agents; 2 of them have no name in the file (3266182137932848476, 411014
 - Item 4 (mass check of the merged save, `python -m retro2003.merged_check`) still open:
   - check person type, club / contract, squads and club lists;
   - confirm duplicates = 0.
-- `The 2007 08 DB.fmf` saved as XML in the editor: a 2007/08 overlay for positions (Mancini) and for the
-  466 Italy players of 2003/04 without FM13 player data (Maldini, Montella...).
 
 **Open items**
 
