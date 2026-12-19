@@ -56,7 +56,7 @@ STAFF = {1: "NDat", 4: "NDdi", 5: "NDld", 11: "NDpr", 13: "NDwy", 14: "NDde", 15
          29: "NDja", 30: "NDjp", 31: "NDmm", 32: "NDmo", 33: "NDph", 34: "NDtk", 35: "NDca", 36: "NDdf",
          37: "NDfi", 38: "NDmn", 39: "NDth", 40: "NDtc"}
 # relation list right after the identity block (+19 from the birth date): [01][u8 n] then n x
-# [u8 table][u8 kind][u8 level][u8 extra][u32 index][00]; table 3 persons (kind 1 favourite, 2 disliked),
+# [u8 table][u8 kind][u8 level][u8 extra][u32 index][u8 reason 0-10]; table 3 persons (kind 1 favourite, 2 disliked),
 # table 1 clubs (kind 3 favourite, 4 disliked); extra 79 = permanent (as in the saves); index -1 = none.
 # Checked on Totti against the FM13 editor (user 2026-12-15): every target, level and permanent flag.
 RELATION_KIND = {(3, 1): "Pfvp", (3, 2): "Pdsp", (1, 3): "Pfvc", (1, 4): "Pdsc"}
@@ -242,17 +242,19 @@ def persons(db):
 
 
 def relations(pb, p):
-    """Raw relation rows [(list, level, permanent, target index)] at p, or [] when the list does not parse."""
+    """Raw relation rows [(list, level, permanent, target index, reason)] at p, or [] when the list does not
+    parse. The 9th byte of an entry is the reason (0-10; Buffon's, Kaka's... are not 0 - read as a parse failure
+    until 2026-12-18, when only 1,157 of 2,593 Italy persons got club relations)."""
     if pb[p] != 1:
         return []
     n, out = pb[p + 1], []
     for e in range(n):
         o = p + 2 + 9 * e
         table, kind, level, extra, idx = struct.unpack_from("<BBBBI", pb, o)
-        if pb[o + 8] != 0 or table > 4:
+        if table > 4 or level > 100:
             return []
         if (table, kind) in RELATION_KIND and idx != NONE:
-            out.append((RELATION_KIND[(table, kind)], level, extra == 79, idx))
+            out.append((RELATION_KIND[(table, kind)], level, extra == 79, idx, pb[o + 8]))
     return out
 
 
@@ -480,7 +482,7 @@ def main():
     ach = achievements(db)
     for v in out.values():
         rows = []
-        for prop, level, perm, idx in v.pop("relations_raw", []):
+        for prop, level, perm, idx, reason in v.pop("relations_raw", []):
             if prop in ("Pfvp", "Pdsp"):
                 t = file_uid.get(by_index.get(idx))
                 if t is None:
@@ -488,7 +490,7 @@ def main():
                     continue
                 rows.append({"list": prop, "pers": int(t), "leve": level, "perm": perm})
             elif clubs.get(idx):
-                rows.append({"list": prop, "club": clubs[idx], "leve": level})
+                rows.append({"list": prop, "club": clubs[idx], "leve": level, "reason": reason})
         if rows:
             v["relations"] = rows
             stat["with relations"] += 1
