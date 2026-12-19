@@ -14,14 +14,14 @@ records, legends / icons, captains, orphans, port duplicates merged, person chec
 FM13 overlay: personality, positions, feet, hidden attributes, birth days, staff attributes, preferred moves,
 club relations, achievements, future coaches (groups A / B / C / S; A needs FM13 staff CA / PA). FM07-08 overlay
 for the groups FM13 lacks (Maldini, Nedved, Panucci...). Days in club / nation emptied. Last build
-347,693 records (2026-12-18).
+347,720 records (2026-12-18).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
 Sereni, Lenzi); FM13 goalkeeper byte fixed (byte 2 = sweeper, was read as GK); after the user's import: FM13
 staff values dropped for persons the file makes players (Valoti), FM13 level sets on FM24's club rows dropped
 (Sicignano). Manual editor edits: `python -m retro2003.editor_edits` captures them into
-reference/2003/manual_edits/<country>.csv, applied last by the layer (no csv at the moment).
+reference/2003/manual_edits/<country>.csv, applied last by the layer (Italy: 1,619 values, 2026-12-18).
 
 **HIGH PRIORITY - persons at a club the FM24 database lacks (user 2026-12-16):** the club cell stays empty and
 their job / contract changes fail. Rule: they become free agents (`free_absent_club_persons`: contract records and
@@ -34,10 +34,11 @@ revives (Kaka had Pirlo's career; Pirlo, Del Piero, Baggio, Vieri, Thuram... ano
 FM19 XML's own rows (14 persons); all 14 positions written for 994 players (0 where no source names one: Rui
 Costa / Emerson / Nakamura centre-back values). Applied the same day (user): injury proneness from FM07-08 over
 FM13 (345 persons), no second favourite-club row where FM24 holds the club (5), looser FM07-08 matching (6 pairs,
-'surname variant - check' in the review list: Cafu, Fernando Couto, Guly, Sereni), Mancini's positions from the
+accepted by the user: Cafu, Fernando Couto, Guly, Sereni / Serena), Mancini's positions from the
 port (exception list POSITIONS_FROM_PORT). FM13 club relations decoded for all (the reason byte was read as a
 parse failure): 1,752 Italy persons with relations (was 1,211); 1,763 favourite + 387 disliked clubs added. The user's
-attribute edits (62 players of Roma / Milan / Juventus) are not captured.
+attribute edits (62 players of Roma / Milan / Juventus, 1,619 values) captured into
+reference/2003/manual_edits/italy.csv and applied last (user 2026-12-18).
 
 **Waiting for the user**
 - Re-import of the 2026-12-16 Italy file: any failed change other than the known language deletes.
