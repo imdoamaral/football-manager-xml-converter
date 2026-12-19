@@ -14,7 +14,7 @@ records, legends / icons, captains, orphans, port duplicates merged, person chec
 FM13 overlay: personality, positions, feet, hidden attributes, birth days, staff attributes, preferred moves,
 club relations, achievements, future coaches (groups A / B / C / S; A needs FM13 staff CA / PA). FM07-08 overlay
 for the groups FM13 lacks (Maldini, Nedved, Panucci...). Days in club / nation emptied. Last build
-345,763 records (2026-12-18).
+347,693 records (2026-12-18).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
@@ -35,8 +35,8 @@ FM19 XML's own rows (14 persons); all 14 positions written for 994 players (0 wh
 Costa / Emerson / Nakamura centre-back values). Applied the same day (user): injury proneness from FM07-08 over
 FM13 (345 persons), no second favourite-club row where FM24 holds the club (5), looser FM07-08 matching (6 pairs,
 'surname variant - check' in the review list: Cafu, Fernando Couto, Guly, Sereni), Mancini's positions from the
-port (exception list POSITIONS_FROM_PORT). Later: FM13 club-relation decoding (only 1,157 of 2,593 FM13
-persons have club relations). The user's
+port (exception list POSITIONS_FROM_PORT). FM13 club relations decoded for all (the reason byte was read as a
+parse failure): 1,752 Italy persons with relations (was 1,211); 1,763 favourite + 387 disliked clubs added. The user's
 attribute edits (62 players of Roma / Milan / Juventus) are not captured.
 
 **Waiting for the user**
