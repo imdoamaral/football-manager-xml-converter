@@ -3,7 +3,8 @@ fm0708_reader.py
 FM07-08 overlay source (user 2026-12-16): the 2007/08 retro database for FM24 (anexos-claude/The 2007 08 DB v7.xml,
 editor change file over the FM24 database, FM24 ids, birth years = real + 16). It fills the field groups the FM13
 pass (fm13_db_reader.py) has no value for - the 2003/04 persons FM13 lacks or knows only as retired (Maldini,
-Montella...): positions, feet, hidden attributes, preferred moves, personality, staff attributes / CA / PA.
+Montella...): positions, feet, hidden attributes, preferred moves, personality, staff attributes / CA / PA,
+height / weight.
 
 Usage:
     python -m retro2003.fm0708_reader <country>
@@ -43,6 +44,7 @@ GROUPS = {
     "staff": {"NDat", "NDbp", "NDca", "NDde", "NDdf", "NDdi", "NDdp", "NDfi", "NDfm", "NDfx", "NDgd", "NDgh", "NDgs",
               "NDht", "NDja", "NDjp", "NDld", "NDmg", "NDmm", "NDmn", "NDmo", "NDph", "NDpr", "NDsr", "NDtc", "NDth",
               "NDtk", "NDto", "NDwd", "NDwy", "Ncra", "Npta"},
+    "body": {"Phes", "Pwes"},           # height / weight (user 2026-12-20): FM07-08 over FM13, created persons only
 }
 GROUP_OF = {f: g for g, fs in GROUPS.items() for f in fs}
 NAMES = {"Pfna": "f", "Psna": "s", "Pcna": "c"}
@@ -97,7 +99,8 @@ def groups(d):
 
 
 def fills(v13, g):
-    """True when FM07-08 gives this person a group FM13 has no value for (fm24_layer.fm0708_fill's rule)."""
+    """True when FM07-08 gives this person a group FM13 has no value for (fm24_layer.fm0708_fill's rule).
+    Height / weight not here: the build lists the pairs whose value it writes (fm24_layer.fm0708_body_review)."""
     for grp in ("personality", "positions", "feet", "hidden", "staff"):
         mine = v13.get(grp) or {}
         if g.get(grp) and not any(x for x in mine.values() if x) and not (grp == "personality" and mine):

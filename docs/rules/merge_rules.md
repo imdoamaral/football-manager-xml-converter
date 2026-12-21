@@ -72,4 +72,18 @@ FM07-08 overlay (user 2026-12-16; `retro2003.fm0708_reader`, `fm24_layer.fm0708_
 
 Positions (user 2026-12-18): a player the file gives positions gets all 14; a position no source names is 0 (`fm24_layer.positions_complete`). History of FM19 base stubs revived by the MadScientist: the FM19 XML's rows, not the FM19 save block (`fm19_lost_fields.stub_history`).
 
+2026-12-20 (user): height / weight - for persons the file creates and writes no value for (FM19 / FM23 empty), FM07-08's value, else FM13's (2012); FM19 / FM23 / FM24 values never replaced. Exception to the order above: FM07-08 first here (2007/08 is closer to 2003/04 - more realism).
+
 2026-12-18 (user): injury proneness from FM07-08 over FM13 (the other hidden attributes stay FM13's); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.
+
+## Rule of thirds — the user's manual practices (documentation only, not automated; user 2026-12-20)
+Recorded from the user's notes on the manual calibration rounds in the FM24 editor (Roma, Milan, Juventus,
+Inter). The code does not apply them; the user's edits are captured in `reference/2003/manual_edits/` and
+applied last.
+- **1 point above is kept:** when, after the rule of thirds, an attribute of the original database is 1 point
+  above the later FM's, it stays (no -1 freedom adjustment) - if the CA allows it; with a tight CA the -1
+  reductions are applied.
+- **Age-declining attributes take the higher value:** physical (natural fitness, stamina, pace, acceleration,
+  agility), mental (determination, bravery, aggression, work rate, flair, off the ball) and, among the technical
+  ones, dribbling only: apply the rule of thirds (and the +1 freedom); if the value is still below the other FM's,
+  write the higher value.

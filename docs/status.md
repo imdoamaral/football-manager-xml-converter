@@ -13,8 +13,8 @@ default FM24 database, merged with the Empty Database, failed changes checked in
 records, legends / icons, captains, orphans, port duplicates merged, person check before import (both lists 0).
 FM13 overlay: personality, positions, feet, hidden attributes, birth days, staff attributes, preferred moves,
 club relations, achievements, future coaches (groups A / B / C / S; A needs FM13 staff CA / PA). FM07-08 overlay
-for the groups FM13 lacks (Maldini, Nedved, Panucci...). Days in club / nation emptied. Last build
-347,720 records (2026-12-18).
+for the groups FM13 lacks (Maldini, Nedved, Panucci...). Height / weight of created persons without one: FM07-08, else
+FM13. Days in club / nation emptied. Last build 355,856 records (2026-12-20).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
@@ -38,7 +38,8 @@ accepted by the user: Cafu, Fernando Couto, Guly, Sereni / Serena), Mancini's po
 port (exception list POSITIONS_FROM_PORT). FM13 club relations decoded for all (the reason byte was read as a
 parse failure): 1,752 Italy persons with relations (was 1,211); 1,763 favourite + 387 disliked clubs added. The user's
 attribute edits (62 players of Roma / Milan / Juventus, 1,619 values) captured into
-reference/2003/manual_edits/italy.csv and applied last (user 2026-12-18).
+reference/2003/manual_edits/italy.csv and applied last (user 2026-12-18); 2026-12-20 round (48 Inter / Juventus players) added: 2,814 values
+of 110 players.
 
 **Waiting for the user**
 - Re-import of the 2026-12-16 Italy file: any failed change other than the known language deletes.

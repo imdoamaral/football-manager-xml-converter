@@ -237,6 +237,11 @@ def port_record(rec, olvl19, layer_cleared, stats, ach_cleared=frozenset(), dele
         # persons of the 2003 database): dropped
         stats["port suspension clears dropped"] += 1
         return None
+    if mp and mp.group(1) == PWES_ID and '<integer id="new_value" value="0"/>' in rec:
+        # weight 0 written by the port (236 Italy records, odvl 55 / 120 / 0): the editor shows no weight
+        # (Kallon, Martins, Biabiany - user 2026-12-20); dropped, FM24's value stays
+        stats["port weight 0 dropped"] += 1
+        return None
     if mp and mp.group(1) == PNRS_ID:
         return port_pnrs_to_fm24(rec, stats)
     return port_history_to_fm24(rec)
@@ -260,6 +265,7 @@ PLAYER_PROPS = {"PCAB", "PPAB"}       # + every PD* attribute
 NONPLAYER_REFUSED = {"PCAB", "PPAB", "PCRP", "PHRP", "PWRP", "Pamr", "Pmrs", "Paml", "Pmls", "Pace", "Pamc",
                      "Pdfn"}          # Pdfn "Criado": Nao on non-players Comotto (2026-12-07), Costanzi 703901 (12-08)
 PNPH_ID = "1349415016"
+PWES_ID = str(int.from_bytes(b"Pwes", "big"))   # weight
 PCTI_ID = "1348695145"
 PTAJ_ID = prop_id("Ptaj")
 CLEAR_INSTEAD = {PNPH_ID, prop_id("Phgc"), prop_id("Phgn")}
@@ -2142,8 +2148,42 @@ def fm0708_fill(country, data, stats):
             v["moves"] = g["moves"]
             stats["FM07-08: moves (persons)"] += 1
             used = True
+        for f, x in (g.get("body") or {}).items():       # height / weight: FM07-08 over FM13 (user 2026-12-20:
+            if x and v.get(f) != x:                       # 2007/08 is closer to 2003/04 than FM13's 2012)
+                stats[f"FM07-08: {f} ({'over FM13' if v.get(f) else 'FM13 has none'})"] += 1
+                v[f] = x
+                v.setdefault("_body07", []).append(f)
+                used = True
         stats["FM07-08: persons"] += used
     return merged
+
+
+def fm0708_body_review(country, used, stats):
+    """FM07-08 pairs matched by name + birth date whose height / weight the build writes (user 2026-12-20: list
+    only what reaches the XML) - a section appended to fm0708_reader's review list; REJECTED marks there are
+    read back by the reader like its own rows (the pair then stays listed as REJECTED by the reader)."""
+    md = DB.out(f"{country}_fm0708_matches.md")
+    if not os.path.exists(md):
+        return
+    head = "## Height / weight written from FM07-08 (name + birth date pairs)"
+    text = open(md, encoding="utf-8").read().split("\n" + head)[0].rstrip("\n")
+    listed = {c[1].strip() for c in (l.split("|") for l in text.splitlines()) if len(c) > 2}
+    f07 = json.load(open(DB.src(f"{country}_fm0708.json"), encoding="utf-8"))
+    from retro2003 import fm13_db_reader as X
+    fp = {str(u // MULT) if u % MULT == 0 else str(u): d for u, d in X.file_persons(country).items()}
+    rows = []
+    for k, vals in used.items():
+        g = f07.get(k) or {}
+        if g.get("match", "id") == "id" or k in listed:
+            continue
+        f, s, c, dob = fp.get(k, (None, None, None, None))
+        what = ", ".join(f"{'height' if p == 'Phes' else 'weight'} {x}" for p, x in sorted(vals.items()))
+        rows.append(f"| {k} | {' '.join(x for x in (f, s or c) if x)} | {g.get('fm0708_uid')} | {dob} | | {what} |")
+    stats["FM07-08 review: height / weight pairs listed"] = len(rows)
+    if rows:
+        text += "\n\n" + head + "\n\n| File key | Name | FM07-08 uid | Birth date | Review | Value written |\n" \
+                "|---|---|---|---|---|---|\n" + "\n".join(sorted(rows, key=lambda r: r.split("|")[2])) + "\n"
+    open(md, "w", encoding="utf-8").write(text + "\n")
 
 
 def fm13_records(country, out, stats):
@@ -2166,6 +2206,15 @@ def fm13_records(country, out, stats):
     # birth date as the file has it before this pass (the reader matches against the built file, so its
     # own "day differs" flag is empty once a build has applied FM13's dates)
     dob_now, ptyp_last = {}, {}
+    # height / weight (user 2026-12-20): FM07-08's (else FM13's) only for persons the file creates and writes
+    # no value for - FM19 / FM23 / FM24 values are never replaced
+    created, has_body, body07 = set(), set(), {}
+    for r in out:
+        m = key.search(r[:400])
+        if m and m.group(2) in (prop_id("Phes"), prop_id("Pwes")):
+            has_body.add((int(m.group(1)), fourcc(m.group(2))))
+        elif f'<unsigned id="property" value="{ADDR_ID}"' in r:
+            created.add(int(re.findall(r'id="db_unique_id" value="(\d+)"', r)[-1]))
     for r in out:
         if f'"property" value="{prop_id("Ptyp")}"' in r[:400]:
             m = re.search(r'<large id="db_unique_id" value="(\d+)"', r)
@@ -2205,6 +2254,13 @@ def fm13_records(country, out, stats):
             y, mo, d = map(int, v["dob"].split("-"))
             if dob_now[u] != (y + FM13_SHIFT, mo, d):
                 vals["Pdob"] = ["date", y + FM13_SHIFT, mo, d]
+        if u in created:
+            for f in ("Phes", "Pwes"):
+                if v.get(f) and (u, f) not in has_body:
+                    vals[f] = v[f]
+                    stats[f"FM07-08 / FM13: {f} filled (created persons)"] += 1
+                    if f in v.get("_body07", ()):
+                        body07.setdefault(k, {})[f] = v[f]
         if vals:
             new[u] = vals
     names = {f for vals in new.values() for f in vals}
@@ -2238,6 +2294,7 @@ def fm13_records(country, out, stats):
             stats["FM13: values written"] += 1
         stats["FM13: persons"] += 1
     stats["FM13: birth days fixed"] = sum("Pdob" in v for v in new.values())
+    fm0708_body_review(country, body07, stats)
     kept += fm13_club_relations(country, data, kept, stats)
     return kept
 
@@ -2425,6 +2482,46 @@ def absent_club_persons(out):
             t = re.search(r'<integer id="(?:DBID|Ttea)" value="(\d+)"', nv)
             last[int(m.group(1))] = int(t.group(1)) if t and '<null id="new_value"/>' not in r else None
     return {u: c for u, c in last.items() if c and c not in fm24 and c not in created}
+
+
+def existing_created_clears(out, stats):
+    """Persons the port creates (ADDR) under a base id FM24 already holds (retired in FM23's base, alive in
+    FM24's: the Empty Database deletes them - empty_db_deleted.json; Italy 277, Obafemi Martins 831776). The
+    creation does nothing: FM24's player history (to 2020), non-player history and achievements stay under the
+    port's rows (user 2026-12-20). Their three lists are cleared right after the ADDR, as for the other persons
+    FM24 holds; the port's own clears / row deletes of those lists are dropped (the clear already emptied them)."""
+    gone = {int(x) for x in json.load(open(DB.src("empty_db_deleted.json")))}
+    lists = (PLHS_ID, PNPH_ID, PACL_ID)
+    who = set()
+    for r in out:
+        if f'value="{ADDR_ID}"' in r[:400]:
+            u = int(UID_RE.findall(r)[-1])
+            if u % MULT == 0 and u // MULT in gone:
+                who.add(u)
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    # the clears go right after the person's type (Ptyp), which must stay his first change (person_check: the
+    # merge drops a person the Empty Database deletes whose first change is not his type); after the ADDR when
+    # he has no type record
+    has_type = set()
+    for r in out:
+        m = key.search(r[:400])
+        if m and m.group(2) == PTYP_ID:
+            has_type.add(int(m.group(1)))
+    res, done = [], set()
+    for r in out:
+        m = key.search(r[:400])
+        if m and int(m.group(1)) in who and m.group(2) in lists and re.search(r'lsop" value="[23]"', r):
+            stats["port-created persons FM24 holds: port clears / deletes dropped"] += 1
+            continue
+        res.append(r)
+        is_addr = f'value="{ADDR_ID}"' in r[:400]
+        u = int(UID_RE.findall(r)[-1]) if is_addr else (int(m.group(1)) if m else None)
+        if u in who and u not in done and ((m and m.group(2) == PTYP_ID) or (is_addr and u not in has_type)):
+            done.add(u)
+            res.extend(clear_record(u, p) for p in lists)
+            stats["port-created persons FM24 holds: lists cleared"] += 1
+    return res
 
 
 def free_absent_club_persons(out, stats):
@@ -2732,6 +2829,9 @@ def main():
     # few sets edit rows the clear removes); then their rows before the retro season are written back from the
     # FM19 save when a block is found (fm19_history_block): the block minus the rows the port deletes.
     hb = json.load(open(DB.src("fm19_history_blocks.json"), encoding="utf-8"))
+    p13 = DB.src(f"{country}_fm13.json")
+    fm13_hist = {k: v["history"] for k, v in json.load(open(p13, encoding="utf-8")).items()
+                 if v.get("history")} if os.path.exists(p13) else {}
     no_history = {}                   # person id → why no FM19 block (part 2: the FM23 save's pl_hist)
     # part 2 (2026-12-10): blocks of the FM23 day-one save for persons without an FM19 block (fm23_history.py,
     # which reads the no_history list written below - run it after a first fm24_layer run)
@@ -2747,9 +2847,16 @@ def main():
         if j is None:
             stats[f"history clear: no FM19 block ({how})"] += 1
             no_history[u // MULT] = how
-            if str(u // MULT) not in fm23:
-                continue
-            block, how = fm23[str(u // MULT)]["rows"], "FM23 save"
+            if str(u // MULT) in fm23:
+                block, how = fm23[str(u // MULT)]["rows"], "FM23 save"
+            else:
+                # neither save holds his career (retired in FM19 / FM23's base: Helveg, Kily Gonzalez, Okan -
+                # user 2026-12-20): FM13's player history (fm13_db_reader.player_history), FM ids, real years
+                v13 = fm13_hist.get(str(u)) or fm13_hist.get(str(u // MULT))
+                if not v13:
+                    stats["history clear: no FM19 / FM23 / FM13 rows"] += 1
+                    continue
+                block, how = v13, "FM13"
         elif how == "same id" and str(u // MULT) in fm19_check:
             block, how = fm19_check[str(u // MULT)]["rows"], "FM23 save, FM19 block contradicted"
         else:
@@ -2926,6 +3033,7 @@ def main():
     out = positions_complete(out, stats)
     out = favourite_club_duplicates(country, out, stats)
     out += days_in_nation_clears(out, stats)
+    out = existing_created_clears(out, stats)
     out = free_absent_club_persons(out, stats)
     out = manual_edits(country, out, stats)            # last: the user's editor values win
     person_check(country, out)

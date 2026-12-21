@@ -19,6 +19,7 @@ Layout (found 2026-12-15 on Totti / Pirlo / Del Piero, field order by correlatio
   1 GK, 2 sweeper (no FM24 position, not taken; 2026-12-16: Bonucci 19, Nesta 14 - read as GK before), 3 DL, 4 DC, 5 DR, 6 DM, 7 ML, 8 MC, 9 MR, 10 AML, 11 AMC, 12 AMR, 13 ST, 14 WBL, 15 WBR;
   40 left foot, 41 right foot; hidden: 57 dirtiness, 60 consistency, 63 important matches,
   64 injury proneness, 65 versatility.
+Player history (pl_hist_*.dat, raw): see player_history. Height / weight: see heights_weights.
 Match to the file's persons: surname (accent-free) + real birth date (file dates = real + 20 years), else
 first name + surname + birth year when one candidate, else the loose rules of loose_match (another year,
 surname spelling, first-name variant; 2026-12-16) → review list output/2003/fm24/<country>_fm13_loose_matches.md;
@@ -238,6 +239,30 @@ def persons(db):
             v["feet"] = {k: r[j] for j, k in FEET.items()}
             v["hidden"] = {k: r[j] for j, k in HIDDEN.items()}
         out.setdefault(pid, v)
+    hw = heights_weights(pb)
+    for v in out.values():
+        h, w = hw.get(v.get("index"), (0, 0))
+        if 140 <= h <= 220:
+            v["Phes"] = h
+        if 40 <= w <= 130:
+            v["Pwes"] = w
+    return out
+
+
+def heights_weights(pb):
+    """{person-table index: (height cm, weight kg)} of FM13 players. Player block in people_db.dat:
+    [u32 person index][02][u16 x5 reputations / ability][u32]...[+28 10 27 00 00 10 27 ..]
+    [+38 flag][+39 u16 weight][+41 u16 height]; 0 = not set. Found 2026-12-20 on the user's FM13 editor
+    values (Totti 180 / 82, Buffon 190 / 80, Del Piero 173 / 73); 255 of 410 Italy heights = FM19's, most of
+    the rest 1-2 cm off. Non-players of 2012/13 (Brunner, Jancker, Longo) have a [index][01] block: none."""
+    out = {}
+    for m in re.finditer(rb"\x10\x27\x00\x00\x10\x27", pb):
+        k = m.start() - 28
+        if k < 0 or pb[k + 4] != 2:
+            continue
+        i = struct.unpack_from("<I", pb, k)[0]
+        w, h = struct.unpack_from("<HH", pb, k + 39)
+        out.setdefault(i, (h, w))
     return out
 
 
@@ -298,6 +323,29 @@ def achievements(db):
         if "date" in row:
             r["date"] = row["date"]
         out[struct.unpack_from("<I", m.group(1))[0]].append(r)
+    return out
+
+
+def player_history(db):
+    """{FM13 person id: [{year, Ttea, competition, apps, goals, flag}]} from pl_hist_*.dat (stored raw, no zlib;
+    2026-12-20). pl_hist_index: [u32 n] at +9, then n x [u32 person id][u32 slot]; pl_hist_id: from +9 one
+    [u32 first row][u32 last row] per slot (byte offsets into dt, rows contiguous); pl_hist_dt: from +9 rows
+    of 30 bytes [u16 season start year][u8 flag: 1 loan, 2 youth][u8 apps][u8 goals][i32 fee, -1 none]
+    [u32 team][u32 team][i32 competition][i32 competition][u8 order in the year][u32 next row, -1 last].
+    Team / competition are FM ids (Totti 12230: Roma 1100 / Serie A 32 every season, 2002: 24 apps 14 goals)."""
+    raw = lambda n: open(os.path.join(db, n), "rb").read()
+    ix, idf, dt = raw("pl_hist_index.dat"), raw("pl_hist_id.dat"), raw("pl_hist_dt.dat")
+    n = struct.unpack_from("<I", ix, 9)[0]
+    out = {}
+    for i in range(n):
+        pid, slot = struct.unpack_from("<II", ix, 13 + 8 * i)
+        a, z = struct.unpack_from("<II", idf, 9 + 8 * slot)
+        rows = []
+        for o in range(a, z + 1, 30):
+            y, flag, apps, goals, _fee, team, _t2, comp, _c2, _order, _nxt = struct.unpack_from(
+                "<HBBBiIIiiBI", dt, 9 + o)
+            rows.append({"year": y, "Ttea": team, "competition": comp, "apps": apps, "goals": goals, "flag": flag})
+        out[pid] = rows
     return out
 
 
@@ -480,7 +528,11 @@ def main():
     file_uid = {v["fm13_id"]: k for k, v in out.items()}
     clubs = club_ids(db)
     ach = achievements(db)
+    hist = player_history(db)
     for v in out.values():
+        if hist.get(v["fm13_id"]):
+            v["history"] = hist[v["fm13_id"]]
+            stat["with player history"] += 1
         rows = []
         for prop, level, perm, idx, reason in v.pop("relations_raw", []):
             if prop in ("Pfvp", "Pdsp"):
