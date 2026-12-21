@@ -2524,6 +2524,65 @@ def existing_created_clears(out, stats):
     return res
 
 
+def fm24_list_clears(country, out, stats):
+    """Lists the merge brings back from FM24 for the persons kept under an FM24 id (the Empty Database deletes them,
+    the merge re-creates them with FM24's list rows - a career up to 2023), cleared where the port does not clear
+    them; right after the person's type (Ptyp), else after his ADDR, else after his first record. An empty FM24
+    list gives a 'Lista limpa' failure at import (noise).
+    - retirements (PErt, editor 'Reformas': type, date): FM24's rows are real dates before the game start, so the
+      game retires them - Obafemi Martins (player retirement 30/6/2023) missing in game; Inzaghi / Legrottaglie
+      (FM24 coaches) players in 2003/04 (user 2026-12-21). Every such person.
+    - languages (PElg): Martins' Chinese / German / Russian / Spanish (user 2026-12-21, A). Every such person; the
+      port's / FM19's rows written after the clear stay.
+    - favourite / disliked clubs (Pfvc / Pdsc) of the persons absent from the FM24 save (retired in FM24, their
+      rows unknown to favourite_club_duplicates - Martins had Inter twice; user 2026-12-21, B)."""
+    gone = {int(x) for x in json.load(open(DB.src("empty_db_deleted.json")))}
+    idp = DB.src(f"{country}_fm24_identity.json")
+    in_save = set(json.load(open(idp, encoding="utf-8"))) if os.path.exists(idp) else None
+    lists_all = [prop_id("PErt"), prop_id("PElg")]
+    lists_absent = [prop_id("Pfvc"), prop_id("Pdsc")]
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    persons, cleared, has_type, created = set(), set(), set(), set()
+    for r in out:
+        if f'value="{ADDR_ID}"' in r[:400]:
+            created.add(int(UID_RE.findall(r)[-1]))
+            continue
+        m = key.search(r[:400])
+        if not m:
+            continue
+        u = int(m.group(1))
+        if u % MULT == 0 and u // MULT in gone:
+            persons.add(u)
+            if re.search(r'lsop" value="3"', r):
+                cleared.add((u, m.group(2)))
+            if m.group(2) == PTYP_ID:
+                has_type.add(u)
+    todo = {}
+    for u in persons:
+        props = lists_all + (lists_absent if in_save is not None and str(u // MULT) not in in_save else [])
+        props = [p for p in props if (u, p) not in cleared]
+        if props:
+            todo[u] = props
+    res, done = [], set()
+    for r in out:
+        is_addr = f'value="{ADDR_ID}"' in r[:400]
+        m = None if is_addr else key.search(r[:400])
+        u = int(UID_RE.findall(r)[-1]) if is_addr else (int(m.group(1)) if m else None)
+        before = m is not None and u in todo and u not in done and u not in has_type and u not in created
+        if not before:
+            res.append(r)
+        if u in todo and u not in done and ((m and m.group(2) == PTYP_ID) or (is_addr and u not in has_type)
+                                            or before):
+            done.add(u)
+            for p in todo[u]:
+                res.append(clear_record(u, p))
+                stats[f"FM24 lists cleared ({fourcc(p)}): persons under an FM24 id"] += 1
+        if before:
+            res.append(r)          # no type / creation record: the clears go before his first record
+    return res
+
+
 def free_absent_club_persons(out, stats):
     """Persons at a club FM24 lacks become free agents (user 2026-12-16: Valenzana 6100166, 17 persons, nobody of
     high potential): their contract records (club, job, dates, wage, squad number...) and the relation rows naming
@@ -2790,6 +2849,37 @@ def main():
 
     # history
     plhs = prop_id("Plhs")
+    p13 = DB.src(f"{country}_fm13.json")
+    fm13_hist = {k: v["history"] for k, v in json.load(open(p13, encoding="utf-8")).items()
+                 if v.get("history")} if os.path.exists(p13) else {}
+
+    def fm13_rows(v13):
+        """FM13's rows before the retro season (its 2003 row holds the 2003/04 season's games: Handanovic 7 apps;
+        the FM19 blocks end in 2002)."""
+        return [r for r in v13 if r["year"] < DB.SEASON_END_YEAR - 1]
+
+    def checked_block(u, block, how):
+        """An FM19 / FM23 block (aligned by anchors, no pointer from the person) checked against FM13's player
+        history (pl_hist, the person's own id): when fewer than half of its (season, club) rows before the retro
+        season match FM13's in the seasons both have, it is another person's career - Cannavaro had Crespo's
+        (River, Parma, Lazio, Inter; user 2026-12-21) - and FM13's rows are written instead."""
+        v13 = fm13_hist.get(str(u)) or fm13_hist.get(str(u // MULT))
+        if not v13 or not block:
+            return block, how
+        ref = {(r["year"], r["Ttea"]) for r in v13 if r["year"] < DB.SEASON_END_YEAR - 1}
+        best = 0
+        for shift in (0, 1, -1):          # FM13 often one season later than FM19 (Handanovic's Domzale 2002 / 2003)
+            sref = {(y - shift, t) for y, t in ref}
+            years = {y for y, _ in sref}
+            mine = {(r["year"], r["Ttea"]) for r in block if r["year"] in years}
+            if mine:
+                best = max(best, len(mine & sref) / len(mine))
+            else:
+                best = max(best, 1)
+        if best < 0.5:
+            stats["history: block contradicted by FM13, FM13 rows written"] += 1
+            return fm13_rows(v13), "FM13 (block contradicted)"
+        return block, how
     layer_cleared = set()             # FM23-base persons whose history the layer clears and rebuilds
     # FM19 blocks the FM23 save contradicts, the port facts supporting the FM23 block (fm23_history.py; Nesta
     # had Chamot's career - a shifted FM19 alignment): the FM23 rows replace them
@@ -2809,6 +2899,7 @@ def main():
         elif int(u23) % MULT == 0 and str(int(u23) // MULT) in fm19_check:
             hist = fm19_check[str(int(u23) // MULT)]["rows"]
             stats["history: FM19 block replaced by the FM23 block (check)"] += 1
+        hist, _ = checked_block(int(u23), hist, "") if not c.get("xml_history") else (hist, "")
         rows = history_rows(hist, DB.SEASON_END_YEAR)
         if not rows:
             continue
@@ -2829,9 +2920,6 @@ def main():
     # few sets edit rows the clear removes); then their rows before the retro season are written back from the
     # FM19 save when a block is found (fm19_history_block): the block minus the rows the port deletes.
     hb = json.load(open(DB.src("fm19_history_blocks.json"), encoding="utf-8"))
-    p13 = DB.src(f"{country}_fm13.json")
-    fm13_hist = {k: v["history"] for k, v in json.load(open(p13, encoding="utf-8")).items()
-                 if v.get("history")} if os.path.exists(p13) else {}
     no_history = {}                   # person id → why no FM19 block (part 2: the FM23 save's pl_hist)
     # part 2 (2026-12-10): blocks of the FM23 day-one save for persons without an FM19 block (fm23_history.py,
     # which reads the no_history list written below - run it after a first fm24_layer run)
@@ -2856,11 +2944,13 @@ def main():
                 if not v13:
                     stats["history clear: no FM19 / FM23 / FM13 rows"] += 1
                     continue
-                block, how = v13, "FM13"
+                block, how = fm13_rows(v13), "FM13"
         elif how == "same id" and str(u // MULT) in fm19_check:
             block, how = fm19_check[str(u // MULT)]["rows"], "FM23 save, FM19 block contradicted"
         else:
             block = hb["blocks"][j]
+        if how != "FM13":
+            block, how = checked_block(u, block, how)
         kept = [r for r in block if (r["year"], r["Ttea"]) not in port_plhs_del[u]]
         rows = history_rows(kept, DB.SEASON_END_YEAR)
         if not rows:
@@ -3034,6 +3124,7 @@ def main():
     out = favourite_club_duplicates(country, out, stats)
     out += days_in_nation_clears(out, stats)
     out = existing_created_clears(out, stats)
+    out = fm24_list_clears(country, out, stats)
     out = free_absent_club_persons(out, stats)
     out = manual_edits(country, out, stats)            # last: the user's editor values win
     person_check(country, out)
