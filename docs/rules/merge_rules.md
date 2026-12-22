@@ -76,14 +76,80 @@ Positions (user 2026-12-18): a player the file gives positions gets all 14; a po
 
 2026-12-18 (user): injury proneness from FM07-08 over FM13 (the other hidden attributes stay FM13's); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.
 
-## Rule of thirds — the user's manual practices (documentation only, not automated; user 2026-12-20)
-Recorded from the user's notes on the manual calibration rounds in the FM24 editor (Roma, Milan, Juventus,
-Inter). The code does not apply them; the user's edits are captured in `reference/2003/manual_edits/` and
-applied last.
-- **1 point above is kept:** when, after the rule of thirds, an attribute of the original database is 1 point
-  above the later FM's, it stays (no -1 freedom adjustment) - if the CA allows it; with a tight CA the -1
-  reductions are applied.
-- **Age-declining attributes take the higher value:** physical (natural fitness, stamina, pace, acceleration,
-  agility), mental (determination, bravery, aggression, work rate, flair, off the ball) and, among the technical
-  ones, dribbling only: apply the rule of thirds (and the +1 freedom); if the value is still below the other FM's,
-  write the higher value.
+## Rule of thirds v3 — the user's manual calibration (documentation only, not automated; user 2026-12-22)
+Used by the user in the manual calibration rounds in the FM24 editor (Roma, Milan, Juventus, Inter so far). The code
+does not apply it; the user's edits are captured in `reference/2003/manual_edits/` and applied last. Replaces the
+two practices of 2026-12-20 and the user's v2 document. "Original" = the 2003/04 value, "reference" = the anchor FM's.
+
+**1. Reference FM (anchor)**
+
+| Attributes | Born up to 1983 | Born 1984 or later |
+|---|---|---|
+| General (all others) | FM13 | FM13 |
+| Higher-value list (below) | FM07-08 | FM13 |
+
+Real birth years. Born up to 1983 = 29 or older in 2012, when the physical decline starts. Player or attributes missing
+in the indicated FM (e.g. retired by 2012: Maldini, Montella) → the other FM.
+
+**Higher-value list:** physical - all eight (acceleration, pace, agility, stamina, strength, jumping, balance, natural
+fitness); mental - work rate, off the ball, bravery, aggression, determination, leadership, flair; technical -
+dribbling only (tackling left out: it falls only at the end of the career).
+
+**2. Steps per attribute**
+1. Original without a value (0) → the reference.
+2. Higher-value list, original below the reference → the reference, at any age.
+3. Flair above the reference: born 1979 or later → the reference; born up to 1978 → steps 4-6, like dribbling.
+4. Thirds: move the original towards the reference by difference / 3 rounded UP; a difference of 1 is not adjusted
+   (2-3 → 1, 4-6 → 2, 7-9 → 3, 10-12 → 4, 13-15 → 5, 16-18 → 6, 19 → 7).
+5. ±1: move 1 more point towards the reference, unless the value is already within 1 point of it (so 1 point
+   above stays, whatever the CA).
+6. Cap: only if the value is still 4 or more points away → exactly 3 points from the reference.
+
+Steps 4-6 in short, above or below: original difference 1-4 → ends 1 away; 5 → 2 away; 6 or more → 3 away.
+Examples: 6 with reference 15 → 9 → 10 → 12; 20 with reference 12 → 17 → 16 → 15.
+
+**3. CA:** no manual compensation; the game shifts the CA-weighted attributes to fit the CA when a save starts.
+
+**Known limit:** those born up to 1978 were already 29 or older in 2007, so FM07-08 may show some decline too.
+
+**Dropped from v2:** the 23-27 anchor window with its tie-break and long-peak cases, the separate volatile list, CA compensation,
+the criteria and 3-attribute limit of the ±1 margin, the floor of 17 for identity attributes.
+
+## CA / PA of young players — the user's rule (documentation only, not automated; user 2026-12-22)
+Goal: keep high-PA youngsters from starting with very low attributes, developing out of character and never getting
+near the player they became. Scope: ages 14 to 18 (14 = the game's minimum). Applied AFTER the rule of thirds.
+
+Reference CA = PA - the age's gap:
+
+| Age | 14 | 15 | 16 | 17 | 18 |
+|---|---|---|---|---|---|
+| Gap | 100 | 80 | 60 | 50 | 40 |
+
+- Fixed PA: safe CA = maximum CA = PA - gap (18 years old, PA 145 → 105).
+- Negative PA (the game draws the PA in a range): safe CA = lowest draw - gap, maximum CA = highest draw - gap.
+
+Safe / maximum CA by negative PA (ranges given by the user 2026-12-22; "-" = the formula gives 0 or less):
+
+| PA | Draw | 14 | 15 | 16 | 17 | 18 |
+|---|---|---|---|---|---|---|
+| -10 | 170-200 | 70 / 100 | 90 / 120 | 110 / 140 | 120 / 150 | 130 / 160 |
+| -95 | 160-190 | 60 / 90 | 80 / 110 | 100 / 130 | 110 / 140 | 120 / 150 |
+| -9 | 150-180 | 50 / 80 | 70 / 100 | 90 / 120 | 100 / 130 | 110 / 140 |
+| -85 | 140-170 | 40 / 70 | 60 / 90 | 80 / 110 | 90 / 120 | 100 / 130 |
+| -8 | 130-160 | 30 / 60 | 50 / 80 | 70 / 100 | 80 / 110 | 90 / 120 |
+| -75 | 120-150 | 20 / 50 | 40 / 70 | 60 / 90 | 70 / 100 | 80 / 110 |
+| -7 | 110-140 | 10 / 40 | 30 / 60 | 50 / 80 | 60 / 90 | 70 / 100 |
+| -65 | 100-130 | - / 30 | 20 / 50 | 40 / 70 | 50 / 80 | 60 / 90 |
+| -6 | 90-120 | - / 20 | 10 / 40 | 30 / 60 | 40 / 70 | 50 / 80 |
+| -55 | 80-110 | - / 10 | - / 30 | 20 / 50 | 30 / 60 | 40 / 70 |
+| -5 | 70-100 | - / - | - / 20 | 10 / 40 | 20 / 50 | 30 / 60 |
+| -45 | 60-90 | - / - | - / 10 | - / 30 | 10 / 40 | 20 / 50 |
+| -4 | 50-80 | - / - | - / - | - / 20 | - / 30 | 10 / 40 |
+
+- The adjustment is always upwards: CA below the safe value → raise it to the safe value; at or above it → not reduced.
+- Middle of the range (option for the big prospects the user most wants to preserve, negative PA only): safe CA + 15 = the
+  average draw - gap (-9 at 18 → 125). It then takes the place of the safe value in the adjustment, still only
+  upwards. The other players use the safe value. Reason: the safe value keeps the gap only in the worst draw.
+- Formula at 0 or less (low PA at a low age, e.g. PA 100 at 14) → the CA stays as it is.
+- The game corrects the attributes to fit the CA. When attributes are edited, technical and mental first, not physical.
+- Answer format when the user asks for a CA: only the safe CA, the maximum CA and the adjustment (current → new).
