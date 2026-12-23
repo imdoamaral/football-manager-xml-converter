@@ -1,0 +1,480 @@
+<record>
+	<list id="verf"/>
+	<list id="db_changes">
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="287762808899"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="7335804143276"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="7456063227592"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="7245609830039"/>
+					</record>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="101687596"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="5589564929596334"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="7456063227592"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="7237019895445"/>
+					</record>
+					<null id="pla3"/>
+					<null id="plwn"/>
+					<record id="host">
+						<large id="stad" value="32008733407164358"/>
+					</record>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="6" month="5" year="2023" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="172774658"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="292057776196"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="7361573947058"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="7610682050284"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="7374458848949"/>
+					</record>
+					<record id="plwn">
+						<large id="Ttea" value="7249904797336"/>
+					</record>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="157561291"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="8590144377382654668"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="7417408521919"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="3479310057626730"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="7460358194889"/>
+					</record>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="717535707"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="8590144360202785480"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="28803571112105138"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="7417408521919"/>
+					</record>
+					<null id="pla3"/>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="762359269"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="8590144385972589262"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="28803571112105138"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="18091291313194479"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="7258494731930"/>
+					</record>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="799990313"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="8590363674117872191"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="288023792586802205"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="468172910209485"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="7503307867859"/>
+					</record>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="396537237"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="5589569224563631"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="7335804143276"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="7456063227592"/>
+					</record>
+					<null id="pla3"/>
+					<null id="plwn"/>
+					<record id="host">
+						<large id="stad" value="586726892508576"/>
+					</record>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="15" month="1" year="2023" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="488402574"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="8590363678412839488"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="28803635536614593"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="18091072269862332"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="288217976648234169"/>
+					</record>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="325649951"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="8590363682707806785"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="3500119174180695"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="3498946648108614"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="7627861919472"/>
+					</record>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="898132603"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="8590363687002774082"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="3498637410463230"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="7520487737047"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="287938133759030837"/>
+					</record>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="800588175"/>
+		</record>
+		<record>
+			<integer id="database_table_type" value="25"/>
+			<large id="db_unique_id" value="8590363691297741379"/>
+			<unsigned id="property" value="1667789684"/>
+			<record id="new_value">
+				<integer id="lsop" value="2"/>
+				<record id="olvl">
+					<integer id="year" value="2023"/>
+					<record id="pla1">
+						<large id="Ttea" value="468267399490019"/>
+					</record>
+					<record id="pla2">
+						<large id="Ttea" value="7155415516802"/>
+					</record>
+					<record id="pla3">
+						<large id="Ttea" value="3497606618311950"/>
+					</record>
+					<null id="plwn"/>
+					<null id="host"/>
+					<null id="stgn"/>
+					<integer id="yror" value="0"/>
+					<null id="hst1"/>
+					<null id="hst2"/>
+					<null id="hst3"/>
+					<boolean id="hjtw" value="false"/>
+					<date id="dtdc" day="1" month="1" year="1900" time="0"/>
+					<integer id="chsy" value="2022"/>
+					<integer id="chey" value="2023"/>
+					<integer id="chtf" value="4"/>
+					<boolean id="cnod" value="false"/>
+					<boolean id="cdnt" value="false"/>
+					<boolean id="sing" value="false"/>
+					<boolean id="acro" value="true"/>
+					<boolean id="cdnf" value="false"/>
+				</record>
+			</record>
+			<integer id="version" value="3569"/>
+			<integer id="db_random_id" value="826289650"/>
+		</record>
+	</list>
+	<integer id="EDvb" value="1"/>
+	<string id="EDfb" value=""/>
+	<integer id="version" value="3569"/>
+	<integer id="rule_group_version" value="1536"/>
+	<boolean id="beta" value="false"/>
+	<string id="orvs" value="2430"/>
+	<string id="svvs" value="2430"/>
+</record>
