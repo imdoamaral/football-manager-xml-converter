@@ -26,6 +26,8 @@ Usage: python -m retro2003.fm24_identity "<FM24 save.fm>" <country>
            {person id: {Pfna, Psna, Pcna, Pnti, Pcbi, PNRs: [{nation, ntin}], empty_db_deleted}}
 """
 
+import glob
+import itertools
 import json
 import os
 import re
@@ -124,6 +126,22 @@ def fm23_names(country):
     print(f"{country}: FM23 save person records {len(recs):,}; names of {len(out)} of {len(base)} base persons → {path}")
 
 
+def other_city_pairs(path, b, recs, tables, rx):
+    """(city index, city id) pairs from the birth cities another country file sets on its base persons."""
+    pairs = []
+    for rec in H.records(path):
+        m = rx.search(rec, 0, 400)
+        if not m or m.group(2) != PCBI or int(m.group(1)) not in recs:
+            continue
+        v = re.search(r'id="city" value="(\d+)"', rec)
+        s, e = recs[int(m.group(1))]
+        x = identity(b[s:e], *tables) if v else None
+        if x:
+            c = int(v.group(1))
+            pairs.append((struct.unpack_from("<I", b, s + x[0] + 25)[0], c // MULT if c > 2 ** 32 else c))
+    return pairs
+
+
 def main():
     if len(sys.argv) >= 3 and sys.argv[1] == "--fm23-names":
         return fm23_names(sys.argv[2].lower())
@@ -148,7 +166,10 @@ def main():
     # the person walk from one anchor can stop at an odd record: several anchors, the longest walk wins
     # (from Montella 12533: 389,641 records)
     recs = {}
-    for anchor in [u for u in sorted(base) if b.find(struct.pack("<Q", u)) >= 0][::max(1, len(base) // 6)][:6]:
+    ordered = sorted(base)                    # evenly spaced candidates first; stop at six found (each find reads the save)
+    step = max(1, len(ordered) // 40)
+    spread = [u for k in range(step) for u in ordered[k::step]]
+    for anchor in itertools.islice((u for u in spread if b.find(struct.pack("<Q", u)) >= 0), 6):
         w = R.walk_person_records(b, anchor)
         if len(w) > len(recs):
             recs = w
@@ -166,6 +187,11 @@ def main():
             city_pairs.append((struct.unpack_from("<I", b, s + p + 25)[0], c))
     nations = R.walk_index_table(b, b.find(struct.pack("<III", 150, 776, 776)))
     cities = R.table_from_pairs(b, city_pairs)
+    for path in sorted(glob.glob(DB.src("*.xml"))):
+        # this file's pairs do not find it (Spain: the port changed 8 of its 9 cities): the table is the save's,
+        # so another country file's pairs do
+        if not cities and os.path.basename(path) != f"{country}.xml":
+            cities = R.table_from_pairs(b, other_city_pairs(path, b, recs, (F, SU, C), rx))
     print(f"nation table {len(nations)} (150 → {nations.get(150)}), city table {len(cities)}")
     out, stat = {}, Counter()
     for u, (s, (p, f, sn, c)) in sorted(found.items()):

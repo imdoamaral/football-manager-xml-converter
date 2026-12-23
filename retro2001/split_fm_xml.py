@@ -107,6 +107,11 @@ COMP_NATION = {
     2000048840: "spain", # Second Division Pro
     2000048844: "spain", # Second Division Pro A
     2000048846: "spain", # Second Division Pro B
+    2000099903: "spain", # Segunda Federación Grupo I (FM24 editor, user 2026-12-22)
+    2000099904: "spain", # Segunda Federación Grupo II (FM24 editor, user 2026-12-22)
+    2000099905: "spain", # Segunda Federación Grupo III (FM24 editor, user 2026-12-22)
+    2000099906: "spain", # Segunda Federación Grupo IV (FM24 editor, user 2026-12-22)
+    2000099907: "spain", # Segunda Federación Grupo V (FM24 editor, user 2026-12-22)
     # England (IDs confirmed in the editor)
     11: "england",        # Premier League
     12: "england",        # Sky Bet Championship
@@ -611,6 +616,16 @@ SAVE_CLUB_NATION = save_club_nations.load()
 if not SAVE_CLUB_NATION:
     print("  WARNING: output/fm21/save_club_nations.json missing (python -m retro2001.save_club_nations): persons at clubs "
           "of nations without a configured competition fall back to their nationality")
+# 2003/04: the club ids of the country's division lists too (Ttea = club id) - a club with no history row in a
+# configured competition gave its foreign players to their nationality, i.e. to no built file (Spain 2026-12-22:
+# Garaycochea, Cociancich, Arias, Toro Delgado)
+if DB.NAME == "2003":
+    import glob
+    import json
+    for path in glob.glob(DB.ref("rosters", "*.json")):
+        for clubs in (json.load(open(path, encoding="utf-8")).get("target") or {}).values():
+            for club in clubs:
+                ttea_nation.setdefault(str(club), os.path.basename(path)[:-5])
 by_club = by_save_club = 0
 for uid, ttea in uid_ttea.items():
     nat = ttea_nation.get(ttea)

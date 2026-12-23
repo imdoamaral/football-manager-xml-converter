@@ -14,7 +14,16 @@ records, legends / icons, captains, orphans, port duplicates merged, person chec
 FM13 overlay: personality, positions, feet, hidden attributes, birth days, staff attributes, preferred moves,
 club relations, achievements, future coaches (groups A / B / C / S; A needs FM13 staff CA / PA). FM07-08 overlay
 for the groups FM13 lacks (Maldini, Nedved, Panucci...). Height / weight of created persons without one: FM07-08, else
-FM13. Days in club / nation emptied. Last build 355,856 records (2026-12-20).
+FM13. Days in club / nation emptied. Last build 360,757 records (2026-12-22), with `--no-manual-edits` (user: the
+original database's values only): the 2,814 values captured from the editor are not applied; the 6 hand-checked
+weights and the FM13 / FM07-08 overlays are.
+
+**Spain (first build, 2026-12-22):** `output/2003/fm24/spain_fm24_final.xml`, 293,470 records, PERSON / CLUB CHECK 0,
+division sizes 20 / 22 / 20x2 / 18x5. Not imported yet. Order for a new country: split → fm19_match →
+fm19_lost_fields, fm24_identity (save and `--fm23-names`), fm24_club_history, fm24_club_records → fm23_save_reader →
+fm24_layer → fm23_history, fm13_db_reader → fm0708_reader, fm24_save_relations → fm24_layer; when the orphans or
+matches changed, fm13_db_reader → fm0708_reader / fm24_save_relations → fm24_layer once more (the FM13 pass reads
+the built file: PERSON CHECK is not 0 while it is stale).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
@@ -42,7 +51,14 @@ reference/2003/manual_edits/italy.csv and applied last (user 2026-12-18); 2026-1
 of 110 players.
 
 **Waiting for the user**
-- Re-import of the 2026-12-16 Italy file: any failed change other than the known language deletes.
+- Spain: every division down to Segunda Federacion checked in the editor (user 2026-12-22, equal to the file). Imported
+  by the user 2026-12-22: `spain_fm24_final.xml` (293,529 records). Competition history complete, nothing left to delete by hand.
+- Messi test (7458500, `ATTRIBUTES_FROM_SAVE`): his 40 unnamed attributes written from the FM23 save. These are FM23's
+  own 2022 values (the port does not edit them), not 2003 research. Checked by the user (2026-12-22): ok. Same for 22 more in Spain and 74 in Italy
+  (`output/2003/fm24/<country>_save_attributes.md`). Both files rebuilt 2026-12-22 (Spain 294,343 records, Italy
+  360,757), Spain imported by the user but for the last fix (Salgado / Casillas achievement without a year, log).
+- Italy re-imported 2026-12-22: 15 clubs (accepted) and 7 persons with failed changes, none serious (log). Next: merge
+  with the Empty Database and a new game.
 - Manual Roma edits (`anexos-claude/italy_fm24_final_roma_att.xml`, 693 values of 24 players): NOT in the file
   (csv deleted at the user's request, 2026-12-16; user: the FM07-08 overlay comes first). They became the default
   of the user's editor database, so the file now writes EVERY attribute of Roma's players (`attribute_reset`,
@@ -52,10 +68,8 @@ of 110 players.
   Its 98 pairs by surname + birth date (`output/2003/fm24/italy_fm0708_matches.md`) accepted by the user
   2026-12-16; a wrong one found later: mark it REJECTED there and rerun the reader.
 - Earlier checks still open:
-  - Totti: adaptability and empty positions 0.
-  - Future coaches of group A (Aloisi, Davids): player / non-player with staff attributes.
+  - Future coaches of group A: Aloisi (Totti, Pirlo and Davids ok, user 2026-12-22).
   - FM13 achievements, including 37 rows that differ from an FM19 row by one year.
-  - Pirlo: days in club / nation empty.
 - Item 4 (mass check of the merged save, `python -m retro2003.merged_check`) still open:
   - check person type, club / contract, squads and club lists;
   - confirm duplicates = 0.
@@ -64,8 +78,11 @@ of 110 players.
 
 | Item | Priority |
 |---|---|
+| Physical attributes: FM07-08 or FM13 for players already old in FM13 - undecided; the user looks for a method to raise FM13's (user 2026-12-22) | user |
+| Current rules on young / top players (Messi, Xavi, Iniesta): are they enough for their main attributes? (user 2026-12-22) | user |
+| Attributes the port never names keep FM24's value (mostly young players it did not edit: Pique, Busquets, Alba); Messi written as a test | to decide |
 | Legends / icons / club favourite persons: one rule for the three (FM24's Cfvp rows not decoded yet) | medium |
-| National team history (Tchl) from FM24's rows; Italy 2023 history | medium |
+| National team history (Tchl): 2004-2018 deletes written, check them in the next import; later tournaments; Italy 2023 history | medium |
 | Mancini's FM19 history errors and similar checks | low |
 | Vitiello rep / weight 0, retired numbers, disliked list (Cdsp), language / career-plan deletes (Igli Tare) | low |
 | Port typos in names FM13 has right (Abruzzesse, Cacciagla, Gentillini) | low |

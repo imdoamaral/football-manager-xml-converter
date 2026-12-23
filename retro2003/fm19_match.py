@@ -188,9 +188,11 @@ def loose_matches(fm19, out, stats):
     unused FM19 persons (see the module docstring). Adds to `out` and writes the review list."""
     import glob, os
     review = DB.out("fm19_loose_matches.md")
-    rejected, kept = set(), []
+    rejected, kept, shown = set(), [], {}
     if os.path.exists(review):
         for line in open(review, encoding="utf-8"):
+            if line.startswith("|") and line.count("|") >= 6:
+                shown[line.split("|")[1].strip()] = line.rstrip("\n")
             if "REJECTED (user)" in line and line.startswith("|") and line.count("|") >= 6:
                 cells = [c.strip() for c in line.split("|")]
                 rejected.add((cells[1], cells[3]))
@@ -212,6 +214,23 @@ def loose_matches(fm19, out, stats):
                 continue
             p = {"Pfna": f, "Psna": sur, "Pcna": c}
             side23[key(f, sur, c, dob.month, dob.day)].append((u, p, dob.year))
+    # a pair of the last run stays while its person is still in a built file: the build writes FM13's birth day,
+    # which can hide the day / month the pair was found by (Raul Garcia 2225657449266191893, 2026-12-22)
+    path = DB.src("fm19_fm23_match.json")
+    old = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+    built = {str(u) for l in side23.values() for u, _, _ in l}
+    for u, m in old.items():
+        k23 = str(int(u) // MULT if int(u) % MULT == 0 else u)
+        k19 = str(int(m["fm19"]) // MULT if int(m["fm19"]) % MULT == 0 else m["fm19"])
+        if (m["how"] == "name + day/month" and u in built and u not in out and int(m["fm19"]) not in used19
+                and (k23, k19) not in rejected):
+            out[u] = m
+            used19.add(int(m["fm19"]))
+            stats["name + day/month: kept from the last run"] += 1
+            if k23 in shown:
+                kept.append(shown[k23])
+    side19 = {k: [x for x in l if x not in used19] for k, l in side19.items()}
+    side23 = {k: [x for x in l if str(x[0]) not in out] for k, l in side23.items()}
     rows = []
     for k, l23 in side23.items():
         l19 = side19.get(k, [])

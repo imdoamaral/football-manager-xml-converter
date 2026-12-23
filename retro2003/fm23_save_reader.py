@@ -184,10 +184,14 @@ def main():
     for u, v in vals.items():
         if v.get("Pdob"):
             file_keys.add((I_norm(v.get("Psna") or v.get("Pcna") or ""), str(v["Pdob"])[:10]))
+    # base persons only: port-created persons are re-keyed in the save (new entity id, SAME high 32 bits of the
+    # uid), so creating them from it would duplicate the port's own record - in this file (Spain 2026-12-22:
+    # Campano under another surname, Luis Enrique = base 1123, seven whose identity does not decode, "born 1864")
+    # or in another country's (Garaycochea, Cociancich, Arias, Delgado: at Spanish clubs, owned by nationality)
     miss = []
     for u, (s, e) in recs.items():
         r = b[s:e]
-        if r[0] not in (2, 3) or u in vals:
+        if r[0] not in (2, 3) or u in vals or u % MULT:
             continue
         c = contract(r)
         t = c and tables["team"].get(c["team_index"])
