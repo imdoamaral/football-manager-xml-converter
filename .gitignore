@@ -1,6 +1,8 @@
 # FM database XML files — large files, generated from source
 # Source file: see README for instructions on obtaining The 2001 02 DB MASTER.xml
 *.xml
+# ...except the small editor exports the 2003 layer reads
+!reference/2003/comp_history/*.xml
 
 # Generated outputs (reproduced by running the scripts)
 output/
@@ -17,4 +19,3 @@ venv/
 
 # User attachments (MASTER copy, FM21 exports, editor samples) — local only
 anexos-claude/
-!reference/2003/comp_history/*.xml

@@ -7,7 +7,7 @@ Read this before generating or regenerating any country.
 
 Since 2026-12-05 (user): `python -m retro2001.check_country_ids <country>` checks the configured ids against the MASTER
 (Cdvi / Clhs / chst of the country's clubs) and the FM21 save (competition table, top-competition club lists),
-with names from `reference/comp_names.json` (sortitoutsi titles). The user confirms in the FM 2021 editor only
+with names from `reference/2001/comp_names.json` (sortitoutsi titles). The user confirms in the FM 2021 editor only
 what it flags: MISSING (used by the country's clubs, not configured), NOT IN SAVE (configured id absent from the
 save — the Serie C/A and Segunda B5 typos would have been caught), UNUSED (configured, referenced nowhere),
 NATION ID (shares the integer with a nation). INTERNATIONAL / OTHER COUNTRY lines are information. Every item
@@ -131,7 +131,7 @@ from the patch's Pnti records (learned extras e.g. FRA 769, GER 771, MAR 34, AUS
 | Virtus Entella | does not exist in FM21 |
 | Free agents (virtual team) | 1171 (`FREE_AGENT_TTEA`) — ignore in club lookups |
 
-Full Italian club lists per division: `reference/rosters/italy.json`.
+Full Italian club lists per division: `reference/2001/rosters/italy.json`.
 
 ---
 
@@ -158,7 +158,7 @@ Full Italian club lists per division: `reference/rosters/italy.json`.
 | Serie C/C | 43127174 |
 
 Serie C Group A = 43127172, B = 43127173, C = 43127174 (confirmed in the editors); Serie D groups 1400400–1400408
-(rosters in `reference/rosters/italy.json`). 2003/04 DB (FM23 editor, user 2026-12-08): 1400403 = Serie D Girone D;
+(rosters in `reference/2001/rosters/italy.json`). 2003/04 DB (FM23 editor, user 2026-12-08): 1400403 = Serie D Girone D;
 1301394 = UEFA Champions League, 1301397 = UEFA Super Cup.
 
 ## Competitions — France

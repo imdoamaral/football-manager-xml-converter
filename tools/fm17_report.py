@@ -5,8 +5,8 @@ What the FM17 overlay changes, person by person, for checking in the editors.
 Usage: python -m tools.fm17_report <country> [--club <club id>]
        python -m tools.fm17_report <country> --coaches   → <country>_fm17_coaches.md (staff attributes of the 2001
                                                     non-players, old → new) and <country>_future_coaches.md
-    reads  output/fm21/<country>_save_persons.json, output/fm21/<country>_fm17.json (fm17_save_reader.py)
-    writes output/fm24/<country>[_<club>]_fm17_changes.md
+    reads  output/2001/src/<country>_save_persons.json, output/2001/src/<country>_fm17.json (fm17_save_reader.py)
+    writes output/2001/fm24/<country>[_<club>]_fm17_changes.md
 Rules as applied by person_builder / convert_to_fm24.py: personality, positions, feet, preferred number REPLACE;
 preferred moves, relations, career plans, achievements ADDED; a relation target in both games takes the FM17 row;
 disliked club = own 2001 club removed.
@@ -79,7 +79,7 @@ def coaches(country, persons, f17, club_name, out_dir):
     open(path, "w", encoding="utf-8").write("\n".join(lines))
     print("written", path)
     from fmretro.person_builder import future_coach, current_job
-    f24_path = os.path.join(out_dir, "fm21", f"{country}_fm24_jobs.json")
+    f24_path = os.path.join(out_dir, "src", f"{country}_fm24_jobs.json")
     f24 = json.load(open(f24_path, encoding="utf-8")) if os.path.exists(f24_path) else {}
     rows = []
     for u, p in persons.items():
@@ -122,15 +122,15 @@ def coaches(country, persons, f17, club_name, out_dir):
 def main():
     country = sys.argv[1].lower()
     club = int(sys.argv[sys.argv.index("--club") + 1]) if "--club" in sys.argv else None
-    out_dir = os.path.join(BASE_DIR, "output")
-    persons = json.load(open(os.path.join(out_dir, "fm21", f"{country}_save_persons.json"), encoding="utf-8"))
-    f17 = json.load(open(os.path.join(out_dir, "fm21", f"{country}_fm17.json"), encoding="utf-8"))
+    out_dir = os.path.join(BASE_DIR, "output", "2001")
+    persons = json.load(open(os.path.join(out_dir, "src", f"{country}_save_persons.json"), encoding="utf-8"))
+    f17 = json.load(open(os.path.join(out_dir, "src", f"{country}_fm17.json"), encoding="utf-8"))
     names = {}
-    for path in glob.glob(os.path.join(out_dir, "fm21", "*_save_persons.json")):
+    for path in glob.glob(os.path.join(out_dir, "src", "*_save_persons.json")):
         for u, p in json.load(open(path, encoding="utf-8")).items():
             names.setdefault(int(u), " ".join(x for x in (p.get("Pfna"), p.get("Psna")) if x) or p.get("Pcna"))
     clubs = {}
-    for path in glob.glob(os.path.join(out_dir, "fm21", "*_save_club_names.json")):
+    for path in glob.glob(os.path.join(out_dir, "src", "*_save_club_names.json")):
         for c, v in json.load(open(path, encoding="utf-8")).items():
             clubs.setdefault(int(c), v[-1] if isinstance(v, list) else v)
 

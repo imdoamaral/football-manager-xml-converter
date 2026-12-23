@@ -6,8 +6,8 @@ the retro DB missed count too); the list shows the age on 01/07/2001. Born after
 age in 2001 → separate section, user decides.
 
 Usage: python -m tools.wonderkids_candidates ["<FM17 save .fm>" "<FM21 save .fm>"] [--min-pa 140]
-    caches  output/fm21/wonderkids_fm17_all.json, output/fm21/wonderkids_fm21_all.json (delete to re-read)
-    writes  output/fm24/wonderkids_candidates.md
+    caches  output/2001/src/wonderkids_fm17_all.json, output/2001/src/wonderkids_fm21_all.json (delete to re-read)
+    writes  output/2001/fm24/wonderkids_candidates.md
 
 Absent = no FM21 save person with the same real birth date (FM21 save = real + 19) and a name token in common,
 nor one with the same first name (4-letter prefix) and surname whose date differs in one part only (day, month
@@ -205,7 +205,7 @@ def retro_2003(fm17, fm21):
 
 
 def cached(name, fn, save):
-    path = os.path.join(BASE_DIR, "output", "fm21", f"wonderkids_{name}_all.json")
+    path = os.path.join(BASE_DIR, "output", "2001", "src", f"wonderkids_{name}_all.json")
     if os.path.exists(path):
         return json.load(open(path, encoding="utf-8"))
     print(f"reading the {name.upper()} save...")
@@ -233,7 +233,7 @@ def nation_labels(fm17):
         if q.get("dob") and q.get("s"):
             key[(q["s"], q["dob"])].append(pid)
     votes = collections.defaultdict(collections.Counter)
-    for path in glob.glob(os.path.join(BASE_DIR, "output", "fm21", "*_save_persons.json")):
+    for path in glob.glob(os.path.join(BASE_DIR, "output", "2001", "src", "*_save_persons.json")):
         for p in json.load(open(path, encoding="utf-8")).values():
             if isinstance(p.get("Pnti"), int) and p.get("Pdob") and p.get("Psna"):
                 ids = key.get((p["Psna"], real(p["Pdob"])), [])
@@ -266,7 +266,7 @@ def main():
     else:
         retro = {int(u): p for u, p in fm21.items()}
         retro_label = f"save FM21 *The 2001 02 DB v5* ({len(fm21):,} pessoas)"
-        out_path = os.path.join(BASE_DIR, "output", "fm24", "wonderkids_candidates.md")
+        out_path = os.path.join(BASE_DIR, "output", "2001", "fm24", "wonderkids_candidates.md")
 
     by_dob, by_name = collections.defaultdict(list), collections.defaultdict(list)
     for p in retro.values():

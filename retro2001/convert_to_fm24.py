@@ -19,8 +19,8 @@ and the Vincent Candela import test — see CLAUDE.md "Findings 2026-11-26"):
 Usage:
     python -m retro2001.convert_to_fm24 italy
     python -m retro2001.convert_to_fm24 italy --auto-deletes   # also delete FM24-only history/legend rows
-    Input:  output/fm21/<name>.xml
-    Output: output/fm24/<name>_fm24_final.xml
+    Input:  output/2001/src/<name>.xml
+    Output: output/2001/fm24/<name>_fm24_final.xml
 """
 
 import json
@@ -277,7 +277,7 @@ DROP_PROPS = {str(int.from_bytes(b"Phln", "big"))}
 # Nation transfer values (NTRv) / weekly wages (NWGv) by reputation band: FM21 database_table_type 9, FM24 10
 # (editor sample anexos-claude/italy_salario_transf.xml). Every mod set names its row by the FM21 value
 # (olvl value + repu); FM24 holds other values → all 25 Italian sets failed. The olvl value is replaced by the
-# FM24 value (reference/nation_tables/<country>.json, euro amounts from the editor), chained when the mod sets
+# FM24 value (reference/2001/nation_tables/<country>.json, euro amounts from the editor), chained when the mod sets
 # the same row twice (Italy repu 18: 20, then 20,000,000).
 NATION_TABLE_PROPS = {str(int.from_bytes(b"NTRv", "big")): "NTRv", str(int.from_bytes(b"NWGv", "big")): "NWGv"}
 NATION_TABLE_STATE = {}   # (nation uid, prop, repu) → current stored value
@@ -539,7 +539,7 @@ def division_reconciliation(path):
     The mod only writes Cdvi for clubs whose division differs from the FM21 base (2020/21);
     clubs it leaves alone stay where the FM24 base (2023/24) puts them, so FM24 divisions end
     up with too many/too few clubs ("Requer 20 equipas para a Serie B, foram encontradas 21").
-    reference/rosters/<country>.json (sortitoutsi club lists, FM21 and FM24) gives each club's
+    reference/2001/rosters/<country>.json (sortitoutsi club lists, FM21 and FM24) gives each club's
     division in both bases; every club NOT touched by the mod whose FM21 and FM24 divisions
     differ, and one of them is a tracked division, is set back to its FM21 division
     (null = no division, the mod's own pattern). odvl = its FM24 division."""
@@ -825,7 +825,7 @@ def addr_record(uid, dcty):
 # The FM24 editor merge never changes names / DOB / nationality of a person that already exists in
 # FM24, so the mod's aged persons must be new entities (docs/log/retro2001_findings.md). Each FM21-base
 # player/staff of the country (not deleted by the mod) is rebuilt from the FM21 save
-# (output/fm21/<country>_save_persons.json, fm21_save_reader.py) by person_builder.py, then gets the
+# (output/2001/src/<country>_save_persons.json, fm21_save_reader.py) by person_builder.py, then gets the
 # mod's records the save does not cover:
 #   - scalar records of properties the builder did not write (PPAR, Ppsq, ...); null values skipped;
 #   - list rows the mod builds (adds + column sets) whose target is missing from the save rows

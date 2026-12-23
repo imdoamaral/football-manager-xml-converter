@@ -17,7 +17,7 @@ Editor samples live in `anexos-claude/` (outside git).
 split_fm_xml.py never copied ADDR records (outer uid 4294967297 is not a target), so property records of
 mod-created persons arrived with no creation record and the editor dropped them. That explained the 18 missing Roma
 players (Balbo, Candela, Cassano, Zebina…) and the "missing coaching staff" (Capello, Sensi, Galbiati, Negrisolo).
-Fixed: split copies ADDR; Capello appears at Roma in FM24. (`docs/log/retro2001_staff_investigation_obsolete.md` documents the earlier,
+Fixed: split copies ADDR; Capello appears at Roma in FM24. (`docs/log/archive/retro2001_staff_investigation.md` documents the earlier,
 wrong "mod limitation" conclusion.)
 
 ## Date shift (+19 / +3 years)

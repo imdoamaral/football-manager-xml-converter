@@ -11,8 +11,8 @@ converts them like any other patch record.
 
 Usage (test file with a few persons):
     python -m fmretro.person_builder <country> --new-id-base N --uids uid1,uid2,...
-        reads  output/fm21/<country>_save_persons.json
-        writes output/fm21/<country>_rebuilt_test.xml  (FM21 format; convert with
+        reads  output/2001/src/<country>_save_persons.json
+        writes output/2001/src/<country>_rebuilt_test.xml  (FM21 format; convert with
                python -m retro2001.convert_to_fm24 <country>_rebuilt_test)
     New entity ids are N, N+1, ... with a random high word (like the mod's created persons).
     N must be a range confirmed free in the FM24 editor - never guessed.

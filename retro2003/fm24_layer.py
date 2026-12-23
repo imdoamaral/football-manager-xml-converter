@@ -2369,12 +2369,12 @@ def club_history_records(country, base, stats):
 
 def comp_history_records(country, stats):
     """Competition history (chst): deletes of the FM24 rows after the 2002/03 season, read from the FM24 save
-    (fm21_club_history.py of the 2001/02 project → output/fm21/<country>_save_comp_history.json: every FM24 row
+    (fm21_club_history.py of the 2001/02 project → output/2001/src/<country>_save_comp_history.json: every FM24 row
     from 2001/02 on; 2022/23 rebuilt from the league history where the top three are known). The port's own
     deletes are FM19 rows (chsy = chey = year, chtf 0) and miss FM24's (season start = year - 1, chtf 4):
     Juventus 2004/05, 2011/12, 2014/15, 2015/16 and Napoli 2022/23 survived the Italy import (2026-12-08).
     Returns (records, competition uids whose port deletes are replaced, rows left to the user)."""
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "output", "fm21",
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "output", "2001", "src",
                         f"{country}_save_comp_history.json")
     if not os.path.exists(path):
         return [], set(), []

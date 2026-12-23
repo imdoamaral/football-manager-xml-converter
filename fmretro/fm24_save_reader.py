@@ -4,8 +4,8 @@ Current job of the country's persons in an FM24 save (new game on the FM24 datab
 became a coach / director after 2016 (Pirlo, Sampdoria 2023) - the future-coach rule takes the most recent FM.
 
 Usage: python -m fmretro.fm24_save_reader "<FM24 save .fm>" <country>
-    reads  output/fm21/<country>_save_persons.json
-    writes output/fm21/<country>_fm24_jobs.json   {FM21 uid: {"fm24_type", "job", "team", "since"}}
+    reads  output/2001/src/<country>_save_persons.json
+    writes output/2001/src/<country>_fm24_jobs.json   {FM21 uid: {"fm24_type", "job", "team", "since"}}
 
 Format (2026-12-05): person records and trailers as the FM21 save ([index][u64 uid], fm21_save_reader);
 non-player records (type 1) have the same block of 3 x r[1] bytes before the reputations. Club contract:

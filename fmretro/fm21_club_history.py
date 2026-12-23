@@ -1,7 +1,7 @@
 """
 fm21_club_history.py
 Club league history (the FM editor's "Historial" of a club, Clhs) from an FM21 save, for the clubs of a
-country file whose history the mod cuts (Clhs row deletes) → output/fm21/<country>_save_club_history.json.
+country file whose history the mod cuts (Clhs row deletes) → output/2001/src/<country>_save_club_history.json.
 
 Why: the mod deletes the FM21 rows 2002-2020 row by row; FM24 has other rows (2021-2023 that FM21 never had,
 years whose content FM24 corrected) that survive. With the FM21 final rows the converter can clear the FM24

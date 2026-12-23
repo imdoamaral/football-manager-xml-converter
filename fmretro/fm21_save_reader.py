@@ -4,8 +4,8 @@ Read person data (FM21 base + mod) from an FM 2021 save game (.fm).
 
 Usage:
     python -m fmretro.fm21_save_reader <save.fm> <country>
-        reads the persons of output/fm21/<country>.xml from the save,
-        writes output/fm21/<country>_save_persons.json and prints a validation
+        reads the persons of output/2001/src/<country>.xml from the save,
+        writes output/2001/src/<country>_save_persons.json and prints a validation
         against the values the XML (MASTER patch) sets for mod-created persons.
 
 Requires: pip install zstandard

@@ -7,11 +7,11 @@ Club → nation of every club in the FM21 save, for the person ownership rule of
 Save club record: [u32 index][u32 id][u32 id] 00 [u32 nation index at +13] ff ff ff ff [u32 +21] [u32 +25].
 +13 is the nation (Barcelona: +13/+25 Spain, +21 another index); when +13 is not a nation index, +25 then
 +21 are used. Nation index → id from the save's nation table, anchored on the (index, id) pairs of the
-decoded persons (output/fm21/*_save_persons.json). Checked 2026-12-05 against the FM21 league rosters of
+decoded persons (output/2001/src/*_save_persons.json). Checked 2026-12-05 against the FM21 league rosters of
 Italy and Spain: 435 of 438 clubs right (Vicenza, Vis Pesaro, Xerez wrong) - split_fm_xml.py uses the
 configured competitions first and this table only as a fallback.
 
-Usage: python -m retro2001.save_club_nations ["<FM21 save .fm>"]  → output/fm21/save_club_nations.json
+Usage: python -m retro2001.save_club_nations ["<FM21 save .fm>"]  → output/2001/src/save_club_nations.json
 """
 
 import glob
@@ -35,7 +35,7 @@ def build(save_path):
             if p.get("Pnti") and p.get("Pnti_index") is not None:
                 pairs.append((p["Pnti_index"], p["Pnti"]))
     if not pairs:
-        sys.exit("no output/fm21/*_save_persons.json: run fm21_save_reader.py for a country first")
+        sys.exit("no output/2001/src/*_save_persons.json: run fm21_save_reader.py for a country first")
     b = R.load_game_db(save_path)
     nations = R.table_from_pairs(b, pairs)
     roster_ids = []

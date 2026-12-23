@@ -5,7 +5,7 @@ Moved from docs/log/retro2001_findings.md (2026-12-15).
 ## FM17 save format (2026-12-05, Totti test; source `anexos-claude/Sem Título - Football Manager 17.fm`)
 - Container: `02 01 fmf.` header, zlib streams (FM21: zstd). Trailer `02 01 fmf.` + zlib TOC: per file
   [name][ext][u32 off][u32 stored][u32 orig][16 bytes]; data at 18 + off, one zlib stream per file.
-  game_db.dat 33 MB → 129 MB (cached in output/fm21/save_cache/fm17_game_db.dat).
+  game_db.dat 33 MB → 129 MB (cached in output/2001/src/save_cache/fm17_game_db.dat).
 - Person records: trailer [u32 index][u32 id][u32 id] after each record (FM21: [index][u64 uid]); 107,324
   records walked from Totti, 88,292 with an identity (FM21 `find_name_tables` / `locate_identity` work as is).
   FM17 ids = SI ids for persons kept continuously (Franco Baresi 52 = FM21); renumbered ones differ (Totti

@@ -9,7 +9,7 @@ Sources:
     league history rows (Clhs, year <= 2002) and competition history (chst: the clubs in pla1-3 / plwn)
   - the FM21 save: competition table (an id absent there does not exist: the Serie C/A and Segunda B5 typos)
     and the club lists of the top competitions (rgman/comp_<id>.dat, tag ytCC)
-  - reference/comp_names.json: competition names (sortitoutsi page titles), cached, display only
+  - reference/2001/comp_names.json: competition names (sortitoutsi page titles), cached, display only
 
 The country's clubs = clubs that the data places in a configured competition (Cdvi, Clhs, rgman list). Every
 competition those clubs use is listed with the number of distinct clubs; a configured id is checked against
@@ -46,7 +46,7 @@ DEFAULT_SAVE = DB.SAVE
 
 
 def split_config():
-    tree = ast.parse(open(os.path.join(BASE_DIR, "retro2001", "split_fm_xml.py"), encoding="utf-8").read())
+    tree = ast.parse(open(os.path.join(BASE_DIR, "fmretro", "split_fm_xml.py"), encoding="utf-8").read())
     out = {}
     for node in tree.body:
         if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Name) \
@@ -183,7 +183,7 @@ def main():
         print(f"  {comp}: {', '.join(f)} {nm(comp)}")
     need = sorted({comp for comp, _ in flags} - {int(k) for k in names})
     if need:
-        print(f"\nno name cached for: {need} (reference/comp_names.json, sortitoutsi FM21 competition titles)")
+        print(f"\nno name cached for: {need} (reference/2001/comp_names.json, sortitoutsi FM21 competition titles)")
 
 
 if __name__ == "__main__":

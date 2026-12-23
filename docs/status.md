@@ -6,6 +6,8 @@ Keep this page short: update the state, move finished items to the log.
 
 ## 2003/04 retro DB → FM24 (current work)
 
+Steps of a country: [new_country.md](new_country.md).
+
 **Italy (pilot):** `python -m retro2003.fm24_layer italy` → `output/2003/fm24/italy_fm24_final.xml`. Imported over the
 default FM24 database, merged with the Empty Database, failed changes checked in the editor.
 
@@ -18,16 +20,12 @@ FM13. Days in club / nation emptied. Last build 360,757 records (2026-12-22), wi
 original database's values only): the 2,814 values captured from the editor are not applied; the 6 hand-checked
 weights and the FM13 / FM07-08 overlays are.
 
-**Spain (first build, 2026-12-22):** `output/2003/fm24/spain_fm24_final.xml`, 293,470 records, PERSON / CLUB CHECK 0,
-division sizes 20 / 22 / 20x2 / 18x5. Not imported yet. Order for a new country: split → fm19_match →
-fm19_lost_fields, fm24_identity (save and `--fm23-names`), fm24_club_history, fm24_club_records → fm23_save_reader →
-fm24_layer → fm23_history, fm13_db_reader → fm0708_reader, fm24_save_relations → fm24_layer; when the orphans or
-matches changed, fm13_db_reader → fm0708_reader / fm24_save_relations → fm24_layer once more (the FM13 pass reads
-the built file: PERSON CHECK is not 0 while it is stale).
+**Spain (2026-12-22):** `output/2003/fm24/spain_fm24_final.xml`, 294,343 records, PERSON / CLUB CHECK 0, division sizes
+20 / 22 / 20x2 / 18x5. Imported by the user but for the last fix (see "Waiting for the user").
 
 **Brazil (third build, 2026-12-23):** `output/2003/fm24/brazil_fm24_final.xml`, 163,614 records, 2,172 persons,
-PERSON / CLUB CHECK 0, divisions 20 / 20 / 20, no person shared with Italy / Spain. Second build imported by the user 2026-12-23: no failed change in persons or clubs; the third only merges Jonatas. Division list for
-review: `output/2003/fm24/brazil_divisions.md` (PROVISIONAL: 5 clubs of the Serie C are filled in).
+PERSON / CLUB CHECK 0, divisions 20 / 20 / 20, no person shared with Italy / Spain. Second build imported by the user
+2026-12-23: no failed change in persons or clubs; the third only merges Jonatas. Division list for review: `output/2003/fm24/brazil_divisions.md` (PROVISIONAL: 5 clubs of the Serie C are filled in).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
@@ -103,7 +101,8 @@ Italy and Spain finished and tested in game; England paused (National League Nor
 id). Generation table and the remaining items: [log/retro2001.md](log/retro2001.md). The pipeline stays
 reproducible with `FM_DB=2001`.
 
-## Layout change (2026-12-15)
+## Layout
 
-Scripts moved into packages (`fmretro/`, `retro2001/`, `retro2003/`, `tools/`); run them with `python -m`.
-Italy 2003 and Spain 2001 rebuilt byte-identical with a fixed random seed. Docs moved from `reference/` to `docs/`.
+2026-12-23: one folder per database: `output/fm21` → `output/2001/src`, `output/fm24` → `output/2001/fm24`, `reference/*` →
+`reference/2001/`; `split_fm_xml` (both databases use it) moved from `retro2001/` to `fmretro/`. Builds of both databases
+compared with the ones before the move: same records. The logs keep the old paths. 2026-12-15: scripts moved into packages.

@@ -1,10 +1,10 @@
 """
 build_checklist.py
-Writes output/fm24/<country>_checklist.md: what the user must check or do BY HAND in the FM24
+Writes output/2001/fm24/<country>_checklist.md: what the user must check or do BY HAND in the FM24
 editor after importing <country>_fm24_final.xml (user decision 2026-11-26: deletes of FM24-only
 content are manual; creation/alteration is automated).
 
-Inputs: output/fm21/<country>.xml, output/fm24/<country>_fm24_final.xml,
+Inputs: output/2001/src/<country>.xml, output/2001/fm24/<country>_fm24_final.xml,
         anexos-claude/fm21_*.rtf (optional FM21 export, for names).
 
 Usage:
@@ -162,7 +162,7 @@ def main():
 
     L = []
     L.append(f"# Conferência manual — {TARGET.capitalize()} (FM24)\n")
-    L.append(f"Arquivo: `output/fm24/{TARGET}_fm24_final.xml`. Gerado por `build_checklist.py`.\n")
+    L.append(f"Arquivo: `output/2001/fm24/{TARGET}_fm24_final.xml`. Gerado por `build_checklist.py`.\n")
     L.append("Feito automaticamente: pessoas criadas pelo mod e promovidas da base do FM21 "
              f"({created} + {promoted} registros de criação), nomes/nacionalidades da exportação do FM21, "
              "contratos, divisões dos clubes, histórico de jogadores, datas +3 anos.\n")

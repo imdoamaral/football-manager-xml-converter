@@ -1,6 +1,6 @@
 """
 build_club_sheets.py
-Writes output/fm24/<country>_club_sheets.md: one sheet per club of the playable divisions, to compare the
+Writes output/2001/fm24/<country>_club_sheets.md: one sheet per club of the playable divisions, to compare the
 FM21 editor (mod loaded) with the FM24 editor (country file imported) side by side.
 
 Per club: final division, the mod's changes to the club (editor labels where known, stored values), and the
@@ -8,7 +8,7 @@ expected squad = persons of the file whose FM21-save contract is at the club (re
 mod-created persons; search them BY NAME in the FM24 editor: the editor renumbers created persons).
 Players in the FM24 squad that are not on the list are FM24 content the mod does not touch.
 
-Inputs: output/fm21/<country>.xml, output/fm21/<country>_save_persons.json, reference/rosters/<country>.json
+Inputs: output/2001/src/<country>.xml, output/2001/src/<country>_save_persons.json, reference/2001/rosters/<country>.json
 Usage:  python -m retro2001.build_club_sheets italy [comp_id ...]   (default: the country's first two divisions)
 """
 

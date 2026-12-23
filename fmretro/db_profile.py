@@ -4,12 +4,12 @@ Which retro database the pipeline works on. Every script imports this module ins
 the source XML, the saves and the output folders.
 
 Select with the environment variable FM_DB (default "2003"):
-    PowerShell:  $env:FM_DB = "2001"; python -m retro2001.split_fm_xml italy
-    bash:        FM_DB=2001 python -m retro2001.split_fm_xml italy
+    PowerShell:  $env:FM_DB = "2001"; python -m fmretro.split_fm_xml italy
+    bash:        FM_DB=2001 python -m fmretro.split_fm_xml italy
 
 Profiles
   2001  The 2001/02 retro DB for FM21 (the original project; Italy and Spain finished).
-        Outputs in output/fm21 and output/fm24, references in reference/ (unchanged paths).
+        Outputs in output/2001/src and output/2001/fm24, references in reference/2001/.
   2003  The 2003/04 retro DB: FM23 port by Ruh Roh / casualdevon (base of the conversion) and the
         original FM19 release by MadScientistFM (validation only). Outputs in output/2003/src and
         output/2003/fm24, references in reference/2003/.
@@ -32,9 +32,9 @@ PROFILES = {
                       os.path.join(ANEXOS, "The 2001 02 DB MASTER.xml")),
         validation_xml=None,
         save=os.path.join(ANEXOS, "The 2001 02 DB v5.fm"),
-        src_dir=os.path.join(BASE_DIR, "output", "fm21"),
-        out_dir=os.path.join(BASE_DIR, "output", "fm24"),
-        ref_dir=os.path.join(BASE_DIR, "reference"),
+        src_dir=os.path.join(BASE_DIR, "output", "2001", "src"),
+        out_dir=os.path.join(BASE_DIR, "output", "2001", "fm24"),
+        ref_dir=os.path.join(BASE_DIR, "reference", "2001"),
         src_game="FM21",
         records_est=1_141_867,
         season_end_year=2002,
@@ -89,12 +89,12 @@ for _d in (SRC_DIR, OUT_DIR):
 
 
 def src(*parts):
-    """Path of a source-side file (split output, save extracts): output/fm21/<name> or output/2003/src/<name>."""
+    """Path of a source-side file (split output, save extracts): output/2001/src/<name> or output/2003/src/<name>."""
     return os.path.join(SRC_DIR, *parts)
 
 
 def out(*parts):
-    """Path of an FM24-side file: output/fm24/<name> or output/2003/fm24/<name>."""
+    """Path of an FM24-side file: output/2001/fm24/<name> or output/2003/fm24/<name>."""
     return os.path.join(OUT_DIR, *parts)
 
 
