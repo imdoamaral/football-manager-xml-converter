@@ -26,6 +26,6 @@
 - An achievement without a year: the year was not stored, so the competition and the team that named the row failed too. Two
   failures, one cause.
 - A favourite person created thousands of records later in the file: refused in the 2001/02 case (Batistuta and Rui Costa). The same
-  pattern came back in 2003/04 (the Baggio brothers), so such lists now go to the end.
+  pattern came back in 2003/04 (the Baggio brothers), so such lists now go to the end, and the failures are gone.
 - "The mod has no coaches" was an early, wrong conclusion. The converter was not copying their creation records. When a whole
   group is missing, doubt your own pipeline first.

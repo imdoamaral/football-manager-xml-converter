@@ -15,7 +15,7 @@ FM13. Days in club / nation emptied. Last build 360,757 records (2026-12-22), wi
 original database's values only): the 2,814 values captured from the editor are not applied; the 6 hand-checked
 weights and the FM13 / FM07-08 overlays are.
 
-**Italy, calibrated build (2026-12-23; imported once, then three fixes: re-import pending):** same pipeline as Spain (rule of thirds v4, CA / PA rules, full-name matches,
+**Italy, calibrated build (2026-12-23; imported by the user, only the accepted failures left; next: merge with the Empty Database and a new game):** same pipeline as Spain (rule of thirds v4, CA / PA rules, full-name matches,
 FM24's favourite clubs written), `--no-manual-edits`, 382,377 records, checks 0; previous file:
 `italy_fm24_final_before_calibration_2026-12-23.xml`.
 
