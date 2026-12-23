@@ -9,7 +9,7 @@ not depend on each other and can run in parallel.
 
 | What | Where | Without it |
 |---|---|---|
-| Competition and nation ids, confirmed in the editor | `COMP_NATION` / `NNAT_NATION` in `fmretro/split_fm_xml.py`; [rules/ids_confirmed.md](rules/ids_confirmed.md) | the split cannot run |
+| Competition and nation ids, confirmed in the editor | `COMP_NATION` / `NNAT_NATION` in `fmretro/split_fm_xml.py`; [ids_confirmed.md](ids_confirmed.md) | the split cannot run |
 | Club list per division (`fm24`, `target`, `dropped`, `names`...) | `reference/2003/rosters/<country>.json` | divisions are not reconciled and several readers stop |
 | FM24 transfer / wage values by reputation band (read in the editor) | `reference/2003/nation_tables/<country>.json` | nation tables and national-team history deletes are skipped |
 | 2022/23 competition history exported from the editor | `reference/2003/comp_history/<country>_2022-23.xml` | the last season's rows stay, to delete by hand |
@@ -17,6 +17,10 @@ not depend on each other and can run in parallel.
 Rosters: the top divisions come from the saves' club lists, the ones below from the port's `Cdvi` records. A vacancy
 is filled by a decision the json records in `_rule`, provisional until the user reviews it. Countries whose season is
 the calendar year (Brazil) also need `"next_division": true`.
+
+The competition history deletes read `output/2003/src/<country>_save_comp_history.json`, written by
+`python -m fmretro.fm21_club_history "<FM21-format save>" <country> "<FM24 save>"` (Italy and Spain have it from the 2001/02
+work); without it that step is skipped.
 
 ## Build
 
@@ -46,7 +50,7 @@ Italy is built with `--no-manual-edits` (the original database's values only).
 ## Import
 
 1. In the FM24 editor, import `output/2003/fm24/<country>_fm24_final.xml` over the **default** database.
-2. Filter Persons and Clubs by failed changes; causes seen so far are in [log/retro2003.md](log/retro2003.md).
+2. Filter Persons and Clubs by failed changes; causes seen so far are in [log.md](log.md).
 3. Merge with the Empty Database, start a game, save it on day one and run
    `python -m retro2003.merged_check "<save>" <country>`.
-4. Work through [checklists/ingame_checklist_2003.md](checklists/ingame_checklist_2003.md).
+4. Work through [ingame_checklist.md](ingame_checklist.md).

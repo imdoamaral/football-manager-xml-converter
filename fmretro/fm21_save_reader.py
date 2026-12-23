@@ -4,8 +4,8 @@ Read person data (FM21 base + mod) from an FM 2021 save game (.fm).
 
 Usage:
     python -m fmretro.fm21_save_reader <save.fm> <country>
-        reads the persons of output/2001/src/<country>.xml from the save,
-        writes output/2001/src/<country>_save_persons.json and prints a validation
+        reads the persons of output/<profile>/src/<country>.xml from the save,
+        writes output/<profile>/src/<country>_save_persons.json and prints a validation
         against the values the XML (MASTER patch) sets for mod-created persons.
 
 Requires: pip install zstandard
@@ -794,7 +794,7 @@ def main():
     print(f"written {path}: {len(out)} persons, {missing} not in the save")
 
     # record type in the save of every person a relation names (save relations + the patch's Pers cells):
-    # 16 = deleted, 5 = stub without data, absent = not in the save. convert_to_fm24.py drops relation rows
+    # 16 = deleted, 5 = stub without data, absent = not in the save. the 2001/02 converter drops relation rows
     # to those (Behrami's favourite persons included two deleted ones → empty "Progenitor" rows in FM24)
     refs = {x["target"] for o in out.values() for x in o.get("relations") or []
             if x["list"] in ("Pfvp", "Pdsp") and isinstance(x["target"], int)}

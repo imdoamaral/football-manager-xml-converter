@@ -1,7 +1,7 @@
 """
 fm19_save_reader.py
 Person data from the FM19 save of the original 2003/04 retro database (MadScientistFM; the save the FM19 editor
-file corresponds to). Source for the 2003/04 work (docs/rules/merge_rules.md): fields the later ports lost
+file corresponds to). Source for the 2003/04 work (docs/case-studies/2003-04/merge_rules.md): fields the later ports lost
 (Totti's history, weight...), names / birth dates of the FM19 persons that are orphaned in the FM23 file, and
 FM19 values of player / real-world fields.
 

@@ -1,11 +1,11 @@
 # FM17 save (.fm) format
 
-Moved from docs/log/retro2001_findings.md (2026-12-15).
+Working notes of the [2001/02 case](../case-studies/2001-02.md), where this format was decoded.
 
 ## FM17 save format (2026-12-05, Totti test; source `anexos-claude/Sem Título - Football Manager 17.fm`)
 - Container: `02 01 fmf.` header, zlib streams (FM21: zstd). Trailer `02 01 fmf.` + zlib TOC: per file
   [name][ext][u32 off][u32 stored][u32 orig][16 bytes]; data at 18 + off, one zlib stream per file.
-  game_db.dat 33 MB → 129 MB (cached in output/2001/src/save_cache/fm17_game_db.dat).
+  game_db.dat 33 MB → 129 MB (cached in output/<profile>/src/save_cache/fm17_game_db.dat).
 - Person records: trailer [u32 index][u32 id][u32 id] after each record (FM21: [index][u64 uid]); 107,324
   records walked from Totti, 88,292 with an identity (FM21 `find_name_tables` / `locate_identity` work as is).
   FM17 ids = SI ids for persons kept continuously (Franco Baresi 52 = FM21); renumbered ones differ (Totti
@@ -59,7 +59,7 @@ Moved from docs/log/retro2001_findings.md (2026-12-15).
   (Pelizzoli: born 18/01/1980 in the mod, 18/11/1980 in FM17 - strict match, not taken). The person walk is
   now merged from several anchors (one walk had given Panucci and 237 others wrong bounds).
 - FM17 overlay missed the mod-created persons (Cassano's feet unchanged in the Roma test): person_builder only
-  builds the re-created base persons. Fixed in convert_to_fm24.py (fm17_created_records). Roma: 5 of the 21
+  builds the re-created base persons. Fixed in the 2001/02 converter (fm17_created_records). Roma: 5 of the 21
   matched are mod-created (Cassano, Ferronetti, Lassissi, Pelizzoli, Pepe).
 - Roma audit (2026-12-05, Cassano in the FM24/FM17 editors): preferred number = the SECOND number of the pair
   (first = current squad number, ff without a club: Cassano ff / 99). Achievement pointer = [u32 block][05]

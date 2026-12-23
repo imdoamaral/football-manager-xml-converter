@@ -1,12 +1,7 @@
-# Project status
+# Status: 2003/04
 
-Current state and open items. Dated findings and decisions go to the logs, newest at the end:
-[log/retro2003.md](log/retro2003.md) (current work) and [log/retro2001.md](log/retro2001.md).
-Keep this page short: update the state, move finished items to the log.
-
-## 2003/04 retro DB → FM24 (current work)
-
-Steps of a country: [new_country.md](new_country.md).
+Current state and open items of the 2003/04 work. Dated findings and decisions go to the end of [log.md](log.md).
+Keep this page short: update the state, move finished items to the log. Steps of a country: [new_country.md](new_country.md).
 
 **Italy (pilot):** `python -m retro2003.fm24_layer italy` → `output/2003/fm24/italy_fm24_final.xml`. Imported over the
 default FM24 database, merged with the Empty Database, failed changes checked in the editor.
@@ -99,16 +94,4 @@ of 110 players.
 | Port typos in names FM13 has right (Abruzzesse, Cacciagla, Gentillini) | low |
 | Fields FM13 lacks (preferred number, second nationality, career plans): none from FM17 (user) | closed |
 | Next countries: the same pipeline after Italy is validated | next |
-| "Rest of the world" file of 2003/04, persons only, for those at clubs of countries without a file (user 2026-12-23). Today they are in no file: 4,508 base persons without an owner (`output/2003/src/unassigned_persons.txt`: Guardiola, Hierro, Batistuta, Blanco, Leboeuf...), and the Empty Database deletes at least Guardiola (1120). Part of them get an owner when their club's country is built. Needs first: the club → nation table of the 2003/04 save (`save_club_nations.json` exists only for 2001/02). fm24_layer never ran for `rest_of_world` | after the main countries |
-
-## 2001/02 retro DB → FM24 (paused since 2026-12-06)
-
-Italy and Spain finished and tested in game; England paused (National League North / South, next free person
-id). Generation table and the remaining items: [log/retro2001.md](log/retro2001.md). The pipeline stays
-reproducible with `FM_DB=2001`.
-
-## Layout
-
-2026-12-23: one folder per database: `output/fm21` → `output/2001/src`, `output/fm24` → `output/2001/fm24`, `reference/*` →
-`reference/2001/`; `split_fm_xml` (both databases use it) moved from `retro2001/` to `fmretro/`. Builds of both databases
-compared with the ones before the move: same records. The logs keep the old paths. 2026-12-15: scripts moved into packages.
+| "Rest of the world" file of 2003/04, persons only, for those at clubs of countries without a file (user 2026-12-23). Today they are in no file: 4,508 base persons without an owner (`output/2003/src/unassigned_persons.txt`: Guardiola, Hierro, Batistuta, Blanco, Leboeuf...), and the Empty Database deletes at least Guardiola (1120). Part of them get an owner when their club's country is built. Needs first: the club → nation table of the 2003/04 save (`save_club_nations.json` is written by `fmretro.save_club_nations`, so far only run for 2001/02). fm24_layer never ran for `rest_of_world` | after the main countries |

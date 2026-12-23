@@ -1,17 +1,12 @@
-# IDs confirmed in the FM 2021 editor
+# Confirmed ids
 
 Read this before generating or regenerating any country.
 **NEVER guess IDs for competitions, nations, clubs, or any FM entity** — they come from the data or the editor.
 
 ## Minimum ID standard per nation (required before generating any new XML)
 
-Since 2026-12-05 (user): `python -m retro2001.check_country_ids <country>` checks the configured ids against the MASTER
-(Cdvi / Clhs / chst of the country's clubs) and the FM21 save (competition table, top-competition club lists),
-with names from `reference/2001/comp_names.json` (sortitoutsi titles). The user confirms in the FM 2021 editor only
-what it flags: MISSING (used by the country's clubs, not configured), NOT IN SAVE (configured id absent from the
-save — the Serie C/A and Segunda B5 typos would have been caught), UNUSED (configured, referenced nowhere),
-NATION ID (shares the integer with a nation). INTERNATIONAL / OTHER COUNTRY lines are information. Every item
-below must be covered (configured, or explained) before splitting.
+Every item below must be covered (configured in `fmretro/split_fm_xml.py`, or explained) before splitting. The 2001/02 work had an
+automated check of the configured ids against the source and a save (`check_country_ids.py`, tag `retro2001-final`).
 
 ### REQUIRED
 | Item | Reason |
@@ -42,19 +37,6 @@ below must be covered (configured, or explained) before splitting.
 | Other countries | All IDs — no new nation should be generated without confirming the minimum required |
 
 ---
-
-## New person ids in FM24 (re-created FM21-base persons)
-Confirmed 2026-11-29 in the FM24 editor: Totti = 2002042189, Montella = 2002042190, a new player created in the
-editor gets **2002042191** (next free id). person_builder.py allocates from 2002042191 upward. The MASTER's
-highest person id is 2000070947 and the remap formula ends at ~2000009693, so no overlap. The range is shared by
-ALL countries: each country continues after the last id the previous one used (record it here). Next free id confirmed in the FM24 editor 2026-12-05 (database with the Italy file imported):
-**2002044070** (corrected by the user 2026-12-05; 2002044084 was an earlier reading) → Spain starts there (the
-editor renumbers created persons, so the next free id is read in the editor, not computed).
-
-| Country | First id | Last id |
-|---|---|---|
-| Italy (`NEW_ID_BASE` in convert_to_fm24.py; 1,276 persons since 2026-12-05 (+59 by save nationality, −15 foreigners swallowed by a uid collision); earlier test files used 2002042191–193 too) | 2002042191 | 2002043466 |
-| Spain (`NEW_ID_BASE`; 773 persons, run 2026-12-05) | 2002044070 | 2002044842 |
 
 ## Nations (Nnat field / NNAT_NATION)
 | Nation | ID |
@@ -110,7 +92,7 @@ editor renumbers created persons, so the next free id is read in the editor, not
 > - ID 789 was labelled "scotland" — confirmed as Ireland. Scotland = 793.
 > - ID 781 was labelled "ireland" — confirmed as North Macedonia. Ireland = 789.
 
-Nation codes in the FM21 export (ITA, ESP…) → `CONFIRMED_NATION_CODES` in convert_to_fm24.py, plus majority vote
+Nation codes in the FM21 export (ITA, ESP…) → the 2001/02 converter (tag `retro2001-final`), plus majority vote
 from the patch's Pnti records (learned extras e.g. FRA 769, GER 771, MAR 34, AUS 1435).
 
 ---
@@ -131,7 +113,7 @@ from the patch's Pnti records (learned extras e.g. FRA 769, GER 771, MAR 34, AUS
 | Virtus Entella | does not exist in FM21 |
 | Free agents (virtual team) | 1171 (`FREE_AGENT_TTEA`) — ignore in club lookups |
 
-Full Italian club lists per division: `reference/2001/rosters/italy.json`.
+Full Italian club lists per division: `reference/2003/rosters/italy.json`.
 
 ---
 
@@ -158,7 +140,7 @@ Full Italian club lists per division: `reference/2001/rosters/italy.json`.
 | Serie C/C | 43127174 |
 
 Serie C Group A = 43127172, B = 43127173, C = 43127174 (confirmed in the editors); Serie D groups 1400400–1400408
-(rosters in `reference/2001/rosters/italy.json`). 2003/04 DB (FM23 editor, user 2026-12-08): 1400403 = Serie D Girone D;
+(rosters in `reference/2003/rosters/italy.json`). 2003/04 DB (FM23 editor, user 2026-12-08): 1400403 = Serie D Girone D;
 1301394 = UEFA Champions League, 1301397 = UEFA Super Cup.
 
 ## Competitions — France

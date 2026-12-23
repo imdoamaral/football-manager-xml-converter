@@ -1,7 +1,7 @@
 """
 fm19_lost_fields.py
 What the original FM19 2003/04 database (MadScientistFM) gives a person that the FM23 port no longer does:
-the report the user decides the FM24 layer's recoveries from (docs/rules/merge_rules.md, "lost in the ports").
+the report the user decides the FM24 layer's recoveries from (docs/case-studies/2003-04/merge_rules.md, "lost in the ports").
 
 Usage: python -m retro2003.fm19_lost_fields <country>     (FM_DB=2003)
     reads  output/2003/src/<country>.xml (split), fm19_fm23_match.json (fm19_match.py),

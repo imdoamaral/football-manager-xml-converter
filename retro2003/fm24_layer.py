@@ -23,7 +23,7 @@ Contents (user, 2026-12-06):
      date property, not 1900) is written again one year later - the record itself is copied, only the year
      changes, so the format is one FM24 already reads. History join / leaving dates are real dates: untouched.
   2. fields the port lost, from the FM19 database (MadScientistFM), only where the FM23 port has no value
-     (docs/rules/merge_rules.md; report fm19_lost_fields.py): career history up to 2002/03, weight, contract
+     (docs/case-studies/2003-04/merge_rules.md; report fm19_lost_fields.py): career history up to 2002/03, weight, contract
      end, squad / preferred number, caps (senior, U21), hidden attributes (consistency, dirtiness, important
      matches, injury proneness, versatility), wage; personality only for persons the port created (no FM24
      person behind them).
@@ -66,7 +66,7 @@ FM19_TO_FM24_YEARS = 5
 FM23_TO_FM24_YEARS = DB.DATE_SHIFT_YEARS
 REF_FIELDS = ("Ttea", "Nnat", "competition", "city", "Cclu", "Pers")
 
-# header / footer of files saved by the user's FM24 editor (as convert_to_fm24.py)
+# header / footer of files saved by the user's FM24 editor (as the 2001/02 converter)
 HEADER = "<record>\n\t<list id=\"verf\"/>\n\t<list id=\"db_changes\">\n"
 FOOTER = ("\t</list>\n\t<integer id=\"EDvb\" value=\"1\"/>\n\t<string id=\"EDfb\" value=\"\"/>\n"
           f"\t<integer id=\"version\" value=\"{FM24_VERSION}\"/>\n\t<integer id=\"rule_group_version\" value=\"1536\"/>\n"
@@ -171,7 +171,7 @@ PNRS_BLANK_RE = re.compile(r'<integer id="info" value="0"/>(\s*)<null id="nation
 
 def port_pnrs_to_fm24(rec, stats):
     """Second nations (PNRs) of the FM21 / FM22 port layers → FM24 (rule of the 2001/02 converter,
-    convert_to_fm24.py): the column "info" is "ntin" in FM24 and a blank FM24 row starts at ntin 80 ("Elegível
+    the 2001/02 converter): the column "info" is "ntin" in FM24 and a blank FM24 row starts at ntin 80 ("Elegível
     para país"; FM21 blank = 0). A set on a blank row is preceded by a set ntin 80 → 0, so the port's set then
     names the row. Without it the add worked and the set failed: Lassissi (3776994877757627585, FM21 port)
     kept an empty second-nation row instead of France - no EU passport (Roma test 2026-12-07)."""
@@ -1398,7 +1398,7 @@ def nation_table_records(country, stats):
     2003 (Italy 19 sets: 191-200 transfer 85,000,000 → 55,000,000, wage 245,000 → 100,000), the FM23 port
     lost them (user 2026-12-12: "detalhes que só o mod original trata"). Written in FM24 form (table type 10;
     olvl = FM24's stored value, from reference/2003/nation_tables/<country>.json - the 2001/02 project's
-    editor readings; ambiguous FM24 values sent once per candidate, as convert_to_fm24.nation_table_record).
+    editor readings; ambiguous FM24 values sent once per candidate, as the 2001/02 converter did).
     The FM19 records are cached in <country>_fm19_nation_tables.json."""
     path = DB.ref("nation_tables", f"{country}.json")
     if not os.path.exists(path):
@@ -2408,13 +2408,12 @@ def club_history_records(country, base, stats):
 
 def comp_history_records(country, stats):
     """Competition history (chst): deletes of the FM24 rows after the 2002/03 season, read from the FM24 save
-    (fm21_club_history.py of the 2001/02 project → output/2001/src/<country>_save_comp_history.json: every FM24 row
+    (fmretro.fm21_club_history → output/2003/src/<country>_save_comp_history.json: every FM24 row
     from 2001/02 on; 2022/23 rebuilt from the league history where the top three are known). The port's own
     deletes are FM19 rows (chsy = chey = year, chtf 0) and miss FM24's (season start = year - 1, chtf 4):
     Juventus 2004/05, 2011/12, 2014/15, 2015/16 and Napoli 2022/23 survived the Italy import (2026-12-08).
     Returns (records, competition uids whose port deletes are replaced, rows left to the user)."""
-    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "output", "2001", "src",
-                        f"{country}_save_comp_history.json")
+    path = DB.src(f"{country}_save_comp_history.json")
     if not os.path.exists(path):
         return [], set(), []
     out, comps, manual = [], set(), []
@@ -3847,7 +3846,7 @@ def main():
     out += club_record_nulls(country, out, stats)
     out += legend_records(country, out, stats)
     # relation_clears / retired_number_deletes: reverted (user 2026-12-12: no list emptied, retired numbers
-    # left as FM24 has them - both pending, docs/status.md)
+    # left as FM24 has them - both pending, docs/case-studies/2003-04/status.md)
     out += attribute_reset(country, out, stats)
     out += save_attributes(country, out, stats)
     out = fm13_records(country, out, stats)

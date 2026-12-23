@@ -5,8 +5,8 @@ definitive state) for the persons of a country file: personality, favourite / di
 Format notes: docs/formats/fm17_save.md.
 
 Usage: python -m fmretro.fm17_save_reader "<FM17 save .fm>[;<older save .fm>...]" <country> [--uids uid1,uid2,...]
-    reads  output/2001/src/<country>_save_persons.json (FM21 persons: identity used for the match)
-    writes output/2001/src/<country>_fm17.json  {FM21 uid: {"fm17_id", "personality", "relations"}}
+    reads  output/<profile>/src/<country>_save_persons.json (FM21 persons: identity used for the match)
+    writes output/<profile>/src/<country>_fm17.json  {FM21 uid: {"fm17_id", "personality", "relations"}}
 
 Match FM21 person → FM17 record: same entity id with the same surname and real birth date, else surname +
 first/common name + real birth date (FM21 save dates are the real ones + 19 years, the mod's age shift).
@@ -24,8 +24,8 @@ import struct
 import sys
 import zlib
 
+from fmretro import db_profile as DB
 from fmretro import fm21_save_reader as R
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MULT = 2 ** 32 + 1
 AGE_SHIFT = 19
 PERSONALITY = ["Pada", "Pamb", "Ploy", "Ppre", "Ppro", "Pspo", "Ptem", "Pcvy"]   # DOB + 11..18
@@ -38,7 +38,7 @@ RELATIONS = {(1, 3): "Pfvc", (1, 4): "Pdsc", (3, 1): "Pfvp", (3, 2): "Pdsp"}
 # [u32 block][05] in the 450 bytes before the birth date (Totti 1578 at -191, Cassano 2977 at -138, Buffon 1991);
 # a person with several candidates takes the one no other person claims (30,721 persons have one candidate)
 ACH_BLOCK_RE = re.compile(rb"(?=(....)\x05)", re.S)
-ACH_CUTOFF = datetime.date(2001, 7, 1)
+ACH_CUTOFF = datetime.date(DB.SEASON_END_YEAR - 1, 7, 1)      # achievements up to the season before the retro one
 # player block: FM21 offsets - 1 (checked: Buffon GK 20 at 25, feet 35/100 at 64/65 = FM21 save; Pirlo DM/MC 20)
 FM17_POSITIONS = {k: o - 1 for k, o in R.POSITIONS.items()}
 FM17_GK, FM17_FEET = 25, {"PDlf": 64, "PDri": 65}
@@ -168,7 +168,7 @@ def achievement_rows(ls, dt, block, teams, comps, kind_at=3, cutoff=ACH_CUTOFF, 
 
 def load_file(save_path, name):
     """One file of the save container (game_db.dat, person_record_history_ls.dat...), cached."""
-    cache = os.path.join(BASE_DIR, "output", "2001", "src", "save_cache", os.path.basename(save_path) + "." + name)
+    cache = os.path.join(DB.SAVE_CACHE, os.path.basename(save_path) + "." + name)
     if os.path.exists(cache) and os.path.getmtime(cache) >= os.path.getmtime(save_path):
         return open(cache, "rb").read()
     d = open(save_path, "rb").read()
@@ -439,7 +439,7 @@ def main():
     # update removed - Di Natale): "save1.fm;save2.fm"
     save_paths, country = sys.argv[1].split(";"), sys.argv[2].lower()
     only = set(sys.argv[sys.argv.index("--uids") + 1].split(",")) if "--uids" in sys.argv else None
-    persons = json.load(open(os.path.join(BASE_DIR, "output", "2001", "src", f"{country}_save_persons.json"),
+    persons = json.load(open(DB.src(f"{country}_save_persons.json"),
                              encoding="utf-8"))
     print("reading the FM17 save...")
     people = {}
@@ -452,7 +452,7 @@ def main():
     match = matcher(people)
     # FM17 id → FM21 uid for every FM21 person we know (relation targets)
     fm21_of = {}
-    for path in glob.glob(os.path.join(BASE_DIR, "output", "2001", "src", "*_save_persons.json")):
+    for path in glob.glob(DB.src("*_save_persons.json")):
         for uid, p in json.load(open(path, encoding="utf-8")).items():
             pid = match(uid, p)
             if pid is not None:
@@ -481,7 +481,7 @@ def main():
             out_dob = None
         out[uid] = {"fm17_id": pid, **({"Pdob": out_dob} if out_dob else {}), "personality": q["personality"], "relations": rel,
                     "career_plans": q["career_plans"], "achievements": q["achievements"], **q["player"]}
-    path = os.path.join(BASE_DIR, "output", "2001", "src", f"{country}_fm17.json")
+    path = DB.src(f"{country}_fm17.json")
     json.dump(out, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=0)
     print(f"{len(out):,} of {len(persons):,} persons matched; {dropped:,} person relations dropped (target not "
           f"among the FM21 persons) → {path}")

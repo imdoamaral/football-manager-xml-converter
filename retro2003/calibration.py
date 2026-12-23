@@ -1,7 +1,7 @@
 """
 calibration.py
 The user's calibration rules written into a country file (user 2026-12-23: Spain and Italy, every player): the rule of thirds v4
-and the CA / PA rules of docs/rules/merge_rules.md, which hold the definitions. Called by fm24_layer (countries of
+and the CA / PA rules of docs/case-studies/2003-04/merge_rules.md, which hold the definitions. Called by fm24_layer (countries of
 COUNTRIES) before the user's manual edits, on the file's own (original 2003/04) values.
 
 Anchor of an attribute: FM13 (player record of people_db.dat, matched in <country>_fm13.json), else FM07-08
@@ -39,7 +39,7 @@ from retro2003 import fm13_db_reader as X
 
 COUNTRIES = {"spain", "italy"}
 MULT = 2 ** 32 + 1
-# byte of FM13's 70-byte player record (docs/discussions/player_attributes.md)
+# byte of FM13's 70-byte player record (docs/case-studies/2003-04/player_attributes.md)
 FM13_BYTES = {
     "PDcr": 16, "PDdr": 17, "PDfn": 18, "PDhd": 19, "PDls": 20, "PDmr": 21, "PDmv": 22, "PDps": 23, "PDpn": 24,
     "PDtk": 25, "PDvs": 26, "PDan": 33, "PDdc": 34, "PDpt": 36, "PDft": 38, "PDtc": 39, "PDfl": 42, "PDcs": 43,
@@ -319,7 +319,7 @@ def calibrate(country, out, stats, prop_id, from_template, addr_id):
         w.writerow(["uid", "name", "born", "property", "original", "reference", "source", "new"])
         w.writerows(sorted(rows, key=lambda r: (r[1], r[0])))
     lines = [f"# {country.title()}: CA / PA changed by the calibration rules", "",
-             "Rules: docs/rules/merge_rules.md. The recommended CA is an estimate (retro2003/calibration.py): check in the "
+             "Rules: docs/case-studies/2003-04/merge_rules.md. The recommended CA is an estimate (retro2003/calibration.py): check in the "
              "editor the players you care about. Attribute changes: the csv of the same name.", "",
              "| Player | Id | Age | CA | PA | Change |", "|---|---|---|---|---|---|"]
     lines += [f"| {n} | {u & 0xFFFFFFFF} | {g} | {c} | {p} | {y} |" for _, n, u, g, c, p, y in sorted(notes, key=lambda x: (-x[0], x[1]))]
@@ -333,7 +333,7 @@ def calibrate(country, out, stats, prop_id, from_template, addr_id):
 
 
 def self_test():
-    """Values the user and the rule text agreed on (docs/rules/merge_rules.md)."""
+    """Values the user and the rule text agreed on (docs/case-studies/2003-04/merge_rules.md)."""
     cases = [("PDac", 17, 14, 1978, 17), ("PDbl", 10, 17, 1978, 17), ("PDnf", 0, 16, 1978, 16), ("PDst", 18, 16, 1978, 17),
              ("PDag", 20, 17, 1978, 18), ("PDan", 18, 17, 1978, 18), ("PDcp", 18, 12, 1978, 15), ("PDcc", 17, 20, 1978, 19),
              ("PDdc", 8, 14, 1978, 11), ("PDld", 16, 19, 1978, 18), ("PDmv", 14, 8, 1978, 11), ("PDpt", 19, 15, 1978, 16),

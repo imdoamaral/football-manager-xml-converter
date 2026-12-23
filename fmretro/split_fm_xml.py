@@ -1,12 +1,12 @@
 """
 split_fm_xml.py
-Two-pass streaming split of the FM 2021 XML patch file.
+Two-pass streaming split of a retro database's XML (the source of the active db_profile) into one file per country.
 
 Pass 1: scan the entire file to build uid->nation lookup dicts.
 Pass 2: re-scan and write only records belonging to the TARGET nation.
 
-See CLAUDE.md for the full inclusion criteria (9 rules) and architecture details.
-Output: output/2001/src/<country>.xml
+Which records belong to a country: "Files and person ownership" and is_target below.
+Output: output/<profile>/src/<country>.xml
 """
 
 import re
@@ -63,7 +63,7 @@ MULT            = 2**32 + 1      # base entities: db_unique_id = entity_id * MUL
                                  # created entities: (random_hi << 32) | entity_id
 CLHS_PROP       = "1131178099"   # club league history season  → competition + year
 CLDI_PROP       = "1131177065"   # club last division          → competition
-SEASON_END_YEAR = DB.SEASON_END_YEAR   # 2001/02 → 2002, 2003/04 → 2004
+SEASON_END_YEAR = DB.SEASON_END_YEAR   # 2003/04 → 2004
 
 # ── Nation mapping tables ─────────────────────────────────────────
 # IDs confirmed in the FM 2021 editor.
@@ -463,7 +463,7 @@ REGIONS = {
 # ── Files and person ownership (user, 2026-12-05) ─────────────────
 # Every person the mod changes belongs to exactly ONE file: a country with its own file (a configured
 # competition and not in REGIONS) or "rest_of_world" (every other nation, regions included). Owner = nation
-# of the 2001/02 club (configured competitions first, else the FM21 save's club table,
+# of the retro season's club (configured competitions first, else the FM21 save's club table,
 # save_club_nations.py); no club → nationality (patch, else the FM21 save). No departure rule: the old club
 # never decides (re-created persons were created twice - Ribéry in Italy, 9 persons in Italy and Spain).
 # rest_of_world takes persons only (no clubs / competitions / nation records: those leagues are not playable).
@@ -610,11 +610,11 @@ print(f"  club_uid_nation: {len(club_uid_nation):,}")
 # Resolve uid → nation
 uid_nation = {}
 
-# Primary: 2001/02 club - configured competitions (Plhs), else the FM21 save's club table
-from retro2001 import save_club_nations
+# Primary: the retro season's club - configured competitions (Plhs), else the FM21 save's club table
+from fmretro import save_club_nations
 SAVE_CLUB_NATION = save_club_nations.load()
 if not SAVE_CLUB_NATION:
-    print("  WARNING: output/2001/src/save_club_nations.json missing (python -m retro2001.save_club_nations): persons at clubs "
+    print("  WARNING: save_club_nations.json missing (python -m fmretro.save_club_nations): persons at clubs "
           "of nations without a configured competition fall back to their nationality")
 # 2003/04: the club ids of the country's division lists too (Ttea = club id) - a club with no history row in a
 # configured competition gave its foreign players to their nationality, i.e. to no built file (Spain 2026-12-22:
@@ -660,7 +660,7 @@ for uid, nnat in uid_nnat.items():
 # Fallback 2: nationality in the FM21 save, for base persons the patch gives neither a club nor a nationality
 # (Italy: Spalletti, Sarri, Marotta… - the mod only shifts their age; without this they land in no file and
 # keep their modern age in FM24). Written by `fm21_save_reader.py <save> <country> --uids-file
-# output/2001/src/unassigned_persons.txt` from the list this script writes below.
+# output/<profile>/src/unassigned_persons.txt` from the list this script writes below.
 SAVE_NAT_PATH = os.path.join(output_dir, "save_nationality.json")
 unassigned = sorted(u for u in person_changed if u not in uid_nation and u not in person_deleted
                     and int(u) % MULT == 0)
@@ -678,7 +678,7 @@ if os.path.exists(SAVE_NAT_PATH):
     print(f"  save nationality fallback: {added:,} of {len(unassigned):,} unassigned persons")
 else:
     print(f"  {len(unassigned):,} base persons with changes but no club/nationality in the patch: run "
-          f"fm21_save_reader.py --uids-file output/2001/src/unassigned_persons.txt, then split again")
+          f"fm21_save_reader.py --uids-file output/<profile>/src/unassigned_persons.txt, then split again")
 
 target_person_uids = frozenset(u for u, owner in uid_nation.items() if owner == TARGET)
 unowned = [u for u in person_changed if u not in uid_nation and u not in person_deleted]
@@ -697,12 +697,12 @@ for ttea_str, nat in ttea_nation.items():
         club_uid_nation[ttea_uid] = nat
 target_club_uids = frozenset(u for u, nat in club_uid_nation.items() if nat in TARGET_NATIONS)
 
-# Fix 2 — clubs in the FM21 base league rosters of this country (reference/2001/rosters/<country>.json,
+# Fix 2 — clubs in the FM21 base league rosters of this country (reference/<profile>/rosters/<country>.json,
 # sortitoutsi). Clubs the mod touches only with records like Cext (extinct) are neither in a
 # Cdvi nor referenced by a Ttea, and would be missed (e.g. Giana Erminio, extinct by the mod,
 # stayed active in FM24's Serie C). The old Fix 2 (synthetic Cdvi/Cldi from the club's last
 # Clhs row) was dropped: it invented divisions the mod never sets (Lucchese/Livorno/Monza → 34,
-# Foggia → 38, all extinct competitions). convert_to_fm24.py reconciles divisions instead.
+# Foggia → 38, all extinct competitions). the build reconciles divisions instead.
 _rosters = DB.ref("rosters", f"{TARGET}.json")
 roster_club_uids = frozenset()
 if os.path.exists(_rosters):
@@ -733,7 +733,7 @@ for nat, cnt in nat_counts.most_common(15):
 print(f"\nPersons        : {len(target_person_uids):,}  ")
 print(f"Clubs (cdvi)   : {len(cdvi_club_uids):,}")
 print(f"Clubs (+ttea)  : {len(target_club_uids):,}  (+{len(target_club_uids) - len(cdvi_club_uids):,} via Ttea)")
-print(f"Clubs (roster) : {len(roster_club_uids):,}  (FM21 league rosters, reference/2001/rosters/)")
+print(f"Clubs (roster) : {len(roster_club_uids):,}  (FM21 league rosters, reference/<profile>/rosters/)")
 print(f"Comp UIDs      : {len(target_comp_uids):,}  (competition entity records, rtype=25)")
 print(f"Nation UIDs    : {len(target_nation_uids):,}  (nation financial records, rtype=9 only)", flush=True)
 

@@ -3,17 +3,16 @@ person_builder.py
 Re-create FM21-base persons under NEW ids from the data fm21_save_reader.py extracts from the save.
 
 Why: the FM24 editor merge never changes names / DOB / nationality of a person that already exists
-in FM24 (docs/log/retro2001_findings.md), so persons the mod ages must be new entities.
+in FM24 (docs/case-studies/2001-02.md), so persons the mod ages must be new entities.
 
 The records are written in FM21 patch format, exactly like the mod's own created persons (ADDR +
-one record per property, list rows built with lsop 0 + lsop 1 column sets), so convert_to_fm24.py
-converts them like any other patch record.
+one record per property, list rows built with lsop 0 + lsop 1 column sets). The layer rewrites them in the FM24
+form (retro2003/fm24_layer.py, to_fm24).
 
 Usage (test file with a few persons):
     python -m fmretro.person_builder <country> --new-id-base N --uids uid1,uid2,...
-        reads  output/2001/src/<country>_save_persons.json
-        writes output/2001/src/<country>_rebuilt_test.xml  (FM21 format; convert with
-               python -m retro2001.convert_to_fm24 <country>_rebuilt_test)
+        reads  output/<profile>/src/<country>_save_persons.json
+        writes output/<profile>/src/<country>_rebuilt_test.xml  (FM21 format)
     New entity ids are N, N+1, ... with a random high word (like the mod's created persons).
     N must be a range confirmed free in the FM24 editor - never guessed.
 """
@@ -158,7 +157,7 @@ class Builder:
         "Phgc": [("hgty", "hgty", "int", 1), ("club", "club", "Cclu", None)],
         "Phgn": [("hgty", "hgty", "int", 1), ("nati", "nation", "Nnat", None)],
         # second nations, written in the FM24 form (FM24 editor samples, Dybala): nationality info column
-        # "ntin", blank row 80 ("Elegível"); FM21 called it "info" with blank 0 (convert_to_fm24.py renames
+        # "ntin", blank row 80 ("Elegível"); FM21 called it "info" with blank 0 (the 2001/02 converter renames
         # the mod's records)
         "PNRs": [("ntin", "ntin", "int", 80), ("nati", "nation", "Nnat", None)],
         "PElg": [("lang", "lang", "lang", None), ("prof", "prof", "int", 10), ("csln", "csln", "bool", False),
@@ -479,7 +478,7 @@ def build_person(uid, p):
         b.ref("Pnti", "Nnat", p["Pnti"], odvl=765)
     if p.get("Pcbi"):
         b.ref("Pcbi", "city", p["Pcbi"])
-    # no Phln (hair length): left "unknown" for everyone, see DROP_PROPS in convert_to_fm24.py
+    # no Phln (hair length): left "unknown" for everyone, see docs/case-studies/2001-02.md
     for prop, odvl in (("Peth", -1), ("Phcl", 0), ("Pskt", -1)):
         if p.get(prop) is not None:
             b.integer(prop, p[prop], odvl)
@@ -540,7 +539,7 @@ def build_person(uid, p):
             b.integer("Psnu", c["Psnu"], None)
         # wage (Pcwg) not written: the save holds the wage the game generated at start when the database has
         # none (Totti: 0 in the FM21 editor, 42,170 in the save); the mod's own Pcwg records (75 in Italy) are
-        # added by convert_to_fm24.py's patch overlay. Same stored value in both games: the euro amounts
+        # added by the 2001/02 converter's patch overlay. Same stored value in both games: the euro amounts
         # differ only by each game's exchange rate (Batistuta 66,346 → €72,602 FM21 / €77,375 FM24).
     rows = (p.get("history") or {}).get("rows") or []
     for row in rows:  # save order; yror as stored (0 alone, 1, 2... for several rows in a year)

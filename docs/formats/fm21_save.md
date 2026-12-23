@@ -1,6 +1,6 @@
 # FM21 save (.fm) format
 
-Moved from docs/log/retro2001_findings.md (2026-12-15).
+Working notes of the [2001/02 case](../case-studies/2001-02.md), where this format was decoded.
 
 ## FM21 save format (`The 2001 02 DB v4.fm`, 2026-11-29)
 - Container (no encryption): `02 01 "fmf." 08 00 00` + u32 total + header; data from 0x1a = chunks `[u32 len][zstd frame]`
@@ -133,7 +133,7 @@ Moved from docs/log/retro2001_findings.md (2026-12-15).
   the patch, so they cannot be located this way.
 - FM21 editor check (user, 2026-11-30): save/XML 1 = Desconhecido (Totti), 3 = Comprido (Baggio, Torricelli, Doni),
   4 = Careca (Dabo, Falcone), 5 = Careca (Zago). FM24 shows an imported 1 as "Curto" - different numbering.
-  **User decision: hair length left "unknown" for everyone** - convert_to_fm24.py drops every Phln record
+  **User decision: hair length left "unknown" for everyone** - the 2001/02 converter drops every Phln record
   (DROP_PROPS) and person_builder.py writes none.
 
 ### International caps found (2026-11-30)
@@ -212,7 +212,7 @@ Moved from docs/log/retro2001_findings.md (2026-12-15).
   align_history is now a banded two-sided alignment (person without block: free; block without person: -1).
   Also the age check ignores year-1900 rows and allows rows from age 10 (Zambrotta at Bari aged 12). Result:
   5,841/6,251 blocks with club evidence (was 5,112); Italy rebuilt players matched by order only: 49 (was 172) -
-  listed by convert_to_fm24.py for spot checks. Checked: Samuel, Montella, Totti, Zambrotta, Music, Schopp
+  listed by the 2001/02 converter for spot checks. Checked: Samuel, Montella, Totti, Zambrotta, Music, Schopp
   (Sturm Graz / Hamburg 1996-97).
 - Thuram's favourite person row was empty (reason "Progenitor" = FM24 blank-row default): the target, Tigana
   2000066834, is in the 2,000,040,000-2,000,070,000 range - absent in FM24 and not re-created in this file. Rows to

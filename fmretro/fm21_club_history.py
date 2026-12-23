@@ -1,7 +1,7 @@
 """
 fm21_club_history.py
 Club league history (the FM editor's "Historial" of a club, Clhs) from an FM21 save, for the clubs of a
-country file whose history the mod cuts (Clhs row deletes) → output/2001/src/<country>_save_club_history.json.
+country file whose history the mod cuts (Clhs row deletes) → output/<profile>/src/<country>_save_club_history.json.
 
 Why: the mod deletes the FM21 rows 2002-2020 row by row; FM24 has other rows (2021-2023 that FM21 never had,
 years whose content FM24 corrected) that survive. With the FM21 final rows the converter can clear the FM24
@@ -172,7 +172,7 @@ COLUMN_ID["maximum_number_teams"] = 1836610669        # as in the MASTER sample
 
 
 def build_records(club_id, rows, version=2961):
-    """FM21-format records (converted to FM24 by convert_to_fm24.py): clear the club's Clhs list, then add
+    """FM21-format records (converted to FM24 by the 2001/02 converter): clear the club's Clhs list, then add
     every row: add (lsop 0) → year first (keeps the row unique) → the numbers → division last; each set names the
     full current row in its olvl (blank row: year 0, divi null, numbers 0, 24 teams, orde null)."""
     uid = club_id * MULT

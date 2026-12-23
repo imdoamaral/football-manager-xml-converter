@@ -1,12 +1,12 @@
 # Merge rules: how an overlay source combines with the retro values
 
 One place for the user's decisions on what an overlay source (FM17 in the 2001/02 work; FM19 / FM24 / FM17 in the
-2003/04 work) does to a person's values. Gathered 2026-12-06 from status.md, findings_2026-11.md and the code
-(person_builder.py, convert_to_fm24.py). Decided with FM17 as the source (user, 2026-12-05); for the 2003/04
+2003/04 work) does to a person's values. Gathered 2026-12-06 from the working notes and the code
+(person_builder.py, the 2001/02 converter). Decided with FM17 as the source (user, 2026-12-05); for the 2003/04
 work the same mechanics apply to every source, the ORDER of sources per field is set separately (below).
 
 ## Two kinds of fields
-**REPLACE** — the source's value wins outright; the retro value for that property is dropped (convert_to_fm24.py
+**REPLACE** — the source's value wins outright; the retro value for that property is dropped (the 2001/02 converter
 `F17_REPLACED`: the mod's own records of the property are not written).
 | Field | Props | Notes |
 |---|---|---|
@@ -95,7 +95,7 @@ listed, about 5.75x) and does not fall with age (Iniesta 11 → 17). Leadership 
 age, so FM13's value is a veteran's → steps 4-6 (Puyol 16, FM13 19 → 18).
 
 **Kept when above the reference** (FM13's lower value is mostly ageing; evidence in
-[../discussions/player_attributes.md](../discussions/player_attributes.md)), born up to 1983:
+[player_attributes.md](player_attributes.md)), born up to 1983:
 - acceleration, pace, agility, stamina: only raised, never lowered (Puyol: pace 18, FM13 14 → 18);
 - determination (Ronaldinho 17, FM13 14 → 17);
 - goalkeepers' reflexes, only when the anchor shows him at 35 or older: born up to 1977 with FM13, up to 1972 with FM07-08

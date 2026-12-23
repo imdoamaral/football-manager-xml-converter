@@ -3,16 +3,15 @@ db_profile.py
 Which retro database the pipeline works on. Every script imports this module instead of hard-coding
 the source XML, the saves and the output folders.
 
-Select with the environment variable FM_DB (default "2003"):
-    PowerShell:  $env:FM_DB = "2001"; python -m fmretro.split_fm_xml italy
-    bash:        FM_DB=2001 python -m fmretro.split_fm_xml italy
+One profile per source database: where its XML and saves are, the season it represents and how far its dates are
+from FM24's. Select with the environment variable FM_DB (default "2003").
+
+To work on another database, add a profile here (docs/approach/adapting.md): its folders are then
+output/<name>/src, output/<name>/fm24 and reference/<name>/.
 
 Profiles
-  2001  The 2001/02 retro DB for FM21 (the original project; Italy and Spain finished).
-        Outputs in output/2001/src and output/2001/fm24, references in reference/2001/.
-  2003  The 2003/04 retro DB: FM23 port by Ruh Roh / casualdevon (base of the conversion) and the
-        original FM19 release by MadScientistFM (validation only). Outputs in output/2003/src and
-        output/2003/fm24, references in reference/2003/.
+  2003  The 2003/04 retro database: FM23 port by Ruh Roh / casualdevon (base of the conversion) and the
+        original FM19 release by MadScientistFM. The worked example: docs/case-studies/2003-04/.
 """
 
 import os
@@ -21,30 +20,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANEXOS = os.path.join(BASE_DIR, "anexos-claude")
 
 
-def _first(*paths):
-    return next((p for p in paths if os.path.exists(p)), paths[0])
-
-
 PROFILES = {
-    "2001": dict(
-        label="2001/02 retro DB (FM21)",
-        master=_first(os.path.join(BASE_DIR, "The 2001 02 DB MASTER.xml"),
-                      os.path.join(ANEXOS, "The 2001 02 DB MASTER.xml")),
-        validation_xml=None,
-        save=os.path.join(ANEXOS, "The 2001 02 DB v5.fm"),
-        src_dir=os.path.join(BASE_DIR, "output", "2001", "src"),
-        out_dir=os.path.join(BASE_DIR, "output", "2001", "fm24"),
-        ref_dir=os.path.join(BASE_DIR, "reference", "2001"),
-        src_game="FM21",
-        records_est=1_141_867,
-        season_end_year=2002,
-        # the mod's person dates are real + 19 (FM21 starts in 2020); FM24 starts in 2023
-        date_shift_years=3,
-        # record versions the converter rewrites to the FM24 version (FM21 editor versions)
-        src_versions=("2959", "2961"),
-        # version written on records the pipeline builds itself (FM21 format, converted later)
-        build_version="2961",
-    ),
     "2003": dict(
         label="2003/04 retro DB (FM23 port, FM19 original for validation)",
         master=os.path.join(ANEXOS, "2003-04 Database (FM23).xml"),
@@ -89,12 +65,12 @@ for _d in (SRC_DIR, OUT_DIR):
 
 
 def src(*parts):
-    """Path of a source-side file (split output, save extracts): output/2001/src/<name> or output/2003/src/<name>."""
+    """Path of a source-side file (split output, save extracts): output/<profile>/src/<name>."""
     return os.path.join(SRC_DIR, *parts)
 
 
 def out(*parts):
-    """Path of an FM24-side file: output/2001/fm24/<name> or output/2003/fm24/<name>."""
+    """Path of an FM24-side file: output/<profile>/fm24/<name>."""
     return os.path.join(OUT_DIR, *parts)
 
 

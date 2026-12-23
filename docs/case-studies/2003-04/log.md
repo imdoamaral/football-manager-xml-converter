@@ -1,6 +1,6 @@
 # Decision log — 2003/04 retro DB (FM23 port + FM19 + FM13 → FM24)
 
-Dated findings and user decisions, oldest first (moved from docs/status.md on 2026-12-15). Current state and open items: [../status.md](../status.md).
+Dated findings and user decisions, oldest first (moved from docs/status.md on 2026-12-15). Current state and open items: [status.md](status.md). Paths in older entries are the ones of their date; `retro2001` files are in the tag `retro2001-final`.
 
 Source = the FM23 port by Ruh Roh / casualdevon ("shmevon" on Steam; 63 leagues); the original FM19 release by
 MadScientistFM (8 countries, attributes from CM 03/04) only VALIDATES (wages, values, history the ports lose).
@@ -77,7 +77,7 @@ Findings 2026-12-06:
   Pnph). History deletes of persons the layer clears dropped (6,451). Undated achievement deletes can still fail
   where FM24's row differs (Boca 2nd place) - would need FM24 rows (save). FM20-FM23 records with dated olvl
   not checked (no originals).
-- Saves renamed (2026-12-06, user): the "Israel Amaral - …" saves are FM24 (game_db version 3569 / "2430") →
+- Saves renamed (2026-12-06, user): the saves with the user's manager name are FM24 (game_db version 3569 / "2430") →
   `anexos-claude/FM24 - Ligas Jogáveis.fm`, `FM24 - Roma.fm`, `FM24 - Barcelona.fm`.
 - FM24 achievements (Ligas Jogáveis save, 2026-12-06, PARTIAL, scratch only): person_record_history_ls/dt as
   FM17; ls = 'tad.' header, u32 block count at 12 (45,008), blocks [u32 n][n u32 offsets]; dt rows 42 bytes,
@@ -848,3 +848,4 @@ File 354,997 records, PERSON / CLUB CHECK 0.
   - Eddy: his favourite, Roberto, is created further down the file (probable cause, to confirm at the re-import) → late_person_refs_last (only case in Italy).
   - Servi: one person. 2003/04 = Pizzighettone (C2, 7 games: tuttocalciatori.net, it.wikipedia squad; FM13: on loan, Perugia the season before) → SAME_PERSON 7985169 → 3271151483813797090, the 2002/03 Perugia row moves to him.
   - Italy 382,377 records, checks 0. After a new SAME_PERSON pair: build, fm13_db_reader, fm0708_reader, build again (the readers take the persons from the built file; else the dropped one gets FM13 records without a creation).
+- Repository reorganised around the approach (user, 2026-12-23): `docs/approach/` (method), `docs/formats/` (one page per format), `docs/case-studies/` (2003/04 here, 2001/02 in one page). `retro2001/`, `reference/2001/`, its logs and `tools/` removed from the tree (tag `retro2001-final`); `save_club_nations.py` moved to `fmretro/`; `<country>_save_comp_history.json` copied to `output/2003/src/`. Proof: Italy, Spain and Brazil built before and after, no record differs; Brazil's split identical. MIT license added.
