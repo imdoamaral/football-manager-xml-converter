@@ -1,7 +1,7 @@
 # Discussion: player attributes
 
 Discussion behind the rule of thirds v4 in [../rules/merge_rules.md](../rules/merge_rules.md), the rule in force (manual
-calibration; the build does not apply it). Mentions of v3 below are the rule of that moment.
+calibration; `retro2003/calibration.py` applies it in Spain's build). Mentions of v3 below are the rule of that moment.
 
 ## 2026-12-23: values the thirds should not pull down (Ronaldinho, Barcelona)
 

@@ -21,7 +21,8 @@ Layout (found 2026-12-15 on Totti / Pirlo / Del Piero, field order by correlatio
   64 injury proneness, 65 versatility.
 Player history (pl_hist_*.dat, raw): see player_history. Height / weight: see heights_weights.
 Match to the file's persons: surname (accent-free) + real birth date (file dates = real + 20 years), else
-first name + surname + birth year when one candidate, else the loose rules of loose_match (another year,
+first name + surname + birth year when one candidate, else the same full or common name + exact birth date (Fábio /
+Aurélio = Fábio Aurélio Rodrigues, "Fábio Aurélio"; user 2026-12-23), else the loose rules of loose_match (another year,
 surname spelling, first-name variant; 2026-12-16) → review list output/2003/fm24/<country>_fm13_loose_matches.md;
 matches the user rejects: mark the row's Note "REJECTED (user)" in that list (read back on the next run).
 """
@@ -367,6 +368,11 @@ def norm(s):
     return re.sub(r"[^a-z ]", "", unicodedata.normalize("NFKD", s or "").encode("ascii", "ignore").decode().lower()).strip()
 
 
+def whole_names(first, sur, common):
+    """The names a person can be known by, without spaces: first name + surname, common name."""
+    return {norm(x).replace(" ", "") for x in ((first or "") + (sur or ""), common)} - {""}
+
+
 def file_persons(country):
     """{uid: (first, surname, common, real birth date)} of the country file's persons (merged_check's reader)."""
     from retro2003 import merged_check as MC
@@ -444,8 +450,11 @@ def main():
     p13 = persons(db)
     by_sd, by_fsy = defaultdict(list), defaultdict(list)
     by_fdm, by_fd, by_sdm = defaultdict(list), defaultdict(list), defaultdict(list)
+    by_whole = defaultdict(list)
     for pid, v in p13.items():
         if v["dob"]:
+            for s in whole_names(v["Pfna"], v["Psna"], v["Pcna"]):
+                by_whole[(s, v["dob"])].append(pid)
             by_fd[(norm(v["Pfna"]), v["dob"])].append(pid)
         for sur in {norm(v["Psna"]), norm(v["Pcna"])} - {""}:
             if v["dob"]:
@@ -480,6 +489,10 @@ def main():
                 cand += by_fsy.get((norm(first), s, str(dob.year)), [])
             cand = list(dict.fromkeys(cand))
         how = "exact" if cand else ""
+        if not cand:       # Fábio Aurélio: the file's surname is part of FM13's first and common name
+            cand = list(dict.fromkeys(x for s in whole_names(first, sur, common)
+                                      for x in by_whole.get((s, dob.isoformat()), [])))
+            how = "full name"
         if not cand:       # loose rules (2026-12-16): one candidate only, listed for review
             cand, how = loose_match(first, sur, common, dob, p13, by_fdm, by_fd, by_sdm)
         if len(cand) == 1 and (u & 0xFFFFFFFF, cand[0]) in rejected:

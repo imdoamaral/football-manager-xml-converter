@@ -16,7 +16,7 @@ Usage:
 Matching: the file's base persons by their FM24 id (both FM24 ids; a person whose FM07-08 surname AND birth date
 both differ is left out), else the FM13 match's id; then surname + birth date, unique on both sides (FM07-08's
 created persons, renamed ones); then birth date + the same first name and a similar surname, or the same common
-name (spelling variants: Cafu de Morais / de Moraes).
+name (spelling variants: Cafu de Morais / de Moraes), or the same full name (Fábio Aurélio, user 2026-12-23).
 The change file holds only what differs from FM24: a group's fields it does not name are not taken (fields the
 FM24 database already has stay as the file has them).
 """
@@ -157,7 +157,8 @@ def main():
             # first name with a similar surname, or the same common name; one candidate
             h = [x for x in by_dob.get((dob.year, dob.month, dob.day), [])
                  if (f and norm(src[x].get("f")) == norm(f) and X.similar(norm(src[x].get("s")), norm(s)))
-                 or (c and norm(src[x].get("c")) == norm(c))]
+                 or (c and norm(src[x].get("c")) == norm(c))
+                 or X.whole_names(f, s, c) & X.whole_names(src[x].get("f"), src[x].get("s"), src[x].get("c"))]
             if len(h) == 1 and groups(src[h[0]]):
                 hit, how = h[0], "first or common name + birth date, surname variant"
         if hit is not None and (k, hit) in rejected:

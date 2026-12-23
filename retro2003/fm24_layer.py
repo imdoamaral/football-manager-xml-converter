@@ -5,9 +5,10 @@ the FM24 editor (the base: its records load unchanged, 2026-12-06). One XML per 
 file (last record wins).
 
 Usage: python -m retro2003.fm24_layer <country> [--club <team id> | --uids <id or uid,...>] [--no-manual-edits]
-                                                                                             (FM_DB=2003)
+                                        [--no-calibration]  (FM_DB=2003)
     --no-manual-edits: the user's edits made in the FM24 editor are not applied (user 2026-12-22: original database
     values); rows of the csv that did not come from an editor XML (weights checked by hand) still are.
+    --no-calibration: without the rule of thirds and the CA / PA rules (calibration.py, countries of its COUNTRIES)
     --club: a small TEST file instead (e.g. 1100 Roma): the country file's records of the persons whose
     current club (last Pcti) is that team, their creation (ADDR) records, then their layer records - one XML
     to open over the default FM24 database (the layer alone fails there: the port's created persons do not
@@ -54,6 +55,7 @@ import sys
 from fmretro import db_profile as DB
 from fmretro import fm21_club_history as H
 from fmretro.person_builder import Builder
+from retro2003 import calibration
 
 MULT = 2 ** 32 + 1
 FM24_VERSION = "3569"
@@ -3782,6 +3784,8 @@ def main():
     out = repeated_history_sets(out, stats)
     out = career_plan_deletes(out, stats)
     out = rebuild_kits(country, out, stats)
+    if country in calibration.COUNTRIES and "--no-calibration" not in sys.argv:
+        out = calibration.calibrate(country, out, stats, prop_id, from_template, ADDR_ID)
     out = manual_edits(country, out, stats)            # last: the user's editor values win
     person_check(country, out)
     club_check(country, out)

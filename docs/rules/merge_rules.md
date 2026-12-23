@@ -76,9 +76,9 @@ Positions (user 2026-12-18): a player the file gives positions gets all 14; a po
 
 2026-12-18 (user): injury proneness from FM07-08 over FM13 (the other hidden attributes stay FM13's), only for persons born up to 1983 since 2026-12-23 (user: born 1984 or later → FM13; Messi 14 in FM07-08, 5 in FM13 and the retro DB); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.
 
-## Rule of thirds v4 — the user's manual calibration (documentation only, not automated; user 2026-12-23)
+## Rule of thirds v4 — the user's calibration (user 2026-12-23; Spain's build applies it: `retro2003/calibration.py`)
 Used by the user in the manual calibration rounds in the FM24 editor (Roma, Milan, Juventus, Inter so far). The code
-does not apply it; the user's edits are captured in `reference/2003/manual_edits/` and applied last. Replaces the
+applies it to the countries of calibration.COUNTRIES (Spain, all players, user 2026-12-23), before the user's edits; these are captured in `reference/2003/manual_edits/` and applied last. Replaces the
 two practices of 2026-12-20, the user's v2 document and v3 (2026-12-22: FM07-08 was the reference of the higher-value list
 for players born up to 1983). "Original" = the 2003/04 value, "reference" = the anchor FM's.
 
@@ -129,7 +129,10 @@ see the downward exception in the next section.
 **Dropped from v2:** the 23-27 anchor window with its tie-break and long-peak cases, the separate volatile list, CA compensation,
 the criteria and 3-attribute limit of the ±1 margin, the floor of 17 for identity attributes.
 
-## CA / PA of young players — the user's rule (documentation only, not automated; user 2026-12-22)
+## CA / PA of young players — the user's rule (user 2026-12-22; applied by `retro2003/calibration.py`, Spain)
+The editor's recommended CA is not in the file: the build estimates it and writes the downward exception only when the CA is
+13 or more above the estimate; 7 to 12 above → listed in `output/2003/fm24/<country>_calibration.md` to be read in the editor.
+
 Goal: keep high-PA youngsters from starting with very low attributes, developing out of character and never getting
 near the player they became. Scope: ages 14 to 21 (14 = the game's minimum; 19-21
 added by the user 2026-12-23). Older players: the CA is never edited, but for the 22-23 case below. Applied AFTER the rule of thirds.
