@@ -111,6 +111,7 @@ Details: [CLAUDE.md](CLAUDE.md) (2001/02 rules) and [docs/log/retro2001.md](docs
 | [docs/new_country.md](docs/new_country.md) | generating a 2003/04 country, step by step |
 | [docs/rules/](docs/rules/) | merge rules per field; confirmed ids and the minimum id standard |
 | [docs/formats/](docs/formats/) | editor XML records, FM21 and FM17 save formats. FM13 / FM19 / FM23 / FM24 formats are in the docstrings of their readers |
+| [docs/discussions/](docs/discussions/) | open discussions, not rules yet |
 | [docs/log/](docs/log/) | dated findings and decisions per database |
 | [docs/checklists/](docs/checklists/) | in-game checks after an import |
 

@@ -2666,7 +2666,7 @@ def fm0708_fill(country, data, stats):
     (<country>_fm0708.json, fm0708_reader.py) - only the fields FM07-08 names (a partial personality = those
     fields only); FM13's groups are kept as they are (Maldini: FM13 personality). Hidden attributes taken as
     FM07-08 has them, aged 4 years (user: Maldini's injury proneness 17). Exception: injury proneness from FM07-08
-    also over FM13's (user 2026-12-18). Positions of POSITIONS_FROM_PORT: neither source. Players, coaches and
+    also over FM13's (user 2026-12-18), but for persons born 1984 or later (user 2026-12-23). Positions of POSITIONS_FROM_PORT: neither source. Players, coaches and
     directors alike; staff attributes still only for 2003/04 non-players (fm13_records)."""
     path = DB.src(f"{country}_fm0708.json")
     if not os.path.exists(path):
@@ -2683,6 +2683,10 @@ def fm0708_fill(country, data, stats):
         v = merged.setdefault(k, {})
         used = False
         pdij = (g.get("hidden") or {}).get("PDij")
+        if pdij and (v.get("hidden") or {}).get("PDij") and (v.get("dob") or "") >= "1984":
+            # born 1984 or later: FM13's (user 2026-12-23: Messi 14 in FM07-08, 5 in FM13 and the retro DB)
+            stats["FM07-08: injury proneness left at FM13's (born 1984+)"] += v["hidden"]["PDij"] != pdij
+            pdij = None
         if pdij and any(x for x in (v.get("hidden") or {}).values() if x) and v["hidden"].get("PDij") != pdij:
             # injury proneness: FM07-08 over FM13 (user 2026-12-18 - FM13 is 2012, veterans' values inflated:
             # Buffon 17 → 10, Nesta 19 → 9); the other hidden attributes stay FM13's

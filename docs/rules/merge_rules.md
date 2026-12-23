@@ -74,7 +74,7 @@ Positions (user 2026-12-18): a player the file gives positions gets all 14; a po
 
 2026-12-20 (user): height / weight - for persons the file creates and writes no value for (FM19 / FM23 empty), FM07-08's value, else FM13's (2012); FM19 / FM23 / FM24 values never replaced. Exception to the order above: FM07-08 first here (2007/08 is closer to 2003/04 - more realism).
 
-2026-12-18 (user): injury proneness from FM07-08 over FM13 (the other hidden attributes stay FM13's); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.
+2026-12-18 (user): injury proneness from FM07-08 over FM13 (the other hidden attributes stay FM13's), only for persons born up to 1983 since 2026-12-23 (user: born 1984 or later → FM13; Messi 14 in FM07-08, 5 in FM13 and the retro DB); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.
 
 ## Rule of thirds v3 — the user's manual calibration (documentation only, not automated; user 2026-12-22)
 Used by the user in the manual calibration rounds in the FM24 editor (Roma, Milan, Juventus, Inter so far). The code
@@ -92,23 +92,31 @@ Real birth years. Born up to 1983 = 29 or older in 2012, when the physical decli
 in the indicated FM (e.g. retired by 2012: Maldini, Montella) → the other FM.
 
 **Higher-value list:** physical - all eight (acceleration, pace, agility, stamina, strength, jumping, balance, natural
-fitness); mental - work rate, off the ball, bravery, aggression, determination, leadership, flair; technical -
+fitness); mental - work rate, off the ball, bravery, aggression, determination, leadership, flair, teamwork; technical -
 dribbling only (tackling left out: it falls only at the end of the career).
+
+Teamwork (added by the user 2026-12-23): its reference is FM13 at every age, not FM07-08. It is slow to develop in game (community
+figures: the highest growth cost of those listed, about 5.75x) and does not fall with age (FM07-08 → FM13: -0.1 to +0.3 on average).
+Below the reference → the reference (Iniesta 11 → 17); above it → steps 4-6.
 
 **2. Steps per attribute**
 1. Original without a value (0) → the reference.
 2. Higher-value list, original below the reference → the reference, at any age.
 3. Flair above the reference: born 1979 or later → the reference; born up to 1978 → steps 4-6, like dribbling.
-4. Thirds: move the original towards the reference by difference / 3 rounded UP; a difference of 1 is not adjusted
+4. Thirds: move the original towards the reference by difference / 3 rounded UP; a difference of 1 skips this step
    (2-3 → 1, 4-6 → 2, 7-9 → 3, 10-12 → 4, 13-15 → 5, 16-18 → 6, 19 → 7).
-5. ±1: move 1 more point towards the reference, unless the value is already within 1 point of it (so 1 point
-   above stays, whatever the CA).
+5. ±1, once: move 1 more point towards the reference. Below it, always, also when that reaches the reference (user
+   2026-12-23: Messi's first touch 19 after the thirds, reference 20 → 20; an original 1 below → the reference).
+   Above it, a value within 1 point stays (so 1 point above stays, whatever the CA).
 6. Cap: only if the value is still 4 or more points away → exactly 3 points from the reference.
 
-Steps 4-6 in short, above or below: original difference 1-4 → ends 1 away; 5 → 2 away; 6 or more → 3 away.
+Steps 4-6 in short. Below the reference: original difference 1-2 → the reference; 3-4 → ends 1 away; 5 → 2 away; 6 or
+more → 3 away. Above: 1-4 → 1 away; 5 → 2 away; 6 or more → 3 away.
 Examples: 6 with reference 15 → 9 → 10 → 12; 20 with reference 12 → 17 → 16 → 15.
 
 **3. CA:** no manual compensation; the game shifts the CA-weighted attributes to fit the CA when a save starts.
+
+**Under discussion:** values not to pull down (pace, determination...): [../discussions/player_attributes.md](../discussions/player_attributes.md).
 
 **Known limit:** those born up to 1978 were already 29 or older in 2007, so FM07-08 may show some decline too.
 
@@ -117,34 +125,49 @@ the criteria and 3-attribute limit of the ±1 margin, the floor of 17 for identi
 
 ## CA / PA of young players — the user's rule (documentation only, not automated; user 2026-12-22)
 Goal: keep high-PA youngsters from starting with very low attributes, developing out of character and never getting
-near the player they became. Scope: ages 14 to 18 (14 = the game's minimum). Applied AFTER the rule of thirds.
+near the player they became. Scope: ages 14 to 21 (14 = the game's minimum; 19-21
+added by the user 2026-12-23). Older players: the CA is never edited, but for the 22-23 case below. Applied AFTER the rule of thirds.
+
+**Fixed PA from FM13 (user 2026-12-23), before the CA:** a negative PA is replaced by FM13's when FM13's is fixed, 170 or
+more, and inside the negative PA's draw range (Iniesta: -10 = 170-200, FM13 187 → 187). Below the range the negative PA
+stays: a prospect who did not make it can still make it in the game. The CA then follows the fixed-PA formula (Iniesta,
+19: 187 - 35 → 124 → 152). Players it reaches in the files of 2026-12-23: Spain - Iniesta 187, Eto'o 184, Torres 184,
+David Silva 178, Valdes 175, Reina 175, Pique 174, Jesus Navas 174, Daniel Alves 173, Sergio Ramos 172, Busquets 172,
+Mata 170, Vicente 170; Brazil - Thiago Silva 183, Marcelo 175, Willian 172, Hulk 172; Italy - Marchisio 175.
 
 Reference CA = PA - the age's gap:
 
-| Age | 14 | 15 | 16 | 17 | 18 |
-|---|---|---|---|---|---|
-| Gap | 100 | 80 | 60 | 50 | 40 |
+| Age | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 |
+|---|---|---|---|---|---|---|---|---|
+| Gap | 100 | 80 | 60 | 50 | 40 | 35 | 30 | 25 |
+
+19-21: about the most developed quarter of the 2003/04 database's players with PA 165+ (gap 35 / 29 / 20; medians 46 / 37 / 26).
+
+**Ages 22-23 (user 2026-12-23):** CA = PA - 20, only upwards, and only when the player's CA in FM13 is 170 or more (he did
+become a top player; many 2003/04 PAs of that age are inflated: Brighi 181, FM13 CA 135). Xavi, 23: 184 - 20 → 150 → 164
+(FM13 CA 182). Of the players aged 22-23 with fixed PA 170+ in Spain, Italy and Brazil found in FM13, only Xavi and Casillas
+(already 175) pass. Not found in FM13 → not edited.
 
 - Fixed PA: safe CA = maximum CA = PA - gap (18 years old, PA 145 → 105).
 - Negative PA (the game draws the PA in a range): safe CA = lowest draw - gap, maximum CA = highest draw - gap.
 
 Safe / maximum CA by negative PA (ranges given by the user 2026-12-22; "-" = the formula gives 0 or less):
 
-| PA | Draw | 14 | 15 | 16 | 17 | 18 |
-|---|---|---|---|---|---|---|
-| -10 | 170-200 | 70 / 100 | 90 / 120 | 110 / 140 | 120 / 150 | 130 / 160 |
-| -95 | 160-190 | 60 / 90 | 80 / 110 | 100 / 130 | 110 / 140 | 120 / 150 |
-| -9 | 150-180 | 50 / 80 | 70 / 100 | 90 / 120 | 100 / 130 | 110 / 140 |
-| -85 | 140-170 | 40 / 70 | 60 / 90 | 80 / 110 | 90 / 120 | 100 / 130 |
-| -8 | 130-160 | 30 / 60 | 50 / 80 | 70 / 100 | 80 / 110 | 90 / 120 |
-| -75 | 120-150 | 20 / 50 | 40 / 70 | 60 / 90 | 70 / 100 | 80 / 110 |
-| -7 | 110-140 | 10 / 40 | 30 / 60 | 50 / 80 | 60 / 90 | 70 / 100 |
-| -65 | 100-130 | - / 30 | 20 / 50 | 40 / 70 | 50 / 80 | 60 / 90 |
-| -6 | 90-120 | - / 20 | 10 / 40 | 30 / 60 | 40 / 70 | 50 / 80 |
-| -55 | 80-110 | - / 10 | - / 30 | 20 / 50 | 30 / 60 | 40 / 70 |
-| -5 | 70-100 | - / - | - / 20 | 10 / 40 | 20 / 50 | 30 / 60 |
-| -45 | 60-90 | - / - | - / 10 | - / 30 | 10 / 40 | 20 / 50 |
-| -4 | 50-80 | - / - | - / - | - / 20 | - / 30 | 10 / 40 |
+| PA | Draw | 14 | 15 | 16 | 17 | 18 | 19 | 20 | 21 |
+|---|---|---|---|---|---|---|---|---|---|
+| -10 | 170-200 | 70 / 100 | 90 / 120 | 110 / 140 | 120 / 150 | 130 / 160 | 135 / 165 | 140 / 170 | 145 / 175 |
+| -95 | 160-190 | 60 / 90 | 80 / 110 | 100 / 130 | 110 / 140 | 120 / 150 | 125 / 155 | 130 / 160 | 135 / 165 |
+| -9 | 150-180 | 50 / 80 | 70 / 100 | 90 / 120 | 100 / 130 | 110 / 140 | 115 / 145 | 120 / 150 | 125 / 155 |
+| -85 | 140-170 | 40 / 70 | 60 / 90 | 80 / 110 | 90 / 120 | 100 / 130 | 105 / 135 | 110 / 140 | 115 / 145 |
+| -8 | 130-160 | 30 / 60 | 50 / 80 | 70 / 100 | 80 / 110 | 90 / 120 | 95 / 125 | 100 / 130 | 105 / 135 |
+| -75 | 120-150 | 20 / 50 | 40 / 70 | 60 / 90 | 70 / 100 | 80 / 110 | 85 / 115 | 90 / 120 | 95 / 125 |
+| -7 | 110-140 | 10 / 40 | 30 / 60 | 50 / 80 | 60 / 90 | 70 / 100 | 75 / 105 | 80 / 110 | 85 / 115 |
+| -65 | 100-130 | - / 30 | 20 / 50 | 40 / 70 | 50 / 80 | 60 / 90 | 65 / 95 | 70 / 100 | 75 / 105 |
+| -6 | 90-120 | - / 20 | 10 / 40 | 30 / 60 | 40 / 70 | 50 / 80 | 55 / 85 | 60 / 90 | 65 / 95 |
+| -55 | 80-110 | - / 10 | - / 30 | 20 / 50 | 30 / 60 | 40 / 70 | 45 / 75 | 50 / 80 | 55 / 85 |
+| -5 | 70-100 | - / - | - / 20 | 10 / 40 | 20 / 50 | 30 / 60 | 35 / 65 | 40 / 70 | 45 / 75 |
+| -45 | 60-90 | - / - | - / 10 | - / 30 | 10 / 40 | 20 / 50 | 25 / 55 | 30 / 60 | 35 / 65 |
+| -4 | 50-80 | - / - | - / - | - / 20 | - / 30 | 10 / 40 | 15 / 45 | 20 / 50 | 25 / 55 |
 
 - The adjustment is always upwards: CA below the safe value → raise it to the safe value; at or above it → not reduced.
 - Middle of the range (option for the big prospects the user most wants to preserve, negative PA only): safe CA + 15 = the

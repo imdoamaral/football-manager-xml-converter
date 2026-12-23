@@ -84,7 +84,7 @@ of 110 players.
 
 | Item | Priority |
 |---|---|
-| Physical attributes: FM07-08 or FM13 for players already old in FM13 - undecided; the user looks for a method to raise FM13's (user 2026-12-22) | user |
+| Physical attributes: FM07-08 or FM13 for players already old in FM13 - undecided; the user looks for a method to raise FM13's (user 2026-12-22); suggested change to rule v3, pending: born up to 1983, physicals only raised, with FM13 as the reference; determination above it kept - [discussions/player_attributes.md](discussions/player_attributes.md) | user |
 | Current rules on young / top players (Messi, Xavi, Iniesta): are they enough for their main attributes? (user 2026-12-22) | user |
 | Attributes the port never names keep FM24's value (mostly young players it did not edit: Pique, Busquets, Alba); Messi written as a test | to decide |
 | Legends / icons / club favourite persons: one rule for the three (FM24's Cfvp rows not decoded yet) | medium |
@@ -94,6 +94,7 @@ of 110 players.
 | Port typos in names FM13 has right (Abruzzesse, Cacciagla, Gentillini) | low |
 | Fields FM13 lacks (preferred number, second nationality, career plans): none from FM17 (user) | closed |
 | Next countries: the same pipeline after Italy is validated | next |
+| "Rest of the world" file of 2003/04, persons only, for those at clubs of countries without a file (user 2026-12-23). Today they are in no file: 4,508 base persons without an owner (`output/2003/src/unassigned_persons.txt`: Guardiola, Hierro, Batistuta, Blanco, Leboeuf...), and the Empty Database deletes at least Guardiola (1120). Part of them get an owner when their club's country is built. Needs first: the club → nation table of the 2003/04 save (`save_club_nations.json` exists only for 2001/02). fm24_layer never ran for `rest_of_world` | after the main countries |
 
 ## 2001/02 retro DB → FM24 (paused since 2026-12-06)
 
