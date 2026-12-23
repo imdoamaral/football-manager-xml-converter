@@ -24,9 +24,9 @@ FM24's favourite clubs written), `--no-manual-edits`, 382,377 records, checks 0;
 used, user), not imported yet. Before it (2026-12-22): `spain_fm24_final_before_calibration_2026-12-23.xml`, 294,343 records, PERSON / CLUB CHECK 0, division sizes
 20 / 22 / 20x2 / 18x5. Imported by the user but for the last fix (see "Waiting for the user").
 
-**Brazil (third build, 2026-12-23; made before the attribute repairs ran for it: a new build adds 10,846 of them):** `output/2003/fm24/brazil_fm24_final.xml`, 163,614 records, 2,172 persons,
-PERSON / CLUB CHECK 0, divisions 20 / 20 / 20, no person shared with Italy / Spain. Second build imported by the user
-2026-12-23: no failed change in persons or clubs; the third only merges Jonatas. Division list for review: `output/2003/fm24/brazil_divisions.md` (PROVISIONAL: 5 clubs of the Serie C are filled in).
+**Brazil (fourth build, 2026-12-23):** `output/2003/fm24/brazil_fm24_final.xml`, 174,898 records, PERSON / CLUB CHECK 0, divisions
+20 / 20 / 20; attribute repairs (10,846 values, 972 players), no balancing; not imported yet. Previous file:
+`brazil_fm24_final_before_repairs_2026-12-23.xml`; the second build was imported by the user with no failed change. Division list for review: `output/2003/fm24/brazil_divisions.md` (PROVISIONAL: 5 clubs of the Serie C are filled in).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
 variants; review list `output/2003/fm24/italy_fm13_loose_matches.md`, rejections marked "REJECTED (user)" there:
