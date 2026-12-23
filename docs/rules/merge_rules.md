@@ -76,32 +76,39 @@ Positions (user 2026-12-18): a player the file gives positions gets all 14; a po
 
 2026-12-18 (user): injury proneness from FM07-08 over FM13 (the other hidden attributes stay FM13's), only for persons born up to 1983 since 2026-12-23 (user: born 1984 or later → FM13; Messi 14 in FM07-08, 5 in FM13 and the retro DB); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.
 
-## Rule of thirds v3 — the user's manual calibration (documentation only, not automated; user 2026-12-22)
+## Rule of thirds v4 — the user's manual calibration (documentation only, not automated; user 2026-12-23)
 Used by the user in the manual calibration rounds in the FM24 editor (Roma, Milan, Juventus, Inter so far). The code
 does not apply it; the user's edits are captured in `reference/2003/manual_edits/` and applied last. Replaces the
-two practices of 2026-12-20 and the user's v2 document. "Original" = the 2003/04 value, "reference" = the anchor FM's.
+two practices of 2026-12-20, the user's v2 document and v3 (2026-12-22: FM07-08 was the reference of the higher-value list
+for players born up to 1983). "Original" = the 2003/04 value, "reference" = the anchor FM's.
 
-**1. Reference FM (anchor)**
-
-| Attributes | Born up to 1983 | Born 1984 or later |
-|---|---|---|
-| General (all others) | FM13 | FM13 |
-| Higher-value list (below) | FM07-08 | FM13 |
-
-Real birth years. Born up to 1983 = 29 or older in 2012, when the physical decline starts. Player or attributes missing
-in the indicated FM (e.g. retired by 2012: Maldini, Montella) → the other FM.
+**1. Reference FM (anchor):** FM13, for every attribute and every age. Player or attribute missing in FM13 (e.g. retired by
+2012: Maldini, Montella) → FM07-08. Read the values in the editor, not on the game's player screen: the game shifts the
+CA-weighted attributes (Rüştü: most 1 higher on screen). Real birth years; born up to 1983 = 29 or older in 2012, when the physical decline starts.
 
 **Higher-value list:** physical - all eight (acceleration, pace, agility, stamina, strength, jumping, balance, natural
-fitness); mental - work rate, off the ball, bravery, aggression, determination, leadership, flair, teamwork; technical -
+fitness); mental - work rate, off the ball, bravery, aggression, determination, flair, teamwork; technical -
 dribbling only (tackling left out: it falls only at the end of the career).
 
-Teamwork (added by the user 2026-12-23): its reference is FM13 at every age, not FM07-08. It is slow to develop in game (community
-figures: the highest growth cost of those listed, about 5.75x) and does not fall with age (FM07-08 → FM13: -0.1 to +0.3 on average).
-Below the reference → the reference (Iniesta 11 → 17); above it → steps 4-6.
+Teamwork (added by the user 2026-12-23) is slow to develop in game (community figures: the highest growth cost of those
+listed, about 5.75x) and does not fall with age (Iniesta 11 → 17). Leadership left the list (user 2026-12-23): it rises with
+age, so FM13's value is a veteran's → steps 4-6 (Puyol 16, FM13 19 → 18).
+
+**Kept when above the reference** (FM13's lower value is mostly ageing; evidence in
+[../discussions/player_attributes.md](../discussions/player_attributes.md)), born up to 1983:
+- acceleration, pace, agility, stamina: only raised, never lowered (Puyol: pace 18, FM13 14 → 18);
+- determination (Ronaldinho 17, FM13 14 → 17);
+- goalkeepers' reflexes, only when the anchor shows him at 35 or older: born up to 1977 with FM13, up to 1972 with FM07-08
+  (below the anchor, and all other goalkeeping attributes: steps 4-6).
+
+Strength, jumping, balance and natural fitness above the reference → steps 4-6 at any age (user 2026-12-23): they fall little
+with age (natural fitness is lower in FM13 for young players too: Riquelme 14, FM13 11 → 12), so a
+higher original is not explained by ageing (Riquelme's strength 14, FM13 10 → 11; Puyol's 18, FM13 16 → 17).
 
 **2. Steps per attribute**
 1. Original without a value (0) → the reference.
-2. Higher-value list, original below the reference → the reference, at any age.
+2. Higher-value list, original below the reference → the reference, at any age. At or above the
+   reference, the attributes of "Kept when above" (with their birth years) → the original, no further step.
 3. Flair above the reference: born 1979 or later → the reference; born up to 1978 → steps 4-6, like dribbling.
 4. Thirds: move the original towards the reference by difference / 3 rounded UP; a difference of 1 skips this step
    (2-3 → 1, 4-6 → 2, 7-9 → 3, 10-12 → 4, 13-15 → 5, 16-18 → 6, 19 → 7).
@@ -116,9 +123,7 @@ Examples: 6 with reference 15 → 9 → 10 → 12; 20 with reference 12 → 17 �
 
 **3. CA:** no manual compensation; the game shifts the CA-weighted attributes to fit the CA when a save starts.
 
-**Under discussion:** values not to pull down (pace, determination...): [../discussions/player_attributes.md](../discussions/player_attributes.md).
-
-**Known limit:** those born up to 1978 were already 29 or older in 2007, so FM07-08 may show some decline too.
+**Known risk:** an original that is simply too high also stays (Carew: acceleration 15, FM13 10, FM07-08 7) - check by eye.
 
 **Dropped from v2:** the 23-27 anchor window with its tie-break and long-peak cases, the separate volatile list, CA compensation,
 the criteria and 3-attribute limit of the ±1 margin, the floor of 17 for identity attributes.

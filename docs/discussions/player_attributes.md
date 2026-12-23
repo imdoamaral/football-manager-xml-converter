@@ -1,7 +1,7 @@
 # Discussion: player attributes
 
-Open discussion on the manual calibration of player attributes. **Nothing here is a rule yet**: the rule in force is the
-rule of thirds v3 in [../rules/merge_rules.md](../rules/merge_rules.md), and the build applies neither.
+Discussion behind the rule of thirds v4 in [../rules/merge_rules.md](../rules/merge_rules.md), the rule in force (manual
+calibration; the build does not apply it). Mentions of v3 below are the rule of that moment.
 
 ## 2026-12-23: values the thirds should not pull down (Ronaldinho, Barcelona)
 
@@ -47,7 +47,7 @@ Mean FM13 minus FM07-08 value of the same player (7,722 players in both, matched
 - Limits: the 2007/08 database is a community change file, so part of its values are its author's. Both sides are FM
   databases; the 2003/04 values are not used as evidence here.
 
-### Suggested change to rule v3 (pending; recorded at the user's request, 2026-12-23)
+### Change to rule v3 (adopted as v4 by the user, 2026-12-23)
 
 For players born up to 1983:
 
@@ -69,9 +69,54 @@ Settled the same day: leadership, work rate and decisions had been moved differe
 the user in the editor). Concentration 12 → 13 and teamwork 11 → 12 were right: the ±1 step also applies when it reaches
 the reference from below, and v3's step 5 now says so. By that text decisions 14 with reference 16 give 16, not 15.
 
-Still to settle before it becomes a rule: the reference for the other attributes of v3's list (work rate, off the ball,
-bravery, aggression, determination, leadership, flair, dribbling), which v3 takes from FM07-08 for these players.
-Ronaldinho was done with FM13.
+The reference of the other attributes of the higher-value list is FM13 too (user, on Puyol): v4 has one reference.
+
+### Strength, jumping, balance (Riquelme, adopted in v4 the same day)
+
+Riquelme (born 1978): strength 14 in the original, 12 in FM07-08, 10 in FM13. Mean FM07-08 → FM13 change of players born
+1976-79: strength -0.7, jumping -0.7, balance -0.2, against -2.1 for acceleration and pace; only 9% lost 4 or more points of
+strength. Above the reference these three go back to the thirds and ±1; the other five physical attributes are still kept.
+
+### Review of the whole rule: decline and difficulty to develop (user, 2026-12-23)
+
+Decline, FM07-08 → FM13, mean change by age in 2012 (outfield, 7,722 pairs less goalkeepers):
+
+| Attribute | 27-29 | 30-32 | 33-35 | 36-38 |
+|---|---|---|---|---|
+| Acceleration | -0.7 | -1.4 | -2.2 | -2.8 |
+| Pace | -0.8 | -1.4 | -2.1 | -2.8 |
+| Stamina | -0.2 | -0.9 | -1.9 | -2.8 |
+| Agility | -0.2 | -0.8 | -1.1 | -1.7 |
+| Natural fitness | -0.7 | -0.9 | -1.1 | -0.9 |
+| Jumping | -0.4 | -0.6 | -0.8 | -1.0 |
+| Strength | +0.1 | -0.3 | -0.6 | -1.2 |
+| Balance | +0.2 | 0.0 | -0.2 | -0.4 |
+| Dribbling | -0.4 | -0.8 | -0.8 | -1.0 |
+| Work rate | -0.1 | -0.6 | -0.8 | -1.0 |
+| Off the ball | +0.1 | -0.5 | -0.7 | -1.0 |
+| Leadership | +0.6 | +0.8 | +1.2 | +1.4 |
+
+Other technical attributes 0 to -0.7 at 33-35, other mental ones about 0 (flair -0.6).
+
+Goalkeepers (806 pairs): 31-34 almost nothing; 35-38 reflexes -1.5, agility -1.5, the rest -0.8 to +0.1; 39+ (about 40
+keepers, survivors only) agility -3.1, reflexes -2.6, aerial reach -1.9, rushing out -1.8, handling -1.6, one on ones -1.2,
+command of area -0.5, throwing -0.4, communication +0.2.
+
+Community analysis of FM24's development code (one FM-Arena user, partly tested; not official):
+- [decline](https://fm-arena.com/threads/fm24-play-decline-when-and-why.941/): acceleration, pace, agility, strength, stamina fall
+  from 29-33, balance at half that speed or less, jumping not; dribbling slips from 28; reflexes drop fast late in the career;
+  work rate only in the late 30s; other mental attributes, passing, technique, first touch hardly; teamwork and leadership never.
+- [growth cost](https://fm-arena.com/threads/summary-of-recent-findings-for-optimal-play-in-fm24.152/page-10): teamwork 5.75x, marking
+  about 4x, composure / concentration / vision / flair 2.5-3x; from a summary of page 3 only: strength 3.35-4.25x, natural fitness
+  2.15x. Dribbling, jumping, work rate, natural fitness and concentration are called hard to train. No figure found for bravery,
+  aggression, leadership.
+
+Limits: the sources disagree on strength (the code drops it with pace, the databases little). Marking, composure and concentration
+stay out of the higher-value list although costly: in the 55 young players with CA +20 or more between the two databases they rose
+1.6-2.0 on average (small sample).
+
+Adopted: leadership out of the higher-value list; natural fitness above the reference → thirds (the weakest evidence of the three:
+its gap exists at 27-29 already); goalkeepers' reflexes kept when the anchor shows him at 35 or older.
 
 ### Technical note: FM13 attribute bytes
 
