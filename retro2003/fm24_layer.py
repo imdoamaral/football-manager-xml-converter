@@ -1857,6 +1857,12 @@ def merge_orphan_duplicates(out, stats):
     return out
 
 
+# dropped copies whose personality is all 0: not moved to the kept person (Pere Marti, user 2026-12-23)
+EMPTY_PERSONALITY = {912091656549211339}
+PERSONALITY_IDS = {str(int.from_bytes(p, "big"))
+                   for p in (b"Pada", b"Pamb", b"Pcvy", b"Ploy", b"Ppre", b"Ppro", b"Pspo", b"Ptem")}
+
+
 def move_records(out, move, props, stats, label):
     """Records of each person u of move go to move[u]: properties the target lacks are moved (uid rewritten;
     row deletes and the creation record dropped), the rest dropped.
@@ -1871,7 +1877,8 @@ def move_records(out, move, props, stats, label):
             kept.append(r)
             continue
         u, prop = int(m.group(1)), m.group(2)
-        if prop in props[move[u]] or 'lsop" value="2"' in r or prop == "1094992978":
+        if (prop in props[move[u]] or 'lsop" value="2"' in r or prop == "1094992978"
+                or u in EMPTY_PERSONALITY and prop in PERSONALITY_IDS):
             stats[f"{label}: record dropped (the kept person has it)"] += 1
             continue
         moved[move[u]].append(r.replace(f'<large id="db_unique_id" value="{u}"/>',
@@ -1899,6 +1906,7 @@ SAME_PERSON = {
     11993: 88559251146570895,             # Alberto Lopez: "Lopez" / "Lopez Fernandez", same CA / PA
     2110168175268503564: 3390287558707944648,   # Miguel de las Cuevas, created twice by the port (user 2026-12-22)
     3377796011315068225: 1423738882665121517,   # Jonatas Domingo(s), Flamengo: kept = the FM19 original (user 2026-12-23)
+    912091656549211339: 7453257,          # Pere Marti Castello, Villarreal: kept = the one with a career history (user 2026-12-23)
 }
 
 
