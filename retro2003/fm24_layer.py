@@ -1892,6 +1892,7 @@ SAME_PERSON = {
     1121: 3446904045239057814,            # Angel Cuellar: absent orphan "Cuellar" / re-creation "Cuellar Llanos"
     11993: 88559251146570895,             # Alberto Lopez: "Lopez" / "Lopez Fernandez", same CA / PA
     2110168175268503564: 3390287558707944648,   # Miguel de las Cuevas, created twice by the port (user 2026-12-22)
+    3377796011315068225: 1423738882665121517,   # Jonatas Domingo(s), Flamengo: kept = the FM19 original (user 2026-12-23)
 }
 
 

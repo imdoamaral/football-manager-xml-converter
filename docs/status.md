@@ -25,8 +25,8 @@ fm24_layer → fm23_history, fm13_db_reader → fm0708_reader, fm24_save_relatio
 matches changed, fm13_db_reader → fm0708_reader / fm24_save_relations → fm24_layer once more (the FM13 pass reads
 the built file: PERSON CHECK is not 0 while it is stale).
 
-**Brazil (second build, 2026-12-23):** `output/2003/fm24/brazil_fm24_final.xml`, 163,695 records, 2,173 persons,
-PERSON / CLUB CHECK 0, divisions 20 / 20 / 20, no person shared with Italy / Spain. Imported by the user 2026-12-23: no failed change in persons or clubs. Division list for
+**Brazil (third build, 2026-12-23):** `output/2003/fm24/brazil_fm24_final.xml`, 163,614 records, 2,172 persons,
+PERSON / CLUB CHECK 0, divisions 20 / 20 / 20, no person shared with Italy / Spain. Second build imported by the user 2026-12-23: no failed change in persons or clubs; the third only merges Jonatas. Division list for
 review: `output/2003/fm24/brazil_divisions.md` (PROVISIONAL: 5 clubs of the Serie C are filled in).
 
 **2026-12-16:** FM13 / FM19 matches widened (birth year off by one or more, surname spellings, first-name
@@ -55,7 +55,7 @@ reference/2003/manual_edits/italy.csv and applied last (user 2026-12-18); 2026-1
 of 110 players.
 
 **Waiting for the user**
-- Brazil: merge with the Empty Database and a new game; the 5 filled Serie C clubs to confirm; 9 possible
+- Brazil: merge with the Empty Database and a new game; the 5 filled Serie C clubs to confirm; 8 possible
   duplicate pairs (log); nation 1651's transfer / wage values from the editor (reference/2003/nation_tables/brazil.json -
   without it the nation tables and the Tchl deletes are skipped); export of the 2022/23 competition history; Serie D
   and state championship sizes (not readable from the saves).
