@@ -29,6 +29,6 @@ date: +7 nation (u32), +11 position in the personality table (u32).
   | 57, 60, 63, 64, 65 | dirtiness, consistency, important matches, injury proneness, versatility |
 
 The other attributes, height, weight, ability, staff attributes and career (`pl_hist_*.dat`) are described in the functions of
-`retro2003/fm13_db_reader.py` and `retro2003/calibration.py`.
+`retro2003/fm13_db_reader.py` and `retro2003/attributes.py`.
 
 Trap: byte 2 (sweeper) was first read as goalkeeper. Bonucci with 19 and Nesta with 14 gave it away.

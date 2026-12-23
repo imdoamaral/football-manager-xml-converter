@@ -20,11 +20,13 @@ The approach comes first; the converted databases are its examples. Write public
   - `status.md` — CURRENT state and open items: read it when resuming work or before a new step; keep it short and current.
     Dated findings / user decisions go to the end of `log.md`.
   - `new_country.md` — order of the scripts, reference data and checks of a country
-  - `merge_rules.md` — overlay sources: which fields REPLACE, which ADD, conflicts, order; rule of thirds; CA / PA rules
+  - `merge_rules.md` — overlay sources: which fields REPLACE, which ADD, conflicts, order; attribute repairs
   - `ids_confirmed.md` — ids confirmed in the editor + minimum id standard — READ before generating a country
   - `ingame_checklist.md` — in-game minimum check after an import
 - `reference/2003/` — data the code reads: `rosters/<country>.json` (club lists per division), nation tables, competition history
   exports, manual edits, captains
+- `extras/player_balancing/` — OPTIONAL, off by default (`--balance-players`): rule of thirds, CA / PA of young players. Not part of the
+  conversion (user 2026-12-23): only repairs of wrong or missing data (`retro2003/attributes.py`) belong to the core
 - `anexos-claude/` — sources, saves, editor samples (gitignored)
 
 ## Critical rules

@@ -15,16 +15,16 @@ FM13. Days in club / nation emptied. Last build 360,757 records (2026-12-22), wi
 original database's values only): the 2,814 values captured from the editor are not applied; the 6 hand-checked
 weights and the FM13 / FM07-08 overlays are.
 
-**Italy, calibrated build (2026-12-23; imported by the user, only the accepted failures left; next: merge with the Empty Database and a new game):** same pipeline as Spain (rule of thirds v4, CA / PA rules, full-name matches,
+**Italy, balanced build (`--no-manual-edits --balance-players`; 2026-12-23; imported by the user, only the accepted failures left; next: merge with the Empty Database and a new game):** same pipeline as Spain (rule of thirds v4, CA / PA rules, full-name matches,
 FM24's favourite clubs written), `--no-manual-edits`, 382,377 records, checks 0; previous file:
 `italy_fm24_final_before_calibration_2026-12-23.xml`.
 
-**Spain (2026-12-23):** calibrated build, rule of thirds v4 + CA / PA rules on every player (`retro2003/calibration.py`,
-changes in `output/2003/fm24/spain_calibration.csv` / `.md`), 307,857 records (fourth calibrated build: attributes missing in the file from the anchor; FM13 / FM07-08 matched by full name too; FM24's favourite / disliked clubs written for the persons the Empty Database deletes), original values only (the user's manual edits not
+**Spain (2026-12-23):** calibrated build, rule of thirds v4 + CA / PA rules on every player (`--balance-players`, the optional
+[player balancing](../../../extras/player_balancing/README.md); changes in `output/2003/fm24/spain_calibration.csv` / `.md`), 307,857 records (fourth calibrated build: attributes missing in the file from the anchor; FM13 / FM07-08 matched by full name too; FM24's favourite / disliked clubs written for the persons the Empty Database deletes), original values only (the user's manual edits not
 used, user), not imported yet. Before it (2026-12-22): `spain_fm24_final_before_calibration_2026-12-23.xml`, 294,343 records, PERSON / CLUB CHECK 0, division sizes
 20 / 22 / 20x2 / 18x5. Imported by the user but for the last fix (see "Waiting for the user").
 
-**Brazil (third build, 2026-12-23):** `output/2003/fm24/brazil_fm24_final.xml`, 163,614 records, 2,172 persons,
+**Brazil (third build, 2026-12-23; made before the attribute repairs ran for it: a new build adds 10,846 of them):** `output/2003/fm24/brazil_fm24_final.xml`, 163,614 records, 2,172 persons,
 PERSON / CLUB CHECK 0, divisions 20 / 20 / 20, no person shared with Italy / Spain. Second build imported by the user
 2026-12-23: no failed change in persons or clubs; the third only merges Jonatas. Division list for review: `output/2003/fm24/brazil_divisions.md` (PROVISIONAL: 5 clubs of the Serie C are filled in).
 

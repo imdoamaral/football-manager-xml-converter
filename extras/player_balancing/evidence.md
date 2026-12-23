@@ -1,7 +1,7 @@
-# Discussion: player attributes
+# Evidence behind the rule of thirds
 
-Discussion behind the rule of thirds v4 in [merge_rules.md](merge_rules.md), the rule in force (manual
-calibration; `retro2003/calibration.py` applies it in Spain's and Italy's builds). Mentions of v3 below are the rule of that moment.
+Working notes behind the [rule of thirds](README.md): which attributes fall with age, and so should not be pulled down.
+Mentions of v3 are the rule of that moment.
 
 ## 2026-12-23: values the thirds should not pull down (Ronaldinho, Barcelona)
 

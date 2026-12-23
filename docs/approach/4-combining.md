@@ -10,13 +10,13 @@
    |---|---|
    | Facts of the season (club, contract, division) | the retro database wins |
    | Fields the retro database leaves empty | filled by the closest version that has them |
-   | Fields the retro author inherited from an older scale | replaced or balanced by a trusted version |
+   | Impossible values (typing errors, out of range) | repaired from the closest version that has them |
    | Lists (relations, preferred moves, achievements) | rows are added; on a conflict one source is declared the winner |
    | Values the game draws at start | left empty |
 
 2. **Choose an anchor version**: one with good research, near enough in time. Use the next one only where the anchor is silent.
-3. **Move towards the anchor, do not copy it.** A version made ten years later describes an older player. Physical
-   decline is ageing, not better research.
+3. **Separate repair from taste.** A missing or impossible value is an error, and a conversion fixes it. A possible value you
+   disagree with is a choice: keep it out of the conversion, as an option that is off by default.
 4. **Write the rule as steps with examples**, then as code with those examples as its test.
 5. **Measure the rule on many players** and read the extremes: the biggest rises, the biggest falls, the players without an
    anchor.
@@ -24,11 +24,10 @@
 
 ## From the cases
 
-- **Rule of thirds** (2003/04): each attribute moves a third of the distance to FM13's value, with a cap on the final
-  distance and a list of attributes that ageing explains. The full rule, its evidence and its exceptions are in
-  [merge_rules.md](../case-studies/2003-04/merge_rules.md).
-- **Ability of young players** follows the potential minus a gap per age, so a future star does not start as an
-  unknown and grow in the wrong direction.
+- **Repairs** (2003/04): an attribute of 131 is a typing error and a missing one would be drawn by the game. Both take the value of
+  FM13, or of a 2007/08 database when FM13 lacks the player ([merge_rules.md](../case-studies/2003-04/merge_rules.md)).
+- **Taste, kept apart:** the [player balancing](../../extras/player_balancing/README.md) extra changes attributes and the ability of
+  young players. It began inside the conversion and was moved out, because the conversion is complete without it.
 - **Not everything from a good source is good.** FM13's personal relations describe 2012: Totti dislikes the coach he had
   in 2003. They were left out.
 - An early attempt compared two databases that share an ancestor, and the comparison proved nothing. Check that sources are

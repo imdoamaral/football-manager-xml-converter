@@ -34,6 +34,14 @@ follow and adapt.
 `-` = not tried. Editor files (`.fmf`) are encrypted: save them as XML in their editor. Details:
 [file formats](docs/formats/README.md).
 
+## Optional extras
+
+Not part of a conversion and off by default: suggestions you may like for your own save.
+
+| Extra | What it does |
+|---|---|
+| [Player balancing](extras/player_balancing/README.md) | brings attributes closer to a trusted version (rule of thirds) and adjusts the ability of young players |
+
 ## Case studies
 
 | Case | Why it is interesting |
@@ -50,6 +58,7 @@ docs/case-studies/   the examples
 fmretro/             shared code: profile, split by country, save readers, record building
 retro2003/           code of the 2003/04 case
 reference/2003/      its data: club lists, nation tables, manual edits
+extras/              optional extras
 ```
 
 `retro2003/fm24_layer.py` is specific to its database: read it as an example of solved problems. What is reusable and what is not is

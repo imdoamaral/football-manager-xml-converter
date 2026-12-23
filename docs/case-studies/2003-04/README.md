@@ -20,11 +20,13 @@ Credits: original database by MadScientistFM; FM23 port by Ruh Roh / casualdevon
 | Page | Content |
 |---|---|
 | [new_country.md](new_country.md) | the pipeline of a country, command by command |
-| [merge_rules.md](merge_rules.md) | which source wins per field; the rule of thirds; ability of young players |
-| [player_attributes.md](player_attributes.md) | the evidence behind the rule of thirds (what falls with age) |
+| [merge_rules.md](merge_rules.md) | which source wins per field; attribute repairs |
 | [ids_confirmed.md](ids_confirmed.md) | competition, nation and club ids confirmed in the editor |
 | [ingame_checklist.md](ingame_checklist.md) | the minimum check in a new game |
 | [status.md](status.md) | current state and open items |
 | [log.md](log.md) | working diary: findings, failures and decisions by date |
+
+Optional, not part of the conversion: [player balancing](../../../extras/player_balancing/README.md) (rule of thirds, ability of
+young players).
 
 Code: `retro2003/` (main file: `fm24_layer.py`), with shared functions in `fmretro/`. Data: `reference/2003/`.
