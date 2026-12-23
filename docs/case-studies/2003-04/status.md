@@ -20,7 +20,7 @@ FM24's favourite clubs written), `--no-manual-edits`, 382,377 records, checks 0;
 `italy_fm24_final_before_calibration_2026-12-23.xml`.
 
 **Spain (2026-12-23):** calibrated build, rule of thirds v4 + CA / PA rules on every player (`--balance-players`, the optional
-[player balancing](../../../extras/player_balancing/README.md); changes in `output/2003/fm24/spain_calibration.csv` / `.md`), 307,857 records (fourth calibrated build: attributes missing in the file from the anchor; FM13 / FM07-08 matched by full name too; FM24's favourite / disliked clubs written for the persons the Empty Database deletes), original values only (the user's manual edits not
+[player balancing](../../../extras/player_balancing/README.md); changes in `output/2003/fm24/spain_balancing.csv` / `.md`), 307,851 records (fifth balanced build, drawn PA of 6 created persons left empty, Arrieta CA 45; since the fourth: attributes missing in the file from the anchor; FM13 / FM07-08 matched by full name too; FM24's favourite / disliked clubs written for the persons the Empty Database deletes), original values only (the user's manual edits not
 used, user), not imported yet. Before it (2026-12-22): `spain_fm24_final_before_calibration_2026-12-23.xml`, 294,343 records, PERSON / CLUB CHECK 0, division sizes
 20 / 22 / 20x2 / 18x5. Imported by the user but for the last fix (see "Waiting for the user").
 
