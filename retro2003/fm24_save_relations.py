@@ -44,8 +44,7 @@ def main():
     keys = {int(k) * MULT: k for k in fm13 if int(k) < 2 ** 32}
     b, recs, _ = MC.game_persons(save, list(keys)[:200])
     F, SU, C = R.find_name_tables(b)
-    ros = json.load(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "reference", "rosters",
-                                      f"{country}.json"), encoding="utf-8"))
+    ros = json.load(open(DB.ref("rosters", f"{country}.json"), encoding="utf-8"))      # "fm24": FM24's divisions
     ids = sorted({c for v in ros["fm24"].values() for c in v if isinstance(c, int)})
     clubs = max(H.entity_tables(b, ids, limit=40), key=lambda t: sum(1 for x in ids if x in set(t.values())))
     out, stat = {}, Counter()

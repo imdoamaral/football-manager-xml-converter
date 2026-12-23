@@ -365,6 +365,210 @@ def history_records(uid, rows, stats):
     return [to_fm24(r) for r in b.out]
 
 
+def _row_fields(text):
+    """The cells of a list row (an olvl, or the value of a set) as {field: plain value}."""
+    d = {}
+    for m in re.finditer(r'<record id="(\w+)">(.*?)</record>|<(\w+) id="(\w+)"([^>]*?)/>', text, re.S):
+        if m.group(1):
+            v = re.findall(r'<(\w+) id="(?!id"|DBID")\w+" value="(-?\d+)"', m.group(2))
+            v = int(v[0][1]) if v else None
+            d[m.group(1)] = v // MULT if v and v % MULT == 0 else v
+        elif m.group(4) != "id":
+            a = m.group(5).strip()
+            d[m.group(4)] = None if m.group(3) == "null" else a
+    return d
+
+
+def _set_cell(rec):
+    """(column fourcc, new value) of a list set (lsop 1), the value in _row_fields' form."""
+    head = rec.split('<record id="olvl">')[0]
+    col = fourcc(re.search(r'<record id="new_value">\s*<unsigned id="id" value="(\d+)"', head).group(1))
+    body = head.split('<record id="new_value">', 1)[1]
+    m = re.search(r'<record id="value">.*?</record>|<\w+ id="value"[^>]*/>', body, re.S)
+    return col, _row_fields(m.group(0)).get("value") if m else None
+
+
+def _list_effect(rows, rec, column=None):
+    """Applies one list record to rows (the rows the file itself added); False when it names no such row."""
+    lsop = re.search(r'id="lsop" value="(\d)"', rec).group(1)
+    if lsop == "0":
+        rows.append(None)                               # blank row: its form is the first set's / delete's olvl
+        return True
+    if '<record id="olvl">' not in rec:
+        return False
+    old = _row_fields(rec.split('<record id="olvl">', 1)[1].rsplit("</record>", 3)[0])
+    i = next((k for k, x in enumerate(rows) if x == old), None)
+    if i is None and old.get("year") in (None, 'value="1900"'):       # a history row still without its season
+        i = next((k for k, x in enumerate(rows) if x is None), None)
+    if i is None:
+        return False
+    if lsop == "2":
+        rows.pop(i)
+        return True
+    if lsop == "4":                                     # duplicate row
+        rows.append(rows[i])
+        return True
+    col, val = _set_cell(rec)
+    field = (column or {}).get(col) or next((f for f in old if f[:4] == col), col)
+    rows[i] = {**old, field: val}
+    return True
+
+
+def clears_before_adds(records, stats):
+    """A CLEAR_INSTEAD list the port both adds rows to and deletes rows of: the clear that replaces the deletes
+    came after the adds and wiped them (Alex Lopes 4225110659868294850: his home-grown club, user's Brazil import
+    2026-12-22). Now the clear goes before the person's first record of the list (persons under an FM24 id only: a
+    created person's list is empty), a delete of a row the file added stays, one of a base row is dropped. Sets of
+    base rows in a list that gets a clear are dropped too (Levir Culpi 302361, Pnph)."""
+    lists = collections.defaultdict(list)
+    for n, r in enumerate(records):
+        if '<integer id="database_table_type" value="1"/>' not in r[:120] or 'id="lsop"' not in r:
+            continue
+        mp, mu = PROP_RE.search(r), UID_RE.search(r)
+        if mp and mu and mp.group(1) in CLEAR_INSTEAD:
+            lists[int(mu.group(1)), mp.group(1)].append(n)
+    drop, before = set(), {}
+    keep = set()
+    for (u, prop), idx in lists.items():
+        ops = [re.search(r'id="lsop" value="(\d)"', records[n]).group(1) for n in idx]
+        if "2" not in ops or not ({"0", "1"} & set(ops)) or "3" in ops or "4" in ops:
+            continue
+        rows = []
+        for n, op in zip(idx, ops):
+            if _list_effect(rows, records[n]):
+                if op == "2":
+                    keep.add(n)
+            else:
+                drop.add(n)
+                stats[f"{fourcc(prop)}: edit / delete of a base row dropped (the list is cleared)"] += 1
+        if u % MULT == 0:
+            before[idx[0]] = clear_record(u, prop)
+            stats[f"{fourcc(prop)}: clear written before the port's own rows"] += 1
+    out, kept = [], set()
+    for n, r in enumerate(records):
+        if n in before:
+            out.append(before[n])
+        if n not in drop:
+            if n in keep:
+                kept.add(id(r))
+            out.append(r)
+    return out, kept
+
+
+def repeated_history_sets(out, stats):
+    """Player history of the created persons: the same set written again for a row that no longer has the old value
+    fails (Allan Delon, Tiba: three club sets for one row - user's Brazil import 2026-12-22): dropped. Only for
+    persons whose other records all find their row, so a list the simulation does not follow is left alone."""
+    plhs = prop_id("Plhs")
+    rows, seen = collections.defaultdict(list), collections.defaultdict(set)
+    drop, unsure = collections.defaultdict(set), set()
+    for n, r in enumerate(out):
+        m = re.search(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                      r'<unsigned id="property" value="(\d+)"', r[:400])
+        if not m or m.group(2) != plhs or int(m.group(1)) % MULT == 0 or 'id="lsop"' not in r:
+            continue
+        u = m.group(1)
+        k = re.sub(r'id="db_random_id" value="\d+"', "", r)
+        if 'id="lsop" value="3"' in r:
+            rows[u], seen[u] = [], set()
+            continue
+        if not _list_effect(rows[u], r, {"clid": "column_id"}):
+            if 'id="lsop" value="1"' in r and k in seen[u]:
+                drop[u].add(n)
+            else:
+                unsure.add(u)
+        seen[u].add(k)
+    gone = {n for u, ns in drop.items() if u not in unsure for n in ns}
+    stats["created persons' history: repeated set without a row dropped"] += len(gone)
+    return [r for n, r in enumerate(out) if n not in gone]
+
+
+KIT_LISTS = {str(int.from_bytes(x, "big")) for x in (b"Tko1", b"Tko2")}      # club home / away kit
+KIT_COLOURS = ("ksfg", "ksbg", "ksou", "nmcl", "nmoc")
+KIT_PARTS = ["1", "2", "3", "4", "5"]
+
+
+def rebuild_kits(country, out, stats):
+    """Club kits (Tko1 home, Tko2 away): the port edits single cells of FM23's kit rows, FM24's rows differ and
+    every edit fails (user's Brazil import 2026-12-22: ~740 failures). Each edit's olvl holds the whole row, so the
+    chain of edits gives the final rows: a kit whose five parts are all known, once each, is written whole (clear +
+    row list, the form Spain's import accepted); the edits of the others are dropped, FM24's kit stays (user
+    2026-12-22). Kits the port clears or adds rows to are left as they are."""
+    lists = collections.defaultdict(list)
+    for n, r in enumerate(out):
+        mp = PROP_RE.search(r[:400])
+        if mp and mp.group(1) in KIT_LISTS and '<integer id="database_table_type" value="3"/>' in r[:120]:
+            lists[int(UID_RE.search(r).group(1)), mp.group(1)].append(n)
+    drop, put = set(), {}
+    for (u, prop), idx in lists.items():
+        if any('id="lsop" value="1"' not in out[n] for n in idx):
+            continue
+        rows = []
+        for n in idx:
+            head, old = out[n].split('<record id="olvl">', 1)
+            row = {}
+            for t, f, a in re.findall(r'<(\w+) id="(\w+)"([^>]*?)/>', old.split("</record>")[0]):
+                if f != "id":
+                    row[f] = tuple(int(x) for x in re.findall(r'(?:red|green|blue)="(\d+)"', a)) if t == "colour" \
+                        else None if t == "null" else re.search(r'value="(-?\d+)"', a).group(1)
+            col = fourcc(re.search(r'<record id="new_value">\s*<unsigned id="id" value="(\d+)"', head).group(1))
+            assert col in row, col
+            v = re.search(r'<integer id="value" value="(-?\d+)"', head).group(1)
+            if col in KIT_COLOURS:                       # a colour set is a signed ARGB integer
+                v = tuple(int(v) >> k & 255 for k in (16, 8, 0))
+            if row in rows:
+                rows[rows.index(row)] = {**row, col: v}
+            else:
+                rows.append({**row, col: v})
+        drop.update(idx)
+        name = fourcc(prop)
+        if sorted(x["kit_part"] for x in rows) != KIT_PARTS:
+            stats[f"kits {name}: parts missing or repeated, FM24's kit kept"] += 1
+            stats["kits: edits dropped"] += len(idx)
+            continue
+        cells = []
+        for x in sorted(rows, key=lambda x: x["kit_part"]):
+            cells.append("\t\t\t\t<record>")
+            for f, v in x.items():
+                cells.append(f'\t\t\t\t\t<null id="{f}"/>' if v is None else
+                             f'\t\t\t\t\t<colour id="{f}" red="{v[0]}" green="{v[1]}" blue="{v[2]}" alpha="255"/>'
+                             if isinstance(v, tuple) else f'\t\t\t\t\t<integer id="{f}" value="{v}"/>')
+            cells.append("\t\t\t\t</record>")
+
+        def rec(value):
+            return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="3"/>',
+                              f'\t\t\t<large id="db_unique_id" value="{u}"/>',
+                              f'\t\t\t<unsigned id="property" value="{prop}"/>', *value,
+                              f'\t\t\t<integer id="version" value="{FM24_VERSION}"/>',
+                              f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>',
+                              '\t\t\t<boolean id="is_client_field" value="true"/>', "\t\t</record>"])
+        put[idx[0]] = [rec(['\t\t\t<record id="new_value">', '\t\t\t\t<unsigned id="id" value="1853322860"/>',
+                            '\t\t\t\t<integer id="lsop" value="3"/>', "\t\t\t</record>"]),
+                       rec(['\t\t\t<list id="new_value">', *cells, "\t\t\t</list>"])]
+        stats[f"kits {name}: written whole"] += 1
+    res = []
+    for n, r in enumerate(out):
+        res.extend(put.get(n, ()))
+        if n not in drop:
+            res.append(r)
+    return res
+
+
+# career-plan (Pcpl) row deletes FM24 has no row for (user's Brazil import 2026-12-22): Rogerio Ceni
+CAREER_PLAN_DELETES_DROPPED = {3300977}
+
+
+def career_plan_deletes(out, stats):
+    pcpl, res = prop_id("Pcpl"), []
+    for r in out:
+        if f'<unsigned id="property" value="{pcpl}"/>' in r[:400] and 'id="lsop" value="2"' in r and \
+                int(UID_RE.search(r).group(1)) in {k * MULT for k in CAREER_PLAN_DELETES_DROPPED}:
+            stats["career-plan row deletes dropped"] += 1
+            continue
+        res.append(r)
+    return res
+
+
 def fix_person_lists(records, stats):
     """Changes FM24 refuses, found in the full Italy import (2026-12-07, 80 persons with failed changes):
     - player fields of persons whose last person type is 1 (non-player): dropped (NONPLAYER_REFUSED, PD*,
@@ -375,6 +579,7 @@ def fix_person_lists(records, stats):
     - player history of created persons with row duplicates (Plhs lsop 4): the sets after the duplicates
       failed (Caccavale, editor 2002042625: 11 "Entrada editada" Não). The list starts empty, so the
       operations are replayed here and the final rows written the way the FM19 rows are, with no duplicates."""
+    records, own_deletes = clears_before_adds(records, stats)
     info, final_type, plhs, dup = [], {}, collections.defaultdict(list), set()
     first, scalar = {}, collections.defaultdict(list)
     for n, r in enumerate(records):
@@ -451,7 +656,7 @@ def fix_person_lists(records, stats):
             # trained-in-club rows, 2 "Entrada apagada" Nao
             if 'lsop" value="3"' in r:
                 cleared.add((u, prop))
-            elif 'lsop" value="2"' in r:
+            elif 'lsop" value="2"' in r and id(r) not in own_deletes:
                 stats[f"{name} row deletes dropped"] += 1
                 if (u, prop) not in cleared:
                     cleared.add((u, prop))
@@ -609,6 +814,7 @@ def fm19_history_block(pid, deleted_rows, hb):
 
 
 CDVI_ID = "1130657385"
+CNDI_ID = str(int.from_bytes(b"Cndi", "big"))       # next division
 NONPLAYER_PROPS = {"PCJO", "Ncra", "Ncrr", "Nhmr", "Npta", "Nwrr"}   # non-player job / reputations (with ND* staff attributes)
 PCWG_ID = "1348695911"   # Pcwg, current wage
 C2DV_ID = "1127375990"   # club: division of its B team
@@ -627,7 +833,11 @@ def division_records(country, country_xml, stats):
         print(f"(no {rpath}: divisions not reconciled)")
         return [], {}
     state = {c: comp for comp, clubs in R["fm24"].items() for c in clubs}
+    following = dict(state)          # next division (Cndi): FM24's own is taken as equal to the division
     for r in port_file(country_xml):
+        if f'property" value="{CNDI_ID}"' in r[:400] and 'database_table_type" value="3"' in r[:120]:
+            m = re.search(r'<record id="new_value">.*?id="competition" value="(\d+)"', r.split('id="odvl"')[0], re.S)
+            following[int(UID_RE.search(r).group(1)) & 0xFFFFFFFF] = str(int(m.group(1)) & 0xFFFFFFFF) if m else None
         if f'property" value="{CDVI_ID}"' not in r or 'database_table_type" value="3"' not in r[:120]:
             continue
         c = int(re.search(r'db_unique_id" value="(\d+)"', r).group(1)) & 0xFFFFFFFF
@@ -665,6 +875,15 @@ def division_records(country, country_xml, stats):
         odvl = next((k for k, v in R["fm24"].items() if c in v), None)
         out.append(club_record(c, CDVI_ID, t, odvl))
         stats["divisions: Cdvi to " + ("null (out of Serie D)" if t is None else "a tracked division")] += 1
+    # calendar-year countries (Brazil): the port sets the next division with the division; the clubs the json moves
+    # and those the port moves without it need it too, or they would leave the 2003 division at the first change
+    if R.get("next_division"):
+        final = {**state, **target}
+        for c in sorted(final):
+            if c not in skip and following.get(c) != final[c]:
+                odvl = next((k for k, v in R["fm24"].items() if c in v), None)
+                out.append(club_record(c, CNDI_ID, final[c], odvl))
+                stats["divisions: next division (Cndi) = the division"] += 1
     # B teams: their division is the PARENT club's C2dv (editor export 2026-12-08, Atalanta U23 → Atalanta 1106)
     final_b = {}
     for parent, b in R.get("b_team_division", {}).items():
@@ -980,7 +1199,8 @@ def club_nulls(country, out, stats):
             continue
         u, name = int(m.group(1)), int(m.group(2)).to_bytes(4, "big").decode("latin1")
         seen.add((u, name))
-        if name[0] == "C" and name[3] == "n" and '<string id="new_value" value=""/>' in r:
+        # record families only: Csxn is the six-letter name (user's Brazil import: Csxp, 14 clubs with a failure)
+        if name[:3] in RECORD_FIELDS and name[3] == "n" and '<string id="new_value" value=""/>' in r:
             blank.add((u, name[:3]))
     cap = {}
     cp = os.path.join(DB.REF_DIR, f"captains_{country}.json")
@@ -3550,6 +3770,9 @@ def main():
     out = free_absent_club_persons(out, stats)
     out = unit_weights(country, out, stats)
     out = mancini_venezia(out, stats)
+    out = repeated_history_sets(out, stats)
+    out = career_plan_deletes(out, stats)
+    out = rebuild_kits(country, out, stats)
     out = manual_edits(country, out, stats)            # last: the user's editor values win
     person_check(country, out)
     club_check(country, out)
