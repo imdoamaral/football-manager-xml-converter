@@ -1,7 +1,7 @@
 """
 fm24_save_relations.py
 Favourite / disliked clubs (Pfvc / Pdsc) that the default FM24 database gives the persons of
-output/2003/src/<country>_fm13.json, read from an FM24 save on the default database. The FM13 pass
+output/2003/src/<country>_fm13.json and <country>_fm24_identity.json, read from an FM24 save on the default database. The FM13 pass
 (fm24_layer.fm13_records) needs them: a club FM13 names that FM24 already holds gets a set on FM24's row,
 not a second row (merge_rules.md: the source row wins).
 
@@ -42,6 +42,12 @@ def main():
     save, country = sys.argv[1], sys.argv[2].lower()
     fm13 = json.load(open(DB.src(f"{country}_fm13.json"), encoding="utf-8"))
     keys = {int(k) * MULT: k for k in fm13 if int(k) < 2 ** 32}
+    # the file's persons without an FM13 match too (fm24_identity.py): the Empty Database deletes their rows as well
+    idp = DB.src(f"{country}_fm24_identity.json")
+    if os.path.exists(idp):
+        for k in json.load(open(idp, encoding="utf-8")):
+            if k.isdigit() and int(k) < 2 ** 32:
+                keys.setdefault(int(k) * MULT, k)
     b, recs, _ = MC.game_persons(save, list(keys)[:200])
     F, SU, C = R.find_name_tables(b)
     ros = json.load(open(DB.ref("rosters", f"{country}.json"), encoding="utf-8"))      # "fm24": FM24's divisions
@@ -69,7 +75,9 @@ def main():
                 break
             ref, reason = struct.unpack_from("<IH", r, q)[0], r[q + 8]
             lst = KIND.get((r[q + 10], r[q + 11]))
-            if lst and r[q + 13] != 255 and clubs.get(ref):
+            if r[q + 12] > 100:      # negative (i8): a disliked club among the favourites (Schopp, -10; also in the disliked)
+                stat["level below 0 left out"] += 1
+            elif lst and r[q + 13] != 255 and clubs.get(ref):
                 rows.append({"list": lst, "club": clubs[ref], "leve": r[q + 12], "rrea": reason})
         if not ok:
             stat["list does not parse"] += 1

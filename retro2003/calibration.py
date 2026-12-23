@@ -1,6 +1,6 @@
 """
 calibration.py
-The user's calibration rules written into a country file (user 2026-12-23: Spain, every player): the rule of thirds v4
+The user's calibration rules written into a country file (user 2026-12-23: Spain and Italy, every player): the rule of thirds v4
 and the CA / PA rules of docs/rules/merge_rules.md, which hold the definitions. Called by fm24_layer (countries of
 COUNTRIES) before the user's manual edits, on the file's own (original 2003/04) values.
 
@@ -9,7 +9,8 @@ Anchor of an attribute: FM13 (player record of people_db.dat, matched in <countr
     - no anchor → the original stays
     - an attribute no record names counts as 0 (→ the anchor), also for a base person: left alone, Piqué and Busquets
       came out with attributes the game had drawn (user 2026-12-23)
-    - a PA no record names (Messi) is the one of the port's day-one save, and is written
+    - a PA no record names: for a base person (Messi) the one of the port's day-one save, and it is written; a created
+      person's is a number the game drew (Onwuachi 187, FM13 115) → stays empty, no CA / PA rule
     - an original above 20 counts as 20 (the game cuts it: Messi's acceleration 22), 100 or more is a typing error of the
       port ('131', '1113') and counts as no value
     - goalkeeping attributes only for goalkeepers; hidden attributes and feet are the FM13 / FM07-08 passes' matter
@@ -36,7 +37,7 @@ import numpy as np
 from fmretro import db_profile as DB
 from retro2003 import fm13_db_reader as X
 
-COUNTRIES = {"spain"}
+COUNTRIES = {"spain", "italy"}
 MULT = 2 ** 32 + 1
 # byte of FM13's 70-byte player record (docs/discussions/player_attributes.md)
 FM13_BYTES = {
@@ -278,7 +279,7 @@ def calibrate(country, out, stats, prop_id, from_template, addr_id):
                 new[u][a] = x
                 rows.append((u, name, born, a, d.get(a) or 0, ref, source, x))
         age, ca, pa = age_2003(d["Pdob"]), d["PCAB"], d.get("PPAB") or 0
-        if not pa:
+        if not pa and u % MULT == 0:
             pa = (estimate.persons.get(k) or {}).get("PPAB") or 0
             if pa:
                 new[u]["PPAB"] = pa

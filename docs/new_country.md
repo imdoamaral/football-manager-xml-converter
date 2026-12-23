@@ -30,7 +30,8 @@ the calendar year (Brazil) also need `"next_division": true`.
 6. `python -m retro2003.fm23_history "<FM23 save>" <country>` · `python -m retro2003.fm13_db_reader <country>`
 7. `python -m retro2003.fm0708_reader <country>` · `python -m retro2003.fm24_save_relations "<FM24 save>" <country>`
    (both read the FM13 json)
-8. `python -m retro2003.fm24_layer <country>`
+   FM24 save = the one with every league loaded ('Todas as ligas', 47,226 clubs), not 'Ligas Jogaveis'
+8. `python -m retro2003.fm24_layer <country>` (calibration: countries of `calibration.COUNTRIES`; `--no-calibration`)
 9. When step 8 merges or drops persons, the FM13 data is stale and the PERSON CHECK is not 0: repeat
    `fm13_db_reader`, step 7 and step 8.
 

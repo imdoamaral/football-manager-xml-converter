@@ -984,6 +984,30 @@ def fix_person_refs(out, stats):
     return res
 
 
+def late_person_refs_last(out, stats):
+    """Person lists naming a person the file creates further down go to the end of the file: the editor refuses the
+    row (Eddy Baggio's favourite, Roberto, created 68,000 records later: 2 failures; Roberto's row naming Eddy,
+    created before, passes - user's import 2026-12-23)."""
+    ref = re.compile(r'<large id="Pers" value="(\d+)"/>')
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    born = {UID_RE.findall(r)[-1]: i for i, r in enumerate(out) if f'"property" value="{ADDR_ID}"' in r[:400]}
+    late = set()
+    for i, r in enumerate(out):
+        if 'id="Pers"' in r and 'id="lsop"' in r and any(born.get(v, -1) > i for v in ref.findall(r)):
+            m = key.search(r[:400])
+            if m:
+                late.add(m.groups())
+    if not late:
+        return out
+    first, last = [], []
+    for r in out:
+        m = key.search(r[:400])
+        (last if m and m.groups() in late else first).append(r)
+    stats["person lists naming a person created later → end of the file"] = len(late)
+    return first + last
+
+
 CLEAR_WHEN_EMPTIED = {str(int.from_bytes(x, "big")): x.decode() for x in (b"Cafl", b"Coin", b"CSrs")}
 
 
@@ -1907,6 +1931,7 @@ SAME_PERSON = {
     2110168175268503564: 3390287558707944648,   # Miguel de las Cuevas, created twice by the port (user 2026-12-22)
     3377796011315068225: 1423738882665121517,   # Jonatas Domingo(s), Flamengo: kept = the FM19 original (user 2026-12-23)
     912091656549211339: 7453257,          # Pere Marti Castello, Villarreal: kept = the one with a career history (user 2026-12-23)
+    7985169: 3271151483813797090,         # Alessandro Servi: Perugia copy → the Pizzighettone one (2003/04 club; user 2026-12-23)
 }
 
 
@@ -3098,6 +3123,52 @@ def existing_created_clears(out, stats):
     return res
 
 
+def fm24_club_rows(country, out, persons, cleared, stats):
+    """{person: records}: FM24's favourite / disliked clubs (<country>_fm24_relations.json) of the persons the Empty
+    Database deletes, written into the file behind a clear of the list. The editor shows FM24's rows, but the merge
+    keeps only what the file writes (Ronaldo and Messi without their clubs in game; merged Italy save: 0 of 1,495
+    rows only FM24 had, user 2026-12-23). They go in front of the file's own rows of the list, whose sets and
+    deletes then find the same list as in FM24. A disliked club that is the person's 2003/04 club is left out."""
+    from fmretro import person_builder as PB
+    path = DB.src(f"{country}_fm24_relations.json")
+    if not os.path.exists(path):
+        return {}
+    pcti, club, deleted = prop_id("Pcti"), {}, set()
+    for r in out:
+        if f'"property" value="{DELE_ID}"' in r[:400]:
+            deleted.add(int(UID_RE.search(r).group(1)))
+        elif f'"property" value="{pcti}"' in r[:400]:
+            u = int(UID_RE.search(r).group(1))
+            d = re.search(r'<integer id="DBID" value="(\d+)"', r) or re.search(r'<(?:large|integer) id="Ttea" value="(\d+)"', r)
+            if u in persons and d:
+                club[u] = int(d.group(1)) // MULT if int(d.group(1)) >= 2 ** 32 else int(d.group(1))
+    res = {}
+    for k, rows in json.load(open(path, encoding="utf-8")).items():
+        u = int(k) * MULT if int(k) < 2 ** 32 else int(k)
+        if u not in persons or u in deleted:
+            continue
+        recs = []
+        for lst in ("Pfvc", "Pdsc"):
+            mine = [x for x in rows if x["list"] == lst]
+            if not mine or (u, prop_id(lst)) in cleared:
+                continue
+            b = PB.Builder(u)
+            for x in mine:
+                if lst == "Pdsc" and club.get(u) == x["club"]:
+                    stats["FM24 clubs: disliked = own 2003/04 club, left out"] += 1
+                    continue
+                row = {"club": x["club"], "leve": x["leve"]}
+                if lst == "Pfvc" and x["rrea"]:
+                    row["rrea"] = x["rrea"]
+                b.list_row(lst, row, last=("club",))
+                stats[f"FM24 clubs: {lst} row written (the merge loses FM24's)"] += 1
+            recs += [clear_record(u, prop_id(lst))] + [to_fm24(r) for r in b.out]
+        if recs:
+            res[u] = recs
+            stats["FM24 clubs: persons"] += 1
+    return res
+
+
 def fm24_list_clears(country, out, stats):
     """Lists the merge brings back from FM24 for the persons kept under an FM24 id (the Empty Database deletes them,
     the merge re-creates them with FM24's list rows - a career up to 2023), cleared where the port does not clear
@@ -3132,11 +3203,11 @@ def fm24_list_clears(country, out, stats):
                 cleared.add((u, m.group(2)))
             if m.group(2) == PTYP_ID:
                 has_type.add(u)
-    todo = {}
+    todo, clubs = {}, fm24_club_rows(country, out, persons, cleared, stats)
     for u in persons:
         props = lists_all + (lists_absent if in_save is not None and str(u // MULT) not in in_save else [])
         props = [p for p in props if (u, p) not in cleared]
-        if props:
+        if props or u in clubs:
             todo[u] = props
     res, done = [], set()
     for r in out:
@@ -3152,6 +3223,7 @@ def fm24_list_clears(country, out, stats):
             for p in todo[u]:
                 res.append(clear_record(u, p))
                 stats[f"FM24 lists cleared ({fourcc(p)}): persons under an FM24 id"] += 1
+            res.extend(clubs.get(u, ()))
         if before:
             res.append(r)          # no type / creation record: the clears go before his first record
     return res
@@ -3795,6 +3867,7 @@ def main():
     if country in calibration.COUNTRIES and "--no-calibration" not in sys.argv:
         out = calibration.calibrate(country, out, stats, prop_id, from_template, ADDR_ID)
     out = manual_edits(country, out, stats)            # last: the user's editor values win
+    out = late_person_refs_last(out, stats)
     person_check(country, out)
     club_check(country, out)
     with open(path, "w", encoding="utf-8") as f:

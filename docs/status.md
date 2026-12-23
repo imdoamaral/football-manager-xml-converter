@@ -20,8 +20,12 @@ FM13. Days in club / nation emptied. Last build 360,757 records (2026-12-22), wi
 original database's values only): the 2,814 values captured from the editor are not applied; the 6 hand-checked
 weights and the FM13 / FM07-08 overlays are.
 
+**Italy, calibrated build (2026-12-23; imported once, then three fixes: re-import pending):** same pipeline as Spain (rule of thirds v4, CA / PA rules, full-name matches,
+FM24's favourite clubs written), `--no-manual-edits`, 382,377 records, checks 0; previous file:
+`italy_fm24_final_before_calibration_2026-12-23.xml`.
+
 **Spain (2026-12-23):** calibrated build, rule of thirds v4 + CA / PA rules on every player (`retro2003/calibration.py`,
-changes in `output/2003/fm24/spain_calibration.csv` / `.md`), 304,884 records (third calibrated build: attributes missing in the file from the anchor; FM13 / FM07-08 matched by full name too), original values only (the user's manual edits not
+changes in `output/2003/fm24/spain_calibration.csv` / `.md`), 307,857 records (fourth calibrated build: attributes missing in the file from the anchor; FM13 / FM07-08 matched by full name too; FM24's favourite / disliked clubs written for the persons the Empty Database deletes), original values only (the user's manual edits not
 used, user), not imported yet. Before it (2026-12-22): `spain_fm24_final_before_calibration_2026-12-23.xml`, 294,343 records, PERSON / CLUB CHECK 0, division sizes
 20 / 22 / 20x2 / 18x5. Imported by the user but for the last fix (see "Waiting for the user").
 
