@@ -121,7 +121,8 @@ Steps 4-6 in short. Below the reference: original difference 1-2 → the referen
 more → 3 away. Above: 1-4 → 1 away; 5 → 2 away; 6 or more → 3 away.
 Examples: 6 with reference 15 → 9 → 10 → 12; 20 with reference 12 → 17 → 16 → 15.
 
-**3. CA:** no manual compensation; the game shifts the CA-weighted attributes to fit the CA when a save starts.
+**3. CA:** no manual compensation; the game shifts the CA-weighted attributes to fit the CA when a save starts. Ages 14-21:
+see the downward exception in the next section.
 
 **Known risk:** an original that is simply too high also stays (Carew: acceleration 15, FM13 10, FM07-08 7) - check by eye.
 
@@ -174,7 +175,12 @@ Safe / maximum CA by negative PA (ranges given by the user 2026-12-22; "-" = the
 | -45 | 60-90 | - / - | - / 10 | - / 30 | 10 / 40 | 20 / 50 | 25 / 55 | 30 / 60 | 35 / 65 |
 | -4 | 50-80 | - / - | - / - | - / 20 | - / 30 | 10 / 40 | 15 / 45 | 20 / 50 | 25 / 55 |
 
-- The adjustment is always upwards: CA below the safe value → raise it to the safe value; at or above it → not reduced.
+- The adjustment is upwards: CA below the safe value → raise it to the safe value; at or above it → not reduced, but for
+  the exception below.
+- **Downward exception, ages 14-21 only (user 2026-12-23):** after the rule of thirds, with every attribute edited, the CA is
+  10 or more above the editor's recommended CA ("Capacidade Actual Recomendada") → CA = the higher of the recommended CA and
+  the safe CA. Otherwise the game raises the CA-weighted attributes to fit the CA and undoes the calibration. Saviola, 21:
+  CA 180, PA 185, recommended 162, safe 160 → 162 (FM07-08 162, FM13 145). The PA is not changed.
 - Middle of the range (option for the big prospects the user most wants to preserve, negative PA only): safe CA + 15 = the
   average draw - gap (-9 at 18 → 125). It then takes the place of the safe value in the adjustment, still only
   upwards. The other players use the safe value. Reason: the safe value keeps the gap only in the worst draw.

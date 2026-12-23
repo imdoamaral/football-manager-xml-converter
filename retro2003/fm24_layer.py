@@ -199,7 +199,7 @@ def olvl_block(rec):
     return rec[i:rec.index(OLVL_END, i) + len(OLVL_END)]
 
 
-DELE_ID, ADDR_ID, PBNL_ID = "1145392197", "1094992978", "1348628076"
+DELE_ID, ADDR_ID, PBNL_ID, COPY_ID = "1145392197", "1094992978", "1348628076", "1129271385"
 
 
 # base persons the port deletes after duplicating them (property 'COPY' → a created uid): the copy is the player in the
@@ -209,8 +209,12 @@ COPIED_PERSONS = {1123}             # Luis Enrique (Barcelona) → copy 31042557
 
 
 def port_file(path):
-    """Records of the country file (split), without the deletes of COPIED_PERSONS."""
+    """Records of the country file (split), without the deletes of COPIED_PERSONS and without the port's 'duplicate
+    person' operations (COPY): the FM24 editor runs them on import and makes a second person under a new id, from FM24's
+    data (Luis Enrique 2002043015, user 2026-12-23). The persons they were for have their own records in the file."""
     for r in H.records(path):
+        if f'value="{COPY_ID}"' in r[:400]:
+            continue
         if DELE_ID in r[:400] and any(f'value="{p * MULT}"' in r[:300] for p in COPIED_PERSONS):
             continue
         yield r
