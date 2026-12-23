@@ -37,10 +37,15 @@ work); without it that step is skipped.
    FM24 save = the one with every league loaded ('Todas as ligas', 47,226 clubs), not 'Ligas Jogaveis'
 8. `python -m retro2003.fm24_layer <country>` (attribute repairs always; `--balance-players` adds the optional
    [player balancing](../../../extras/player_balancing/README.md))
-9. When step 8 merges or drops persons, the FM13 data is stale and the PERSON CHECK is not 0: repeat
+9. When a reader (`fm13_db_reader`, `fm0708_reader`, `fm24_save_relations`) changes, run it again for EVERY country before the next
+   build: the layer reads its json and does not notice that it is old (Brazil, 2026-12-23).
+10. Persons the FM13 rules leave out although FM13 has them (birth date some days or years off, two candidates): confirm each
+   by full name + career (same club in the same season) and add the pair to `reference/2003/fm13_matches/<country>.csv`; then
+   repeat `fm13_db_reader`, step 7 and step 8. The file's birth date stays for these persons.
+11. When step 8 merges or drops persons, the FM13 data is stale and the PERSON CHECK is not 0: repeat
    `fm13_db_reader`, step 7 and step 8.
 
-The user's own files: Italy with `--no-manual-edits --balance-players`, Spain with `--balance-players`, Brazil without either.
+The user's own files: Italy with `--no-manual-edits --balance-players`, Spain and Brazil with `--balance-players`.
 
 ## Check before the import
 

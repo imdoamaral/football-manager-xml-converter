@@ -25,7 +25,10 @@ first name + surname + birth year when one candidate, else the same full or comm
 Aurélio = Fábio Aurélio Rodrigues, "Fábio Aurélio"; user 2026-12-23), else the loose rules of loose_match (another year,
 surname spelling, first-name variant; 2026-12-16) → review list output/2003/fm24/<country>_fm13_loose_matches.md;
 matches the user rejects: mark the row's Note "REJECTED (user)" in that list (read back on the next run).
+Pairs confirmed one by one (name + career, the birth date differs or two persons fit) come first, from
+reference/2003/fm13_matches/<country>.csv (user 2026-12-23); the file's birth date stays for them.
 """
+import csv
 import datetime
 import difflib
 import json
@@ -422,6 +425,15 @@ def loose_match(first, sur, common, dob, p13, by_fdm, by_fd, by_sdm):
     return [], ""
 
 
+def confirmed_matches(country):
+    """{file uid: FM13 id} of the pairs confirmed one by one (reference/2003/fm13_matches/<country>.csv)."""
+    path = os.path.join(DB.REF_DIR, "fm13_matches", f"{country}.csv")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8", newline="") as fh:
+        return {int(r["uid"]): int(r["fm13_id"]) for r in csv.DictReader(fh)}
+
+
 def write_review(country, review, fps, p13):
     path = DB.out(f"{country}_fm13_loose_matches.md")
     lines = [f"# FM13 loose matches ({country})", "",
@@ -474,7 +486,20 @@ def main():
                 ids = re.findall(r"\((\d+)\) \|", line)
                 if len(ids) >= 2:
                     rejected.add((int(ids[0]), int(ids[1])))
+    confirmed = confirmed_matches(country)
+    for u, pid in confirmed.items():
+        if u not in fps or pid not in p13:
+            stat["confirmed match not in the file / FM13"] += 1
+            continue
+        v = dict(p13[pid], fm13_id=pid, match="confirmed")
+        if fps[u][3]:              # FM13's date is not taken: public sources gave the file's right in 2 of 3
+            v["fm13_dob"], v["dob"] = v["dob"], fps[u][3].isoformat()
+        out[str(u // MULT if u % MULT == 0 else u)] = v
+        stat["matched"] += 1
+        stat["matched: confirmed one by one"] += 1
     for u, (first, sur, common, dob) in fps.items():
+        if u in confirmed:
+            continue
         if not dob or not (sur or common):
             stat["no birth date / name in the file"] += 1
             continue

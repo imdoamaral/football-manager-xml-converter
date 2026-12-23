@@ -36,6 +36,8 @@ DRAW = {-10: (170, 200), -95: (160, 190), -9: (150, 180), -85: (140, 170), -8: (
         -7: (110, 140), -65: (100, 130), -6: (90, 120), -55: (80, 110), -5: (70, 100), -45: (60, 90), -4: (50, 80)}
 # read in the editor (user 2026-12-23): Saviola, Fernando Torres, Joaquin
 RECOMMENDED_CA = {3100367: 162, 821112: 150, 814555: 178}
+# {file uid: (CA, PA, reason)} decided by the user for one player, outside the rules' ages
+DECIDED = {383181612376557411: (72, 172, "decided by the user: 13, turns 14 in September; PA = FM13's, CA = PA - 100")}  # Pato
 ESTIMATE_MARGIN = 3       # an estimated recommended CA must be this much past the rule's 10; 10 +- 3 → listed, not written
 
 
@@ -179,6 +181,8 @@ def balance(country, out, stats, prop_id, from_template, addr_id):
                 return None                       # not balanced, or an attribute the game will draw
             return estimate(now, pos, k, ca)
         ca2, pa2, why = ability(age, ca, pa, ca13, pa13, recommended, 0 if read else ESTIMATE_MARGIN)
+        if u in DECIDED:
+            ca2, pa2, why = DECIDED[u]
         for p, x, y in (("PCAB", ca, ca2), ("PPAB", pa, pa2)):
             if x != y:
                 new[u][p] = y
