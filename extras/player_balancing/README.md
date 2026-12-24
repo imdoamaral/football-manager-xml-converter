@@ -27,7 +27,8 @@ Moves each attribute part of the way to the value of a trusted version. "Origina
 anchor FM's.
 
 **1. Reference FM (anchor):** FM13, for every attribute and every age. Player or attribute missing in FM13 (e.g. retired by
-2012: Maldini, Montella) → FM07-08. Read the values in the editor, not on the game's player screen: the game shifts the
+2012: Maldini, Montella) → FM07-08. A player neither has → FM 2008's own database, attributes only
+(no CA change is derived from it). Read the values in the editor, not on the game's player screen: the game shifts the
 CA-weighted attributes (Rüştü: most 1 higher on screen). Real birth years; born up to 1983 = 29 or older in 2012, when the physical decline starts.
 
 **Higher-value list:** physical - all eight (acceleration, pace, agility, stamina, strength, jumping, balance, natural

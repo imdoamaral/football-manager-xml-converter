@@ -25,6 +25,7 @@ first name + surname + birth year when one candidate, else the same full or comm
 Aurélio = Fábio Aurélio Rodrigues, "Fábio Aurélio"; user 2026-12-23), else the loose rules of loose_match (another year,
 surname spelling, first-name variant; 2026-12-16) → review list output/2003/fm24/<country>_fm13_loose_matches.md;
 matches the user rejects: mark the row's Note "REJECTED (user)" in that list (read back on the next run).
+A pair needs both names to agree (same_person), the file's own id, or a club in common until 2004 (user 2026-12-23).
 Pairs confirmed one by one (name + career, the birth date differs or two persons fit) come first, from
 reference/2003/fm13_matches/<country>.csv (user 2026-12-23); the file's birth date stays for them.
 """
@@ -377,10 +378,14 @@ def whole_names(first, sur, common):
 
 
 def file_persons(country):
-    """{uid: (first, surname, common, real birth date)} of the country file's persons (merged_check's reader)."""
+    """{uid: (first, surname, common, real birth date)} of the country file's persons (merged_check's reader). The birth
+    date is the source's: where the build wrote FM13's, the one before it (<country>_original_dob.json) - a pair must not
+    be proved by a date it wrote itself."""
     from retro2003 import merged_check as MC
     fp, _ = MC.file_persons(country)
-    out = {}
+    path, before, out = DB.src(f"{country}_original_dob.json"), {}, {}
+    if os.path.exists(path):
+        before = json.load(open(path, encoding="utf-8"))
     for u, d in fp.items():
         if d.get("deleted"):
             continue
@@ -390,6 +395,8 @@ def file_persons(country):
                 dob = dob.replace(year=dob.year - FILE_SHIFT)
             except ValueError:
                 dob = dob.replace(year=dob.year - FILE_SHIFT, day=28)
+        if str(u) in before:
+            dob = datetime.date.fromisoformat(before[str(u)])
         out[u] = (d.get("Pfna"), d.get("Psna"), d.get("Pcna"), dob)
     return out
 
@@ -423,6 +430,58 @@ def loose_match(first, sur, common, dob, p13, by_fdm, by_fd, by_sdm):
         if c:
             return c, "first"
     return [], ""
+
+
+def words(*names):
+    return {w for w in norm(" ".join(x for x in names if x)).split() if w not in ("de", "da", "do", "dos", "das", "la", "del")}
+
+
+def same_name(a, b):
+    """The full name of one holds the other's (Jorge Sola Ruiz / Jorge Sola), two words at least in common."""
+    a, b = words(*a), words(*b)
+    return len(a & b) >= 2 and (a <= b or b <= a)
+
+
+def names_agree(a, b):
+    """First name and surname of the two persons (first, surname, common) agree. False for a pair that shares only a
+    common name (Moises Teixeira dos Reis / Moises Trujillo) or only a surname (Joan Manuel / Pedro Antonio Nieto): with the
+    same birth date these were another person in about 50 of 80 cases (careers, 2026-12-23), so they need a common club."""
+    def near(x, y, prefix=False):
+        return any(prefix and i[:3] == j[:3] or difflib.SequenceMatcher(None, i, j).ratio() >= 0.75
+                   for i in words(x) for j in words(y))
+    if same_name(a, b):
+        return True
+    if not near(a[1], b[1]):
+        return False
+    return not words(a[0]) or not words(b[0]) or near(a[0], b[0], True) or bool(norm(a[2]) and norm(a[2]) == norm(b[2]))
+
+
+def same_person(a, b, dob, other):
+    """Whether the names (first, surname, common) and birth dates (ISO) prove the pair without a common club. Same date:
+    names_agree. Another date: the same first name and surname, and the same day or month, or the two swapped
+    (Ruben Souto 6 May / 5 June; not Sergio Garcia 4 January / 7 February)."""
+    if dob == other:
+        return names_agree(a, b)
+    if not dob or not other or not norm(a[1]) or (norm(a[0]), norm(a[1])) != (norm(b[0]), norm(b[1])):
+        return False
+    (_, m, d), (_, n, e) = dob.split("-"), other.split("-")
+    return m == n or d == e or (m, d) == (e, n)
+
+
+def file_clubs(country):
+    """{uid: club ids of the person's contract, loan and career rows in the built file}."""
+    from fmretro import fm21_club_history as H
+    key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
+                     r'<unsigned id="property" value="(\d+)"')
+    props = {str(int.from_bytes(x, "big")) for x in (b"Plhs", b"Pcti", b"Plci")}
+    out = defaultdict(set)
+    for r in H.records(DB.out(f"{country}_fm24_final.xml")):
+        m = key.search(r[:400])
+        if m and m.group(2) in props and '"lsop" value="2"' not in r:
+            t = re.search(r'"Ttea" value="(\d+)"', r)
+            if t:
+                out[int(m.group(1))].add(int(t.group(1)) & 0xFFFFFFFF)
+    return out
 
 
 def confirmed_matches(country):
@@ -476,6 +535,19 @@ def main():
                 by_sdm[(sur, v["dob"][5:])].append(pid)
     out, stat, loose = {}, defaultdict(int), {}
     fps = file_persons(country)
+    clubs_of, hist, unproved = file_clubs(country), player_history(db), {}
+
+    def proved(u, cand):
+        """Candidates whose name agrees, with the file's own id, or with a club in common until 2004."""
+        ok = []
+        for c in cand:
+            v = p13[c]
+            if u == c * MULT or same_person(fps[u][:3], (v["Pfna"], v["Psna"], v["Pcna"]), fps[u][3].isoformat(), v["dob"]) \
+                    or clubs_of.get(u, set()) & {r["Ttea"] for r in hist.get(c, []) if r["year"] <= 2004}:
+                ok.append(c)
+            else:
+                unproved[(u, c)] = v
+        return ok
     # loose matches the user did not confirm (2026-12-16): rows marked "REJECTED (user)" in the review list
     # output/2003/fm24/<country>_fm13_loose_matches.md, read before it is rewritten - (file person id, FM13 id)
     rejected = set()
@@ -506,20 +578,21 @@ def main():
         cand = []
         for s in {norm(sur), norm(common)} - {""}:
             cand += by_sd.get((s, dob.isoformat()), [])
-        cand = list(dict.fromkeys(cand))
+        cand = proved(u, dict.fromkeys(cand))
         if len(cand) > 1:          # twins (Danilo / Dario D'Ambrosio, 1988-09-09): the first name decides
             cand = [c for c in cand if norm(p13[c]["Pfna"]) == norm(first)] or cand
         if not cand:
             for s in {norm(sur), norm(common)} - {""}:
                 cand += by_fsy.get((norm(first), s, str(dob.year)), [])
-            cand = list(dict.fromkeys(cand))
+            cand = proved(u, dict.fromkeys(cand))
         how = "exact" if cand else ""
         if not cand:       # Fábio Aurélio: the file's surname is part of FM13's first and common name
-            cand = list(dict.fromkeys(x for s in whole_names(first, sur, common)
-                                      for x in by_whole.get((s, dob.isoformat()), [])))
+            cand = proved(u, dict.fromkeys(x for s in whole_names(first, sur, common)
+                                           for x in by_whole.get((s, dob.isoformat()), [])))
             how = "full name"
         if not cand:       # loose rules (2026-12-16): one candidate only, listed for review
             cand, how = loose_match(first, sur, common, dob, p13, by_fdm, by_fd, by_sdm)
+            cand = proved(u, cand)
         if len(cand) == 1 and (u & 0xFFFFFFFF, cand[0]) in rejected:
             # rejected by the user: never matched (after a build the date may match exactly), kept in the list
             loose.setdefault(cand[0], []).append((u, how if how != "exact" else "surname"))
@@ -560,13 +633,17 @@ def main():
         for k in ("personality", "positions", "hidden"):
             stat[f"with {k}"] += k in v
         review.append((u, pid, how, ""))
-    write_review(country, review, fps, p13)
+    # same birth date but only a common name or a surname in common, no common club: not matched, listed
+    done = {v["fm13_id"] for v in out.values()}
+    left = [(u, c, "", "NOT USED (names differ, no common club)") for u, c in unproved
+            if str(u // MULT if u % MULT == 0 else u) not in out and c not in done]
+    stat["left out: names differ, no common club"] = len(left)
+    write_review(country, review + left, fps, p13)
     # relations: persons only when the target is one of the file's persons (merge_rules), clubs by id
     by_index = {v["index"]: pid for pid, v in p13.items() if "index" in v}
     file_uid = {v["fm13_id"]: k for k, v in out.items()}
     clubs = club_ids(db)
     ach = achievements(db)
-    hist = player_history(db)
     for v in out.values():
         if hist.get(v["fm13_id"]):
             v["history"] = hist[v["fm13_id"]]

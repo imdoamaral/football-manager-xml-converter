@@ -35,9 +35,10 @@ work); without it that step is skipped.
 7. `python -m retro2003.fm0708_reader <country>` · `python -m retro2003.fm24_save_relations "<FM24 save>" <country>`
    (both read the FM13 json)
    FM24 save = the one with every league loaded ('Todas as ligas', 47,226 clubs), not 'Ligas Jogaveis'
+   · then `python -m retro2003.fm08_db_reader <country>` (FM 2008 install; reads the two json files above)
 8. `python -m retro2003.fm24_layer <country>` (attribute repairs always; `--balance-players` adds the optional
    [player balancing](../../../extras/player_balancing/README.md))
-9. When a reader (`fm13_db_reader`, `fm0708_reader`, `fm24_save_relations`) changes, run it again for EVERY country before the next
+9. When a reader (`fm13_db_reader`, `fm0708_reader`, `fm24_save_relations`, `fm08_db_reader`) changes, run it again for EVERY country before the next
    build: the layer reads its json and does not notice that it is old (Brazil, 2026-12-23).
 10. Persons the FM13 rules leave out although FM13 has them (birth date some days or years off, two candidates): confirm each
    by full name + career (same club in the same season) and add the pair to `reference/2003/fm13_matches/<country>.csv`; then

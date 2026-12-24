@@ -2887,6 +2887,10 @@ def fm13_records(country, out, stats):
             stats["FM13: values written"] += 1
         stats["FM13: persons"] += 1
     stats["FM13: birth days fixed"] = sum("Pdob" in v for v in new.values())
+    # the dates before the fix, for the readers: a wrong pair once wrote its own birth date into the file and was
+    # "exact" in the next reading (75 persons, 2026-12-23)
+    json.dump({str(u): "%04d-%02d-%02d" % (dob_now[u][0] - FM13_SHIFT, *dob_now[u][1:]) for u, v in new.items() if "Pdob" in v},
+              open(DB.src(f"{country}_original_dob.json"), "w", encoding="utf-8"), indent=0)
     fm0708_body_review(country, body07, stats)
     kept += fm13_club_relations(country, data, kept, stats)
     return kept

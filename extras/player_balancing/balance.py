@@ -6,7 +6,7 @@ README.md of this folder holds the definitions. Off by default; on with
     python -m retro2003.fm24_layer <country> --balance-players
 
 It runs after the attribute repairs (retro2003/attributes.py, always on), before the user's manual edits, on every player
-that has an anchor (FM13, else FM07-08).
+that has an anchor (FM13, else FM07-08, else FM 2008). FM 2008 changes attributes only: no recommended CA is estimated from it.
 
 Recommended CA (downward exception, ages 14-21): the editor computes it, the file does not hold it → estimated. In the
 FM23 day-one saves the game has already fitted the attributes to the CA, so CA = f(attributes, position) is regressed
@@ -42,7 +42,7 @@ ESTIMATE_MARGIN = 3       # an estimated recommended CA must be this much past t
 
 
 def thirds(prop, orig, ref, born, source):
-    """The balanced value: orig = the 2003/04 value (0 = none), ref = the anchor's, source 'FM13' / 'FM07-08'."""
+    """The balanced value: orig = the 2003/04 value (0 = none), ref = the anchor's, source 'FM13' / 'FM07-08' / 'FM 2008'."""
     if not orig:
         return ref
     if prop in HIGHER and orig < ref:
@@ -176,9 +176,9 @@ def balance(country, out, stats, prop_id, from_template, addr_id):
         def recommended():
             if read:
                 return RECOMMENDED_CA[u // MULT]
-            if not source_of or not all(now.get(a) for a in OUTFIELD + (KEEPING if keeper else [])):
+            if source_of in (None, "FM 2008") or not all(now.get(a) for a in OUTFIELD + (KEEPING if keeper else [])):
                 unknown.append((name, u, age, ca, pa))
-                return None                       # not balanced, or an attribute the game will draw
+                return None                       # not balanced, FM 2008 (attributes only, user), or an attribute the game will draw
             return estimate(now, pos, k, ca)
         ca2, pa2, why = ability(age, ca, pa, ca13, pa13, recommended, 0 if read else ESTIMATE_MARGIN)
         if u in DECIDED:
@@ -199,7 +199,7 @@ def balance(country, out, stats, prop_id, from_template, addr_id):
     lines += [f"| {n} | {u & 0xFFFFFFFF} | {g} | {c} | {p} | {y} |" for _, n, u, g, c, p, y in sorted(notes, key=lambda x: (-x[0], x[1]))]
     unknown = [x for x in unknown if x[3] - (x[4] if x[4] > 0 else DRAW.get(x[4], (0,))[0]) + GAP[x[2]] >= 10]
     lines += ["", "## Ages 14-21, CA 10 or more above the safe CA, recommended CA not estimated", "",
-              "No anchor or attributes missing: the CA stays. Compare with the recommended CA in the editor if the player matters.",
+              "No anchor, FM 2008 only, or attributes missing: the CA stays. Compare with the recommended CA in the editor if the player matters.",
               "", "| Player | Id | Age | CA | PA |", "|---|---|---|---|---|"]
     lines += [f"| {n} | {u & 0xFFFFFFFF} | {g} | {c} | {p} |" for n, u, g, c, p in sorted(unknown, key=lambda x: -x[3])]
     open(DB.out(f"{country}_balancing.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")

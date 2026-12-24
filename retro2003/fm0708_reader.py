@@ -22,6 +22,7 @@ FM24 database already has stay as the file has them).
 """
 
 import collections
+import datetime
 import json
 import os
 import re
@@ -134,6 +135,8 @@ def main():
     used, out, review, stats = set(), {}, [], collections.Counter()
     for u, (f, s, c, dob) in fp.items():
         k = str(u // MULT) if u % MULT == 0 else str(u)
+        if (f13.get(k) or {}).get("dob"):       # the FM13 pair is proved without its birth date: here that date may be used
+            dob = datetime.date.fromisoformat(f13[k]["dob"])
         cand = [u] if u % MULT == 0 else []
         if (f13.get(k) or {}).get("fm13_id"):
             cand.append(f13[k]["fm13_id"] * MULT)
@@ -159,6 +162,9 @@ def main():
                  if (f and norm(src[x].get("f")) == norm(f) and X.similar(norm(src[x].get("s")), norm(s)))
                  or (c and norm(src[x].get("c")) == norm(c))
                  or X.whole_names(f, s, c) & X.whole_names(src[x].get("f"), src[x].get("s"), src[x].get("c"))]
+            # the common name alone does not prove a pair when the source has the surname too (user 2026-12-23)
+            h = [x for x in h if not src[x].get("s")
+                 or X.names_agree((f, s, c), (src[x].get("f"), src[x].get("s"), src[x].get("c")))]
             if len(h) == 1 and groups(src[h[0]]):
                 hit, how = h[0], "first or common name + birth date, surname variant"
         if hit is not None and (k, hit) in rejected:

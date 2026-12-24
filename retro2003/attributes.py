@@ -5,7 +5,9 @@ has wrong or lacks. Called by fm24_layer in every build. The repairs correct dat
 possible stays as the retro database has it (changing those is extras/player_balancing, off by default).
 
 Anchor of an attribute: FM13 (player record of people_db.dat, matched in <country>_fm13.json), else FM07-08
-(<country>_fm0708.json; values cached in output/2003/src/fm0708_attributes.json).
+(<country>_fm0708.json; values cached in output/2003/src/fm0708_attributes.json), else - only for a player neither of them
+has - FM 2008's own database (<country>_fm08.json, fm08_db_reader), when it names 10 or more of the 36 outfield attributes
+(user 2026-12-23). Attributes only: its CA / PA are of 2007/08 and are not used.
 
 Repairs (user 2026-12-23), players only:
     - an attribute no record names, or 0 → the anchor's value. Also for a base person: left alone, Piqué and Busquets came
@@ -46,6 +48,9 @@ ATTRIBUTES = [*FM13_BYTES, *FM13_GK_BYTES]
 POSITIONS = ("Pgoa", "Pdce", "Pdls", "Pdrs", "Pwbl", "Pwbr", "Pdmc", "Pmce", "Pmls", "Pmrs", "Paml", "Pamr", "Pamc", "Pace")
 KEY = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
                  r'<unsigned id="property" value="(\d+)"')
+
+
+FM08_MIN = 10              # attributes of the 36 a player of FM 2008 needs to be an anchor (fewer: a stub of the database)
 
 
 def fm13_values(fm13):
@@ -102,22 +107,33 @@ def original(v):
 
 @functools.lru_cache(maxsize=None)
 def anchors(country):
-    """(function file key, attribute → (value or None, "FM13" / "FM07-08"), {file key: (CA, PA)} of FM13, function
+    """(function file key, attribute → (value or None, "FM13" / "FM07-08" / "FM 2008"), {file key: (CA, PA)} of FM13, function
     file key → source of the person's anchor or None)."""
     fm13 = json.load(open(DB.src(f"{country}_fm13.json"), encoding="utf-8"))
     fm07 = json.load(open(DB.src(f"{country}_fm0708.json"), encoding="utf-8"))
     attrs13, able13 = fm13_values(fm13)
+    path, fm08 = DB.src(f"{country}_fm08.json"), {}
+    if os.path.exists(path):
+        fm08 = json.load(open(path, encoding="utf-8"))
+    else:
+        print(f"  FM 2008 attributes: {path} missing - run python -m retro2003.fm08_db_reader {country}")
     attrs07 = fm0708_values()
 
     def of07(k):
         return attrs07.get(str((fm07.get(k) or {}).get("fm0708_uid"))) or {}
 
+    def of08(k):
+        d = (fm08.get(k) or {}).get("attributes") or {}
+        return {a: x for a, x in d.items() if 1 <= x <= 20} if sum(a in d for a in FM13_BYTES) >= FM08_MIN else {}
+
     def value(k, a):
         a13 = attrs13.get(k) or {}
+        if not a13 and not of07(k):
+            return of08(k).get(a), "FM 2008"
         return (a13[a], "FM13") if a in a13 else (of07(k).get(a), "FM07-08")
 
     def source(k):
-        return "FM13" if attrs13.get(k) else "FM07-08" if of07(k) else None
+        return "FM13" if attrs13.get(k) else "FM07-08" if of07(k) else "FM 2008" if of08(k) else None
     return value, able13, source
 
 
