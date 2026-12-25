@@ -6,7 +6,7 @@ Keep this page short: update the state, move finished items to the log. Steps of
 **Countries built:** Italy (pilot), Spain, Brazil. `python -m retro2003.fm24_layer <country>` →
 `output/2003/fm24/<country>_fm24_final.xml`.
 
-**Current files of the three countries (2026-12-25, last build; Brazil imported before the retired numbers, no failed change; Italy imported with them, only the 15 known reserve-team changes fail, then two numbers given back; Spain not imported yet; none merged):** Spain 374,805, Italy 435,952, Brazil 213,909 records, checks 0. Retired numbers not valid in 2003/04 deleted (64). Brazil: 85 young players of FM13, 6 duplicates merged, competition history without future seasons (log, end). New in all three: careers of CM 03/04, favourite clubs
+**Current files of the three countries (2026-12-25, last build; Brazil imported before the retired numbers, no failed change; Italy imported with them, only the 15 known reserve-team changes fail, then two numbers given back; Spain imported, only the 4 known changes of Malaga fail in the Clubs tab, then four more numbers deleted; none merged):** Spain 374,809, Italy 435,952, Brazil 213,909 records, checks 0. Retired numbers not valid in 2003/04 deleted (68). Brazil: 85 young players of FM13, 6 duplicates merged, competition history without future seasons (log, end). New in all three: careers of CM 03/04, favourite clubs
 and birth dates of FM 2008, late legends deleted, alternative stadiums cleared; club lists of persons written anew; low reputations left out (log, end).
 Players from CM 03/04 need 20 or more attributes and keep its CA and PA: Italy 72, Spain 67. Brazil has the CM 03/04 step: 92 players (20 or more attributes, CM 03/04's CA and PA; 634 before the user's review) and the clubs' data, 13 stadiums among them (`reference/2003/clubs/brazil.json`); its file before is
 `brazil_fm24_final_before_cm0304_2026-12-24.xml`. The changes the editor refused in Spain are no longer written (`refused_records`). FM 2008's own
@@ -22,7 +22,7 @@ database is the third source of attributes; fields the merge loses are written f
   `reference/2003/manual_edits/<country>.csv` and applied last; `--no-manual-edits` leaves them out.
 
 **Waiting for the user**
-- Spain: import the current file, check that the 7 persons with failed changes are gone, start a new game.
+- Spain: import the current file (Barcelona should show only two retired 4s: Koeman, Guardiola), check that the 7 persons with failed changes are gone, start a new game.
 - Italy: look at the stadiums of Chievo, Torino and AlbinoLeffe. The game under way is from an older file (2026-12-24):
   [in-game checklist](ingame_checklist.md) and a day-one save.
 - Brazil: merge with the Empty Database and start a new game (postponed by the user). To see there: the Serie D (73 clubs

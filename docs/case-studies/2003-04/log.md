@@ -1103,3 +1103,10 @@ FM 2008 row of the open items, as it was:
 | Item | Priority |
 |---|---|
 | **FM 2008 (original game), complete database** ([format](../../formats/fm08_database.md)): second source after FM13 for every field group since 2026-12-24 (the 2007/08 XML is retired): Italy 505, Spain 527, Brazil 287; attributes only, not CA / PA. The three files were rebuilt with it and with the corrected pairs: Italy imported, merged and in a game (user 2026-12-24); **import Spain and Brazil** (the previous Spain and Brazil files hold data of other persons; Italy's of four). Still open: values against the FM 2008 editor (Totti, Delvecchio, Marcelinho Carioca), rows 'not used' in `output/2003/fm24/<country>_fm08_matches.md` | **next step: import Spain, Brazil** |
+
+## Spain imported, retired numbers of Barcelona and Celta (2026-12-25)
+
+- Spain imported (user's print; 374,805 records): clubs with failures = Malaga only, 4 of its 225 changes, the count of its known old affiliation deletes. Persons and Nations tabs not reported.
+- Barcelona still showed five retired numbers: 1, 3 and 5 without a player, 4 Koeman, 4 Guardiola. Cause: the scan of `table_extra_3.dat` accepted only lists without a repeated number, and Barcelona has two 4s. Scan repeated without that condition for the three countries: only Barcelona and Celta (two 10s) had been missed.
+- FM24's rows: Barcelona 1 Victor Valdes, 3 Pique, 5 Puyol; Celta 10 Iago Aspas and a 10 without a person. Deleted (user: 'delete and generate'): these four named ones. Kept: both 4s of Barcelona, Celta's 10 without a person (honoree unknown).
+- Spain 374,809 records; only these 4 rows differ from the file before, checks 0. Deleted now: Italy 39, Spain 22, Brazil 7 = 68.

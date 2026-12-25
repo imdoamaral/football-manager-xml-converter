@@ -151,5 +151,37 @@
    "honoree": "César Fernández de las Heras Caneda",
    "why": "honoree active in 2003 or came later"
   }
+ ],
+ "1708": [
+  {
+   "rsnp": 3539220556452583,
+   "rsnn": 1,
+   "rsnr": 4,
+   "honoree": "Víctor Valdés Arribas",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
+   "rsnp": 22009431064457590,
+   "rsnn": 3,
+   "rsnr": 4,
+   "honoree": "Gerard Piqué Bernabéu",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
+   "rsnp": 18067149302018042,
+   "rsnn": 5,
+   "rsnr": 4,
+   "honoree": "Carles Puyol Saforcada",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1724": [
+  {
+   "rsnp": 287807712782090135,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "Iago Aspas Juncal",
+   "why": "honoree active in 2003 or came later"
+  }
  ]
 }
