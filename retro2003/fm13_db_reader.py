@@ -329,6 +329,7 @@ def main():
             v["achievements"] = ach[v["fm13_id"]]
             stat["with achievements"] += 1
         v.pop("index", None)
+        v.pop("team_index", None)
         stat["with staff"] += "staff" in v
         stat["with a club job"] += "job" in v
         stat["with moves"] += bool(v.get("moves"))

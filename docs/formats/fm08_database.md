@@ -6,7 +6,8 @@ Same container as [FM13's](fm13_database.md): `data/db/800/*.dat` (game as relea
 `pl_hist_id.dat` = from byte 9, `[u32 first][u32 last]` row offset per slot; `pl_hist_dt.dat` = from byte 9, rows of 22 bytes: u16 year, flag,
 appearances, goals (u8 each), i32 fee, u32 club, u8, i32 and u32 order. Checked on Totti (Roma, 1992-2006). `non_pl_hist_*` (staff) not decoded.
 
-Reader: `retro2003/fm08_db_reader.py`. Person ids are the ones later versions use.
+Reader: `fmretro/readers/fm08.py` (`python -m fmretro.readers.fm08` writes every person, club and nation to `output/extract/fm08/`;
+`retro2003/fm08_db_reader.py` pairs them with the 2003/04 case). Person ids are the ones later versions use.
 
 ## Names (`server_db.dat`)
 
@@ -54,3 +55,15 @@ Three tables follow the persons, each `[u32 count]` + records + `[u32 position][
 A retro database for 2007/08, saved as XML for FM24, has the same person ids. For each property, the byte that equals the XML's value
 most often was taken: 81-97 % for the right one, far less for any other. The rest are the values that XML's author changed. This works
 whenever a later file was built on the database being read.
+
+## Names of clubs and nations, teams (`server_db.dat`)
+
+Strings are `[u32 n][n UTF-16 characters][00 00]`; a name is followed by the short name. A record also names people, before its
+own name, so the name is found by the bytes in front of it:
+
+- **Club:** `ff 00 00 6c 07 00 00` + 2 bytes, then the name. Record: `[..][u32 position][u32 club id]`.
+- **Nation:** `00 00 00 00 00 01 00 00`, then the name; `[u32 position][u32 nation id][00]` follows it. A person's nation is the
+  position. All 223 ids found have the same name in FM13; Algeria, Angola, Guinea, Guinea-Bissau, Côte d'Ivoire and Kenya are not
+  read.
+- **Team:** `[u32 position][u32 team id]`. The person's "club" at +28 from the birth date is a team position; a first team has its
+  club's id.

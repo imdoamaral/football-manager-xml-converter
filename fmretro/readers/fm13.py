@@ -4,9 +4,10 @@ Reader of FM13's installed database: everything it can decode, with no country a
 
     python -m fmretro.readers.fm13 [--db "<FM13 data/db/1330 folder>"]
     -> output/extract/fm13/persons.json  {person id: values} of every person whose identity block decodes
+       output/extract/fm13/clubs.json, nations.json  {id: name, short name}
 
-Format notes: docs/formats/fm13_database.md. Keys are the property names of the editor XML. Clubs and competitions are
-ids (their names are not decoded) and "nation" is the position in the nation table. CA / PA of a player are there when
+Format notes: docs/formats/fm13_database.md. Keys are the property names of the editor XML. "nation", "club" and "team" are
+ids; competitions are ids only (their names are not decoded). CA / PA of a player are there when
 their block is found with the person's height and weight; a negative PA is one the game draws.
 
 Layout (found 2026-12-15 on Totti / Pirlo / Del Piero, field order by correlation with the FM19 save over
@@ -218,6 +219,7 @@ def persons(db):
         if mk > 0 and pb[mk + 12:mk + 14] == b"\x00\x19" and "index" in v \
                 and struct.unpack_from("<I", pb, mk + 22)[0] == v["index"]:
             v["job"] = pb[mk + 30]
+            v["team_index"] = struct.unpack_from("<I", pb, mk + 26)[0]
         r = staff.get(pid)
         if r and len(r) == 42 and any(r):
             v["staff"] = {}
@@ -403,6 +405,101 @@ def abilities(pb, wanted):
     return out
 
 
+def text(b, k, end):
+    """(string, offset after it) of a [u32 n][n UTF-16 chars][00 00] at k, or None."""
+    if k + 6 > end:
+        return None
+    e = k + 4 + 2 * struct.unpack_from("<I", b, k)[0]
+    if not k + 4 < e <= k + 204 or e + 2 > end or b[e:e + 2] != b"\0\0":
+        return None
+    s = b[k + 4:e].decode("utf-16-le", "replace")
+    return (s, e + 2) if s.isprintable() else None
+
+
+def name_pair(b, a, end, before=b""):
+    """(long name, short name): the first two strings that follow each other in b[a:end], after `before`."""
+    k = b.find(before, a, end) if before else a
+    while 0 <= k < end:
+        x = text(b, k + len(before), end)
+        y = x and text(b, x[1], end)
+        if y:
+            return x[0], y[0]
+        k = b.find(before, k + 1, end) if before else k + 1
+    return None
+
+
+def entity_table(b, idx, pos, span=60000):
+    """{index: trailer position} as walk_trailers, for tables of variable records: a trailer's id is never 0 or -1."""
+    tr = {idx: pos}
+    for d in (1, -1):
+        i, p = idx, pos
+        while i + d >= 0:
+            pat, k, found = struct.pack("<I", i + d), p, None
+            while True:
+                k = b.find(pat, k + 1, p + span) if d == 1 else b.rfind(pat, max(0, p - span), k)
+                if k < 0:
+                    break
+                lo, hi = struct.unpack_from("<II", b, k + 4)
+                if lo == hi and 0 < lo < NONE:
+                    found = k
+                    break
+            if found is None:
+                break
+            i, p = i + d, found
+            tr[i] = p
+    return tr
+
+
+def table_names(b, table, before=b"", last=None):
+    """{id: (long name, short name)} of the records of a table (a record starts after the trailer before it)."""
+    out = {}
+    for i in sorted(table):
+        if last is not None and i > last:
+            break
+        end = table[i]
+        a = table[i - 1] + 12 if i - 1 in table and end - table[i - 1] < 20000 else max(0, end - 6000)
+        found = name_pair(b, a, end, before)
+        if found:
+            out[struct.unpack_from("<I", b, end + 4)[0]] = found
+    return out
+
+
+NATION_MARK = bytes.fromhex("0000000001000000")   # the bytes before a nation's name (people of the nation come first)
+
+
+def nations(db):
+    """({id: (name, short name)}, {table position: id}); found from Italy (id 776)."""
+    sv = load(db, "server_db.dat")
+    k = sv.find(NATION_MARK + struct.pack("<I", 5) + "Italy".encode("utf-16-le"))
+    k = sv.find(struct.pack("<II", 776, 776), k)
+    if k < 0:
+        sys.exit("nation table not found")
+    table = entity_table(sv, struct.unpack_from("<I", sv, k - 4)[0], k - 4)
+    names = table_names(sv, table, NATION_MARK)
+    return names, {i: struct.unpack_from("<I", sv, pos + 4)[0] for i, pos in table.items()
+                   if struct.unpack_from("<I", sv, pos + 4)[0] in names}
+
+
+def clubs(db):
+    """{club id: (name, short name)}; the table of club_ids."""
+    sv = load(db, "server_db.dat")
+    k = sv.find(struct.pack("<II", 1100, 1100))
+    while k >= 0:
+        if sv.rfind("AS Roma".encode("utf-16-le"), max(0, k - 6000), k) >= 0:
+            return table_names(sv, walk_trailers(sv, struct.unpack_from("<I", sv, k - 4)[0], k - 4))
+        k = sv.find(struct.pack("<II", 1100, 1100), k + 1)
+    sys.exit("club table not found")
+
+
+def teams(db, index):
+    """{team position: team id}; a first team's id is its club's. index = Roma's team position (Totti's contract)."""
+    sv = load(db, "server_db.dat")
+    k = sv.find(struct.pack("<III", index, 1100, 1100))
+    if k < 0:
+        sys.exit("team table not found")
+    return {i: struct.unpack_from("<I", sv, pos + 4)[0] for i, pos in entity_table(sv, index, k).items()}
+
+
 def extract(db):
     """persons() with what is kept in other tables: attributes, CA / PA, career, achievements, relation targets."""
     out = persons(db)
@@ -410,7 +507,9 @@ def extract(db):
     play = player_records(pb)
     able = abilities(pb, {pid: (v.get("Pwes"), v["Phes"]) for pid, v in out.items() if v.get("Phes")})
     by_index = {v["index"]: pid for pid, v in out.items() if "index" in v}
-    clubs, hist, ach = club_ids(db), player_history(db), achievements(db)
+    by_club, hist, ach = club_ids(db), player_history(db), achievements(db)
+    nation_at, team_at = nations(db)[1], teams(db, out[12230]["team_index"])      # Totti, at Roma
+    named = clubs(db)
     for pid, v in out.items():
         attrs = attributes(play.get(pid))
         if attrs:
@@ -422,8 +521,8 @@ def extract(db):
             if prop in ("Pfvp", "Pdsp"):
                 if idx in by_index:
                     rows.append({"list": prop, "pers": by_index[idx], "leve": level, "perm": perm})
-            elif clubs.get(idx):
-                rows.append({"list": prop, "club": clubs[idx], "leve": level, "reason": reason})
+            elif by_club.get(idx):
+                rows.append({"list": prop, "club": by_club[idx], "leve": level, "reason": reason})
         if rows:
             v["relations"] = rows
         if hist.get(pid):
@@ -431,6 +530,12 @@ def extract(db):
         if ach.get(pid):
             v["achievements"] = ach[pid]
         v.pop("index", None)
+        v["nation"] = nation_at.get(v["nation"])
+        team = team_at.get(v.pop("team_index", None))
+        if team:
+            v["team"] = team                      # the club of the contract
+            if team in named:
+                v["club"] = team                  # its first team; other teams' clubs are not decoded
     return out
 
 
@@ -438,12 +543,17 @@ def main():
     db = sys.argv[sys.argv.index("--db") + 1] if "--db" in sys.argv else DEFAULT_DB
     out = extract(db)
     os.makedirs(OUT_DIR, exist_ok=True)
+    for file, names in (("clubs.json", clubs(db)), ("nations.json", nations(db)[0])):
+        with open(os.path.join(OUT_DIR, file), "w", encoding="utf-8") as f:
+            json.dump({i: {"name": a, "short_name": b} for i, (a, b) in names.items()}, f, ensure_ascii=False, indent=0)
+        print(f"{file}: {len(names):,}")
     path = os.path.join(OUT_DIR, "persons.json")
     with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=0)
     n = collections.Counter(k for v in out.values() for k in v)
     print(f"FM13 persons {len(out):,}; " + ", ".join(f"{k} {n[k]:,}" for k in (
-        "personality", "positions", "attributes", "Pcab", "staff", "history", "relations", "achievements")), "->", path)
+        "personality", "positions", "attributes", "Pcab", "staff", "history", "relations", "achievements", "nation",
+        "team", "club")), "->", path)
 
 
 if __name__ == "__main__":
