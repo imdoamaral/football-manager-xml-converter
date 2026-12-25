@@ -6,7 +6,7 @@ README.md of this folder holds the definitions. Off by default; on with
     python -m retro2003.fm24_layer <country> --balance-players
 
 It runs after the attribute repairs (retro2003/attributes.py, always on), before the user's manual edits, on every player
-that has an anchor (FM13, else FM07-08, else FM 2008). FM 2008 changes attributes only: no recommended CA is estimated from it.
+that has an anchor (FM13, else FM 2008). FM 2008 changes attributes only: no recommended CA is estimated from it, but for ESTIMATE_FROM_08.
 
 Recommended CA (downward exception, ages 14-21): the editor computes it, the file does not hold it → estimated. In the
 FM23 day-one saves the game has already fitted the attributes to the CA, so CA = f(attributes, position) is regressed
@@ -18,8 +18,10 @@ Writes output/2003/fm24/<country>_balancing.csv (every changed value) and <count
 Self-test on players checked in the editor: python -m extras.player_balancing.balance
 """
 import collections
+import csv
 import glob
 import json
+import os
 import sys
 
 import numpy as np
@@ -38,11 +40,21 @@ DRAW = {-10: (170, 200), -95: (160, 190), -9: (150, 180), -85: (140, 170), -8: (
 RECOMMENDED_CA = {3100367: 162, 821112: 150, 814555: 178}
 # {file uid: (CA, PA, reason)} decided by the user for one player, outside the rules' ages
 DECIDED = {383181612376557411: (72, 172, "decided by the user: 13, turns 14 in September; PA = FM13's, CA = PA - 100")}  # Pato
+# file keys, aged 14-21, whose CA was already estimated when a 2007/08 retro XML (same values) stood between FM13 and FM 2008:
+# kept (user 2026-12-24)
+ESTIMATE_FROM_08 = {"2767818390795615914", "780805939428752531", "2147901043427152002", "956111862907960608", "4247331695461047910",
+                    "3267681180303400244", "4107062495979938021", "3929526058460281957", "837276", "1306453603668098286",
+                    "2949305249039817833", "2648778832491224192", "1957703094029827714", "6100769", "3425399045117085438",
+                    "709770161060215840", "656428604274146574", "43906812632268466"}
+# The CA / PA rules take the PA as true: they need a profile that supports it. Fewer attributes than this (of 50, hidden and
+# goalkeeping ones included; a complete outfield player has about 39) → CA and PA stay (user 2026-12-24: Levi, PA 167 with 2)
+MIN_ATTRIBUTES = 20
+PROFILE = [a for a in A.ATTRIBUTES if a not in ("PDcp", "PDcc")] + list(A.HIDDEN)
 ESTIMATE_MARGIN = 3       # an estimated recommended CA must be this much past the rule's 10; 10 +- 3 → listed, not written
 
 
 def thirds(prop, orig, ref, born, source):
-    """The balanced value: orig = the 2003/04 value (0 = none), ref = the anchor's, source 'FM13' / 'FM07-08' / 'FM 2008'."""
+    """The balanced value: orig = the 2003/04 value (0 = none), ref = the anchor's, source 'FM13' / 'FM 2008'."""
     if not orig:
         return ref
     if prop in HIGHER and orig < ref:
@@ -148,11 +160,21 @@ class RecommendedCA:
         return round(e)
 
 
+def kept_players(country):
+    """Uids of the players added from CM 03/04 (reference/2003/cm0304_players): they keep its CA and PA (user 2026-12-24)."""
+    path = DB.ref("cm0304_players", f"{country}.csv")
+    if not os.path.exists(path):
+        return set()
+    with open(path, encoding="utf-8") as f:
+        return {int(r["cm_id"]) * MULT for r in csv.DictReader(f)}
+
+
 def balance(country, out, stats, prop_id, from_template, addr_id):
     """The file's records with the balanced values."""
     anchor, able13, anchor_source = A.anchors(country)
     who, _, tpl, pid = A.players(out, prop_id, addr_id)
     estimate, new, rows, notes, unknown = RecommendedCA(), collections.defaultdict(dict), [], [], []
+    kept, blank, raised = kept_players(country), [], []
     for u, d in who.items():
         k, name, born = A.file_key(u), A.display_name(d), d["Pdob"][0]
         keeper, source_of = (d.get("Pgoa") or 0) >= 18, anchor_source(k)
@@ -176,11 +198,17 @@ def balance(country, out, stats, prop_id, from_template, addr_id):
         def recommended():
             if read:
                 return RECOMMENDED_CA[u // MULT]
-            if source_of in (None, "FM 2008") or not all(now.get(a) for a in OUTFIELD + (KEEPING if keeper else [])):
+            if source_of is None or source_of == "FM 2008" and k not in ESTIMATE_FROM_08 or not all(now.get(a) for a in OUTFIELD + (KEEPING if keeper else [])):
                 unknown.append((name, u, age, ca, pa))
                 return None                       # not balanced, FM 2008 (attributes only, user), or an attribute the game will draw
             return estimate(now, pos, k, ca)
-        ca2, pa2, why = ability(age, ca, pa, ca13, pa13, recommended, 0 if read else ESTIMATE_MARGIN)
+        final = {**d, **new.get(u, {})}
+        filled = sum(1 for a in PROFILE if final.get(a))
+        if filled < MIN_ATTRIBUTES or u in kept:
+            ca2, pa2, why = ca, pa, ""
+            stats["balancing: CA / PA rule not applied (" + ("added from CM 03/04)" if u in kept else "profile almost empty)")] += 1
+        else:
+            ca2, pa2, why = ability(age, ca, pa, ca13, pa13, recommended, 0 if read else ESTIMATE_MARGIN)
         if u in DECIDED:
             ca2, pa2, why = DECIDED[u]
         for p, x, y in (("PCAB", ca, ca2), ("PPAB", pa, pa2)):
@@ -188,6 +216,10 @@ def balance(country, out, stats, prop_id, from_template, addr_id):
                 new[u][p] = y
                 rows.append((u, name, born, p, x, "", "CA / PA rule", y))
                 stats[f"balancing: {'CA' if p == 'PCAB' else 'PA'} {'raised' if y > x and p == 'PCAB' else 'lowered' if p == 'PCAB' else 'fixed from FM13'}"] += 1
+        if filled < MIN_ATTRIBUTES and max(pa2, DRAW.get(pa2, (0,))[0]) >= 140:
+            blank.append((name, u, age, ca2, pa2, filled))
+        if ca2 - ca >= 20:
+            raised.append((name, u, age, ca, ca2, pa2, filled))
         if why:
             notes.append((pa2 if pa2 > 0 else DRAW.get(pa2, (0,))[0], name, u, age, ca, pa, why))
     stats["balancing: values written"] += sum(map(len, new.values()))
@@ -202,6 +234,12 @@ def balance(country, out, stats, prop_id, from_template, addr_id):
               "No anchor, FM 2008 only, or attributes missing: the CA stays. Compare with the recommended CA in the editor if the player matters.",
               "", "| Player | Id | Age | CA | PA |", "|---|---|---|---|---|"]
     lines += [f"| {n} | {u & 0xFFFFFFFF} | {g} | {c} | {p} |" for n, u, g, c, p in sorted(unknown, key=lambda x: -x[3])]
+    lines += ["", "## Look at these before the file is delivered", "", "CA raised by 20 or more, highest first (attributes filled, of 50):", "",
+              "| Player | Id | Age | CA | New CA | PA | Attributes |", "|---|---|---|---|---|---|---|"]
+    lines += [f"| {n} | {u & 0xFFFFFFFF} | {g} | {c} | {c2} | {p} | {k} |" for n, u, g, c, c2, p, k in sorted(raised, key=lambda x: -x[4])]
+    lines += ["", f"PA 140 or more with fewer than {MIN_ATTRIBUTES} attributes (nothing changed):", "",
+              "| Player | Id | Age | CA | PA | Attributes |", "|---|---|---|---|---|---|"]
+    lines += [f"| {n} | {u & 0xFFFFFFFF} | {g} | {c} | {p} | {k} |" for n, u, g, c, p, k in sorted(blank, key=lambda x: -x[3])]
     open(DB.out(f"{country}_balancing.md"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     return A.replace_values(out, new, tpl, pid, from_template)
 
@@ -217,7 +255,7 @@ def self_test():
     bad = [(c, thirds(*c[:4], "FM13")) for c in cases if thirds(*c[:4], "FM13") != c[4]]
     keeper = [("PDae", 15, 13, 14), ("PDca", 14, 13, 14), ("PDcm", 16, 13, 14), ("PDhn", 19, 15, 16), ("PDkc", 7, 7, 7),
               ("PDoo", 18, 17, 18), ("PDrf", 20, 17, 18), ("PDro", 16, 14, 15), ("PDth", 14, 12, 13)]      # Rüştü
-    bad += [(c, thirds(*c[:3], 1973, "FM07-08")) for c in keeper if thirds(*c[:3], 1973, "FM07-08") != c[3]]
+    bad += [(c, thirds(*c[:3], 1973, "FM 2008")) for c in keeper if thirds(*c[:3], 1973, "FM 2008") != c[3]]
     for args, want in (((21, 180, 185, 145, 160, lambda: 162), (162, 185)), ((23, 150, 184, 182, 182, None), (164, 184)),
                        ((19, 124, -10, 185, 187, None), (152, 187)), ((18, 90, 145, 0, 0, None), (105, 145))):
         got = ability(*args)[:2]

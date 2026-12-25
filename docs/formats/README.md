@@ -7,6 +7,7 @@ What each Football Manager file holds and how to read it. How the formats were w
 |---|---|---|---|---|
 | Editor changes saved as XML (FM19 to FM24) | text | yes | [editor_xml.md](editor_xml.md) | `fmretro/split_fm_xml.py`, `fmretro/fm21_club_history.py` (`records`) |
 | Editor file `.fmf` | `afe.` inside `fmf.` | no, encrypted | [fmf.md](fmf.md) | - |
+| Championship Manager 03/04 installed database | none | yes | [cm0304_database.md](cm0304_database.md) | `retro2003/cm0304_reader.py`, `cm0304_clubs.py` |
 | FM 2008 installed database | `tad.` + zlib | yes | [fm08_database.md](fm08_database.md) | `retro2003/fm08_db_reader.py` |
 | FM13 installed database | `tad.` + zlib | yes | [fm13_database.md](fm13_database.md) | `retro2003/fm13_db_reader.py` |
 | FM13 save | `afe.` | no, encrypted | [fm13_database.md](fm13_database.md) | - |

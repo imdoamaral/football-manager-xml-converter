@@ -4,10 +4,9 @@ Player attributes of a country file: the values other versions have for them (an
 has wrong or lacks. Called by fm24_layer in every build. The repairs correct data; they do not judge it: a value that is
 possible stays as the retro database has it (changing those is extras/player_balancing, off by default).
 
-Anchor of an attribute: FM13 (player record of people_db.dat, matched in <country>_fm13.json), else FM07-08
-(<country>_fm0708.json; values cached in output/2003/src/fm0708_attributes.json), else - only for a player neither of them
-has - FM 2008's own database (<country>_fm08.json, fm08_db_reader), when it names 10 or more of the 36 outfield attributes
-(user 2026-12-23). Attributes only: its CA / PA are of 2007/08 and are not used.
+Anchor of an attribute: FM13 (player record of people_db.dat, matched in <country>_fm13.json), else FM 2008's own database
+(<country>_fm08.json, fm08_db_reader), when it names 10 or more attributes of the player (user 2026-12-23; the 2007/08 retro
+XML between the two was retired on 2026-12-24). Its CA / PA are of 2007/08 and are not used.
 
 Repairs (user 2026-12-23), players only:
     - an attribute no record names, or 0 → the anchor's value. Also for a base person: left alone, Piqué and Busquets came
@@ -17,7 +16,7 @@ Repairs (user 2026-12-23), players only:
     - no anchor → nothing is changed
     - a PA no record names: for a base person (Messi) the one of the port's day-one save; a created person's is a number the
       game drew (Onwuachi 187, FM13 115) → stays empty
-    - goalkeeping attributes only for goalkeepers; hidden attributes and feet are the FM13 / FM07-08 passes' matter
+    - goalkeeping attributes only for goalkeepers; hidden attributes and feet are the overlay's matter (fm24_layer)
 
 Writes output/2003/fm24/<country>_attribute_repairs.csv (every repaired value).
 """
@@ -45,12 +44,16 @@ FM13_BYTES = {
 FM13_GK_BYTES = {"PDhn": 27, "PDae": 28, "PDca": 29, "PDcm": 30, "PDkc": 31, "PDth": 32, "PDoo": 35, "PDrf": 37,
                  "PDec": 47, "PDro": 48, "PDtp": 49}
 ATTRIBUTES = [*FM13_BYTES, *FM13_GK_BYTES]
+HIDDEN = ("PDcy", "PDdt", "PDim", "PDij", "PDvt")          # not repaired or balanced here (the overlay's matter)
 POSITIONS = ("Pgoa", "Pdce", "Pdls", "Pdrs", "Pwbl", "Pwbr", "Pdmc", "Pmce", "Pmls", "Pmrs", "Paml", "Pamr", "Pamc", "Pace")
 KEY = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*'
                  r'<unsigned id="property" value="(\d+)"')
 
 
-FM08_MIN = 10              # attributes of the 36 a player of FM 2008 needs to be an anchor (fewer: a stub of the database)
+FM08_MIN = 10              # attributes a player of FM 2008 needs to be an anchor (fewer: a stub of the database), a goalkeeper's
+                           # own ones counted; but for the players the 2007/08 XML, with the same few values, already anchored:
+FM08_SPARSE = {"3103206", "2441338328690884273", "3159038492112747753", "1868401747377683700", "3267681180303400244",
+               "4654"}     # Tonelotto, Redondo, Fagoaga, Benja, Lizoain, Mareggini
 
 
 def fm13_values(fm13):
@@ -88,52 +91,37 @@ def fm13_values(fm13):
     return attrs, able
 
 
-def fm0708_values():
-    """{FM07-08 uid: {attribute: value}}, cached."""
-    from retro2003 import fm0708_reader as F
-    path = DB.src("fm0708_attributes.json")
-    if not os.path.exists(path) or os.path.getmtime(path) < os.path.getmtime(F.SOURCE):
-        F.GROUP_OF.update({a: "attributes" for a in ATTRIBUTES})
-        d = {str(u): {a: x for a, x in p["vals"].items() if a in ATTRIBUTES and 1 <= x <= 20}
-             for u, p in F.read(F.SOURCE).items()}
-        json.dump({u: v for u, v in d.items() if v}, open(path, "w", encoding="utf-8"))
-    return json.load(open(path, encoding="utf-8"))
-
-
 def original(v):
     """The 2003/04 value as the game reads it (see the module docstring)."""
     return 0 if not v or v >= 100 or v < 0 else min(v, 20)
 
 
 @functools.lru_cache(maxsize=None)
-def anchors(country):
-    """(function file key, attribute → (value or None, "FM13" / "FM07-08" / "FM 2008"), {file key: (CA, PA)} of FM13, function
+def anchors(country, only13=False):
+    """(function file key, attribute → (value or None, "FM13" / "FM 2008"), {file key: (CA, PA)} of FM13, function
     file key → source of the person's anchor or None)."""
     fm13 = json.load(open(DB.src(f"{country}_fm13.json"), encoding="utf-8"))
-    fm07 = json.load(open(DB.src(f"{country}_fm0708.json"), encoding="utf-8"))
     attrs13, able13 = fm13_values(fm13)
     path, fm08 = DB.src(f"{country}_fm08.json"), {}
-    if os.path.exists(path):
+    if os.path.exists(path) and not only13:
         fm08 = json.load(open(path, encoding="utf-8"))
-    else:
+    elif not only13:
         print(f"  FM 2008 attributes: {path} missing - run python -m retro2003.fm08_db_reader {country}")
-    attrs07 = fm0708_values()
 
-    def of07(k):
-        return attrs07.get(str((fm07.get(k) or {}).get("fm0708_uid"))) or {}
-
+    @functools.lru_cache(maxsize=None)
     def of08(k):
-        d = (fm08.get(k) or {}).get("attributes") or {}
-        return {a: x for a, x in d.items() if 1 <= x <= 20} if sum(a in d for a in FM13_BYTES) >= FM08_MIN else {}
+        v = fm08.get(k) or {}
+        d = {a: x for a, x in (v.get("attributes") or {}).items() if 1 <= x <= 20}
+        keeper = (v.get("positions") or {}).get("Pgoa", 0) >= 18
+        n = len(d) if keeper else sum(a in d for a in FM13_BYTES)
+        return d if n >= FM08_MIN or k in FM08_SPARSE else {}
 
     def value(k, a):
         a13 = attrs13.get(k) or {}
-        if not a13 and not of07(k):
-            return of08(k).get(a), "FM 2008"
-        return (a13[a], "FM13") if a in a13 else (of07(k).get(a), "FM07-08")
+        return (a13[a], "FM13") if a in a13 else (of08(k).get(a), "FM 2008")
 
     def source(k):
-        return "FM13" if attrs13.get(k) else "FM07-08" if of07(k) else "FM 2008" if of08(k) else None
+        return "FM13" if attrs13.get(k) else "FM 2008" if of08(k) else None
     return value, able13, source
 
 
@@ -144,7 +132,7 @@ def file_key(u):
 def players(out, prop_id, addr_id):
     """({uid: {property: last value}} of the living players with a CA and a birth date, uids the file creates, a
     template record per property, {property id: property})."""
-    pid = {prop_id(p): p for p in [*ATTRIBUTES, *POSITIONS, "PCAB", "PPAB", "PDlf", "PDri", "Ptyp", "Pdob", "Pfna",
+    pid = {prop_id(p): p for p in [*ATTRIBUTES, *HIDDEN, *POSITIONS, "PCAB", "PPAB", "PDlf", "PDri", "Ptyp", "Pdob", "Pfna",
                                    "Psna", "Pcna", "DELE"]}
     val = re.compile(r'<(?:integer|unsigned|string|boolean) id="new_value" value="([^"]*)"')
     day = re.compile(r'<date id="new_value" day="(\d+)" month="(\d+)" year="(\d+)"')
@@ -200,8 +188,8 @@ def write_csv(path, rows):
 
 def repair(country, out, stats, prop_id, from_template, addr_id):
     """The file's records with the repairs of the module docstring."""
-    if not all(os.path.exists(DB.src(f"{country}_{x}.json")) for x in ("fm13", "fm0708")):
-        print("  attribute repairs: skipped, run fm13_db_reader and fm0708_reader first")
+    if not all(os.path.exists(DB.src(f"{country}_{x}.json")) for x in ("fm13", "fm08")):
+        print("  attribute repairs: skipped, run fm13_db_reader and fm08_db_reader first")
         return out
     value, _, _ = anchors(country)
     who, created, tpl, pid = players(out, prop_id, addr_id)

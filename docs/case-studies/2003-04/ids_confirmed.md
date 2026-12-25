@@ -111,7 +111,7 @@ from the patch's Pnti records (learned extras e.g. FRA 769, GER 771, MAR 34, AUS
 | Catanzaro | 1119 |
 | Avellino | 1108 |
 | Virtus Entella | does not exist in FM21 |
-| Free agents (virtual team) | 1171 (`FREE_AGENT_TTEA`) — ignore in club lookups |
+| Sora | 1171. The 2001/02 source used this id as a free-agents team (`FREE_AGENT_TTEA`); in 2003/04 it is the club |
 
 Full Italian club lists per division: `reference/2003/rosters/italy.json`.
 

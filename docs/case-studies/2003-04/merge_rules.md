@@ -68,16 +68,38 @@ Roma (user 2026-12-16): every attribute of its players is written explicitly (`f
 Standard steps per country: audit what the FM19 file has and the port lacks; reinterpret the intent of FM19
 records aimed at FM19-base rows (deletes-only list → clear; edited base row kept → add of the edited row).
 
-FM07-08 overlay (user 2026-12-16; `retro2003.fm0708_reader`, `fm24_layer.fm0708_fill`): source = the 2007/08 retro database for FM24 (editor change file, FM24 ids, birth years real + 16). It fills, per person, only the groups FM13 gives no value for: positions, feet, hidden attributes (taken as FM07-08 has them, aged 4 years - Maldini's injury proneness 17), preferred moves, personality (only when FM13 has none; a partial FM07-08 personality = those fields only), staff attributes / CA / PA (non-players in 2003/04). Fields FM07-08 does not name are not touched. Players, coaches and directors. Order (user 2026-12-16): FM23 port / FM19 → FM13 → FM07-08 (only the groups FM13 left empty; FM07-08 never replaces an FM13 value).
+**Positions (user, 2026-12-24):** FM 2008's are not taken when none of its main positions (18 or more) is a main one of 2003: 189 players keep
+2003's, the 34 the 2007/08 XML had changed before (Helguera, Kily González, Gilberto...) included.
+
+**Order of the steps (user, 2026-12-24):** 1. FM13, then FM 2008; 2. base persons, fields still empty (`fill_lost_fields`: the merge loses them):
+the FM19 and FM23 saves when they agree - one alone may hold a number the game drew -, then FM24's own database; 3. attribute repairs;
+4. balancing (it reads the feet, so step 2 comes first). Reputations, caps and feet: the saves only. Visible and hidden attributes no
+source has stay empty: the saves mostly hold drawn numbers (Spain: 66 of 333 equal in both).
+
+FM 2008 overlay (user 2026-12-16; since 2026-12-24 `retro2003.fm08_db_reader`, `fm24_layer.fm08_fill`): source = the game's own database, patch 8.0.2, completed by the release database for players the patch retired. It replaced a 2007/08 retro XML built on it (90 % of the attributes and 91 % of the staff attributes equal, the XML 0.04 higher on average). It fills, per person, only the groups FM13 gives no value for: positions, feet, hidden attributes (taken as FM 2008 has them, aged 4 years - Maldini's injury proneness 17), preferred moves, personality (only when FM13 has none; a partial FM 2008 personality = those fields only), staff attributes / CA / PA (non-players in 2003/04). Fields FM 2008 does not name are not touched. Players, coaches and directors. Order (user 2026-12-16): FM23 port / FM19 → FM13 → FM 2008 (only the groups FM13 left empty; FM 2008 never replaces an FM13 value).
 
 Positions (user 2026-12-18): a player the file gives positions gets all 14; a position no source names is 0 (`fm24_layer.positions_complete`). History of FM19 base stubs revived by the MadScientist: the FM19 XML's rows, not the FM19 save block (`fm19_lost_fields.stub_history`).
 
-2026-12-20 (user): height / weight - for persons the file creates and writes no value for (FM19 / FM23 empty), FM07-08's value, else FM13's (2012); FM19 / FM23 / FM24 values never replaced. Exception to the order above: FM07-08 first here (2007/08 is closer to 2003/04 - more realism).
+2026-12-20 (user): height / weight - for persons the file creates and writes no value for (FM19 / FM23 empty), FM 2008's value, else FM13's (2012); FM19 / FM23 / FM24 values never replaced. Exception to the order above: FM 2008 first here (2007/08 is closer to 2003/04 - more realism).
 
-2026-12-18 (user): injury proneness from FM07-08 over FM13 (the other hidden attributes stay FM13's), only for persons born up to 1983 since 2026-12-23 (user: born 1984 or later → FM13; Messi 14 in FM07-08, 5 in FM13 and the retro DB); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.
+2026-12-18 (user): injury proneness from FM 2008 over FM13 (the other hidden attributes stay FM13's), only for persons born up to 1983 since 2026-12-23 (user: born 1984 or later → FM13; Messi 14 in FM 2008, 5 in FM13 and the retro DB); persons in `POSITIONS_FROM_PORT` keep the port's positions (Mancini, Roma); a favourite / disliked club FM24 already holds for the person is not added again by the file.
+
+2026-12-24 (user), three additions:
+- Favourite / disliked clubs of FM 2008 for a person FM13 gives none; a club FM24 lacks is left out.
+- Birth date wrong in the retro database and in no other one: `fm24_layer.BIRTH_DATES`, one by one, with the source.
+- Birth date: where FM 2008 and CM 03/04 have the same date for the same id and full name, it replaces the file's (Marques). FM13's
+  date, when the pair has one, comes first.
+- Career of CM 03/04 (`cm0304_history`, seasons before 2003, no competition) for a person the file creates whose history is empty. An existing
+  history is never completed or changed. Pair proved by the id shared with FM 2008 / FM13, or by full name and birth date.
+  With a career, the rule of the club legends (joined from 2000/01 on = deleted) reaches more persons; namesakes are told apart by the id.
+- Alternative stadiums (`Calt`) cleared where the file changes the club's stadium. Affiliations (`Cafl`) only where the original clears them.
+- Club legends / icons: deleted when the person came to the club from 2003 on by FM24's career, else FM13's, whether or not he is in the file.
+- The club lists of persons (legends, icons, favourites, disliked) are written anew when any row changes: one clear, then the rows that stay,
+  the persons found by id first, then by name. Coaches follow the same date rule (Cuca, 2011). A legend's namesake stays linked (user).
+- Reputations left out for players of the national divisions with CA 110+, reputation below 80 and no wage.
 
 ## Attribute repairs (always on, `retro2003/attributes.py`)
-They correct wrong or missing data and never change a possible value of the retro database. Anchor: FM13, else FM07-08.
+They correct wrong or missing data and never change a possible value of the retro database. Anchor: FM13, else FM 2008.
 
 | Case | Result |
 |---|---|

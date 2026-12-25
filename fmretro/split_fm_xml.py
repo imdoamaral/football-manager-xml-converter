@@ -5,6 +5,9 @@ Two-pass streaming split of a retro database's XML (the source of the active db_
 Pass 1: scan the entire file to build uid->nation lookup dicts.
 Pass 2: re-scan and write only records belonging to the TARGET nation.
 
+A country with <country>_cm0304.xml (retro2003/cm0304_reader.py) or <country>_young.xml (retro2003/young_reader.py) gets those
+players at the end of the file.
+
 Which records belong to a country: "Files and person ownership" and is_target below.
 Output: output/<profile>/src/<country>.xml
 """
@@ -57,7 +60,8 @@ PCTI_PROP      = "1348695145"   # current club contract  → Ttea
 PNTI_PROP      = "1349416041"   # nationality            → Nnat
 PLHS_PROP      = "1349281907"   # league history         → Ttea + competition + year
 CDVI_PROP      = "1130657385"   # club current division  → competition
-FREE_AGENT_TTEA = "1171"        # virtual free-agents team (skip for club lookup)
+FREE_AGENT_TTEA = "1171" if DB.NAME == "2001" else None   # 2001/02 source: used as a free-agents team. In 2003/04 it is a
+                                 # real club, Sora: its players were in no file (2026-12-24)
 ADDR_PROP       = "1094992978"   # FourCC 'ADDR' — entity creation record (rtype=55)
 MULT            = 2**32 + 1      # base entities: db_unique_id = entity_id * MULT
                                  # created entities: (random_hi << 32) | entity_id
@@ -707,7 +711,7 @@ _rosters = DB.ref("rosters", f"{TARGET}.json")
 roster_club_uids = frozenset()
 if os.path.exists(_rosters):
     import json
-    roster_club_uids = frozenset(str(c * MULT) for clubs in json.load(open(_rosters))["fm21"].values()
+    roster_club_uids = frozenset(str(c * MULT) for clubs in (json.load(open(_rosters)).get("fm21") or {}).values()
                                  for c in clubs)
     target_club_uids = target_club_uids | roster_club_uids
 
@@ -786,6 +790,12 @@ print(f"\nPass 2: writing {out_path}...", flush=True)
 written = skipped = 0
 TOTAL_EST = DB.P.get("records_est", 1_141_867)   # approximate, for progress %
 
+# Players of the Championship Manager 03/04 database, and young ones of FM13, that the retro does not have (cm0304_reader, young_reader): their
+# records go to the end of the file; what the source says of the same ids (the mass deletes) is left out
+extra_paths = [p for p in (os.path.join(output_dir, f"{TARGET}_{x}.xml") for x in ("cm0304", "young")) if os.path.exists(p)]
+extra = "".join(open(p, encoding="utf-8").read() for p in extra_paths)
+extra_uids = frozenset(UID_RE.findall(extra))
+
 with open(out_path, "w", encoding="utf-8") as out:
 
     # ── Header (copied verbatim up to <list id="db_changes">) ────
@@ -797,7 +807,7 @@ with open(out_path, "w", encoding="utf-8") as out:
 
     # ── Records ──────────────────────────────────────────────────
     for rtype, prop, uid, blob in stream_records(filepath):
-        if is_target(rtype, prop, uid, norm_refs(blob)):
+        if not (rtype == "1" and uid in extra_uids) and is_target(rtype, prop, uid, norm_refs(blob)):
             out.write(blob + "\n")
             written += 1
         else:
@@ -808,6 +818,10 @@ with open(out_path, "w", encoding="utf-8") as out:
             pct = done * 100 / TOTAL_EST
             print(f"  {done:>9,} ({pct:.0f}%) | written={written:,}  skipped={skipped:,}",
                   flush=True)
+
+    out.write(extra)
+    if extra:
+        print(f"  {len(extra_uids):,} persons added from {" + ".join(map(os.path.basename, extra_paths))}")
 
     # ── Footer ───────────────────────────────────────────────────
     out.write("\t</list>\n</record>\n")

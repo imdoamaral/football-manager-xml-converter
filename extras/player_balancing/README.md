@@ -27,7 +27,7 @@ Moves each attribute part of the way to the value of a trusted version. "Origina
 anchor FM's.
 
 **1. Reference FM (anchor):** FM13, for every attribute and every age. Player or attribute missing in FM13 (e.g. retired by
-2012: Maldini, Montella) → FM07-08. A player neither has → FM 2008's own database, attributes only
+2012: Maldini, Montella) → FM 2008's own database, attributes only
 (no CA change is derived from it). Read the values in the editor, not on the game's player screen: the game shifts the
 CA-weighted attributes (Rüştü: most 1 higher on screen). Real birth years; born up to 1983 = 29 or older in 2012, when the physical decline starts.
 
@@ -43,7 +43,7 @@ age, so FM13's value is a veteran's → steps 4-6 (Puyol 16, FM13 19 → 18).
 [evidence.md](evidence.md)), born up to 1983:
 - acceleration, pace, agility, stamina: only raised, never lowered (Puyol: pace 18, FM13 14 → 18);
 - determination (Ronaldinho 17, FM13 14 → 17);
-- goalkeepers' reflexes, only when the anchor shows him at 35 or older: born up to 1977 with FM13, up to 1972 with FM07-08
+- goalkeepers' reflexes, only when the anchor shows him at 35 or older: born up to 1977 with FM13, up to 1972 with FM 2008
   (below the anchor, and all other goalkeeping attributes: steps 4-6).
 
 Strength, jumping, balance and natural fitness above the reference → steps 4-6 at any age (user 2026-12-23): they fall little
@@ -78,6 +78,11 @@ The editor's recommended CA is not in the file: the build estimates it and write
 Goal: keep high-PA youngsters from starting with very low attributes, developing out of character and never getting
 near the player they became. Scope: ages 14 to 21 (14 = the game's minimum; 19-21
 added by the user 2026-12-23). Older players: the CA is never edited, but for the 22-23 case below. Applied AFTER the rule of thirds.
+
+**Minimum profile (user 2026-12-24):** the rule takes the PA as true, so it needs a profile that supports it. A player with fewer than
+20 of the 50 attributes (hidden and goalkeeping ones included; a complete outfield player has about 39) keeps the original CA and PA. The
+players added from CM 03/04 keep its CA and PA too, in every country. The last tables of `<country>_balancing.md` list the largest raises and the
+high PAs on almost empty profiles: look at them before the file is delivered.
 
 **Fixed PA from FM13 (user 2026-12-23), before the CA:** a negative PA is replaced by FM13's when FM13's is fixed, 170 or
 more, and inside the negative PA's draw range (Iniesta: -10 = 170-200, FM13 187 → 187). Below the range the negative PA

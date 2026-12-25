@@ -25,7 +25,7 @@
 ## From the cases
 
 - **Repairs** (2003/04): an attribute of 131 is a typing error and a missing one would be drawn by the game. Both take the value of
-  FM13, or of a 2007/08 database when FM13 lacks the player ([merge_rules.md](../case-studies/2003-04/merge_rules.md)).
+  FM13, or of FM 2008 when FM13 lacks the player ([merge_rules.md](../case-studies/2003-04/merge_rules.md)).
 - **Taste, kept apart:** the [player balancing](../../extras/player_balancing/README.md) extra changes attributes and the ability of
   young players. It began inside the conversion and was moved out, because the conversion is complete without it.
 - **Not everything from a good source is good.** FM13's personal relations describe 2012: Totti dislikes the coach he had

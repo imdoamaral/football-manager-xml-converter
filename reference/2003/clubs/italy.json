@@ -1,0 +1,17 @@
+{
+ "_source": "Club data completed from the Championship Manager 03/04 database (retro2003/cm0304_clubs.py; user, 2026-12-24: correct and generate). Playable clubs only (the first five divisions of rosters/italy.json).",
+ "divisions": ["32", "33", "43127172", "43127173", "43127174"],
+ "cm_nation": 150,
+ "_cm_id": "FM24 club → its id in CM 03/04, when they differ.",
+ "cm_id": {"43152205": 1127, "43315321": 1133, "43156704": 2232},
+ "_stadium": "Club → stadium of 2003 (FM24 id), where FM24's own is a later one. Ids from CM 03/04, all present in FM24; 43127180 = Delle Alpi (FM24's name table), the port's stadium of Juventus (CM 03/04: the same for both clubs). AlbinoLeffe = Atalanta's.",
+ "stadium": {"1122": 1185, "1174": 43127180, "1142": 1163, "2199": 1197, "43156704": 1278, "108988": 108989},
+ "_attendance": "Typing errors of the retro, against CM 03/04: average and minimum swapped (Udinese, Parma), Chievo's values on Brescia. [average, minimum, maximum]",
+ "attendance": {"1178": [20330, 14000, 40000], "1156": [25000, 18000, 28000], "1113": [18661, 13500, 25000]},
+ "_corrected": "Same error, other fields: Brescia also had Chievo's training facilities and balance.",
+ "corrected": {"1113": {"Ctlv": 15, "Ccba": 3240000}},
+ "_last_division": "Division of 2002/03 → the FM24 competition to write; the old Serie C1 / C2 groups have no live equivalent, any Serie C group of FM24 counts as right.",
+ "last_division": {"32": 32, "33": 33, "34": 43127172, "36": 43127172, "37": 43127173, "35": 43127174, "38": 43127174},
+ "_same_level": "Any of these counts as right for the old Serie C.",
+ "same_level": [43127172, 43127173, 43127174]
+}

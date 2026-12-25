@@ -1,0 +1,16 @@
+{
+ "_source": "Club data completed from the Championship Manager 03/04 database (retro2003/cm0304_clubs.py), 2026-12-24. All clubs of rosters/spain.json.",
+ "divisions": ["67", "68", "2000048844", "2000048846", "2000099903", "2000099904", "2000099905", "2000099906", "2000099907"],
+ "cm_nation": 170,
+ "_cm_id": "FM24 club → its id in CM 03/04, when they differ: the CM club of 14 or more of the 16-21 players both have (retro2003.cm0304_find).",
+ "cm_id": {"67180027": 1677, "67174187": 4212108, "67096539": 1681, "67148466": 1769, "67121454": 4212114, "67089705": 1679, "67040368": 1766, "67082860": 4212142},
+ "_stadium": "Club → stadium of 2003 (FM24 id; CM 03/04's, name read in FM24): Athletic San Mamés, Barcelona Camp Nou (FM24 2023/24 plays at Montjuïc), Espanyol Estadi Olímpic Lluís Companys, Xerez Chapín, Gramenet Can Peixauet, 109009 Municipal Santa Lucía. The port has Atlético's and Fuenlabrada's. Not Las Palmas (at the Gran Canaria since 2003).",
+ "stadium": {"1664": 1009, "1708": 1040, "1725": 1049, "1778": 1081, "109025": 109026, "109009": 109010},
+ "attendance": {},
+ "corrected": {},
+ "_chosen": "Values with no source, chosen by the user (2026-12-24): youth importance of Barcelona (FM24: 16).",
+ "chosen": {"1708": {"Cyim": 19}},
+ "_last_division": "Division of 2002/03 as FM24's table has it; the port uses the same old groups (69-72, 670236xx).",
+ "last_division": {},
+ "same_level": []
+}

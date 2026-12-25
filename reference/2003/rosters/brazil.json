@@ -1,6 +1,6 @@
 {
  "_source": "2003 division of every club in FM24's tracked Brazilian divisions (Serie A, B, C, 20 clubs each; FM24 loads no list below the Serie C, so the Serie D 19127222 is not tracked: the port's moves to it stay). A and B = the FM23 day-one save's club lists. C = the port's 15 clubs (Cdvi) + 5. Built 2026-12-22.",
- "_rule": "PROVISIONAL until the user reviews it. The 5 = best placed clubs of the real 2003 Serie C (pt.wikipedia, general table: 2 Santo Andre, 3 Botafogo-PB, 4 Campinense, 7 Palmas, 8 Tuna Luso; 1 Ituano and 6 Bragantino are the port's; 5 RS Futebol is Pedrabranca in FM24: left out). The port has Botafogo-PB and Campinense in the Serie D. Out (null): FM24 clubs the port does not move and that have no place.",
+ "_rule": "The 5 filled clubs of the Serie C confirmed by the user, 2026-12-24. The 5 = best placed clubs of the real 2003 Serie C (pt.wikipedia, general table: 2 Santo Andre, 3 Botafogo-PB, 4 Campinense, 7 Palmas, 8 Tuna Luso; 1 Ituano and 6 Bragantino are the port's; 5 RS Futebol is Pedrabranca in FM24: left out). The port has Botafogo-PB and Campinense in the Serie D. Out (null): FM24 clubs the port does not move and that have no place.",
  "next_division": true,
  "fm24": {
   "102423": [

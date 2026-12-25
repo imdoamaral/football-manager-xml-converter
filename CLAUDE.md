@@ -5,7 +5,7 @@ A public model of **how to approach data conversion between Football Manager ver
 The approach comes first; the converted databases are its examples. Write public pages (README, `docs/approach/`,
 `docs/formats/`) so that they hold for other versions, databases and tasks; details of one database go to its case study.
 
-- **2003/04 (current work):** FM23 port + FM19 original + FM13 / FM07-08 overlays → FM24, one XML per country (`retro2003/`; Italy,
+- **2003/04 (current work):** FM23 port + FM19 original + FM13 / FM 2008 overlays → FM24, one XML per country (`retro2003/`; Italy,
   Spain, Brazil built). Profile `FM_DB=2003` (default).
 - **2001/02 (finished / paused):** one page of lessons, `docs/case-studies/2001-02.md`. Its code, reference data, rules (old CLAUDE.md)
   and logs are in the Git tag `retro2001-final`; its local outputs stay in `output/2001/`.
@@ -23,7 +23,7 @@ The approach comes first; the converted databases are its examples. Write public
   - `merge_rules.md` — overlay sources: which fields REPLACE, which ADD, conflicts, order; attribute repairs
   - `ids_confirmed.md` — ids confirmed in the editor + minimum id standard — READ before generating a country
   - `ingame_checklist.md` — in-game minimum check after an import
-- `reference/2003/` — data the code reads: `rosters/<country>.json` (club lists per division), nation tables, competition history
+- `reference/2003/` — data the code reads: `rosters/<country>.json` (club lists per division), `nations/`, `clubs/`, `cm0304_players/`, `young_players/`, competition history
   exports, manual edits, captains
 - `extras/player_balancing/` — OPTIONAL, off by default (`--balance-players`): rule of thirds, CA / PA of young players. Not part of the
   conversion (user 2026-12-23): only repairs of wrong or missing data (`retro2003/attributes.py`) belong to the core
@@ -74,7 +74,7 @@ expensive for the user: run every check that does not need the game before it.
 | 0 | Award history |
 | 1 | Persons (players, managers, staff) |
 | 3 | Clubs and competitions |
-| 9 | Financial (nation NTRv/NWGv; 10 in FM24) |
+| 9 | Nations (NTRv / NWGv, Tchl, Nrep...); 10 in every record FM24 itself writes |
 | 21 | Boolean flags |
 | 25 | Competition entity / history records |
 | 55 | Entity creation container (ADDR) |

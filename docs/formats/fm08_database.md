@@ -20,7 +20,13 @@ unknown. From the birth date: +7 nation, +15 caps, +28 club, +38 position in the
 record ends with `[00][flag][u32 person position][u32 person id]`.
 
 Before the names of a player: `[u32 person position][02][i16 x5: reputation current, home, world, CA, PA][u32 position in the
-player table]`, weight at +40 and height at +42 (u16).
+player table]`, weight at +40 and height at +42 (u16), preferred moves at +95 (u64, the bits of FM21's save). Of a non-player: `[u32 person position][01][u16 x5: reputations, CA, PA]`.
+Relations, 80 to 200 bytes after the birth date: `[00 19][squad number][00 x5][01][u8 n]`, then n rows
+`[table][kind][level][extra][u32 position]`: (1, 3) favourite club, (1, 4) disliked club, table 3 = persons. As FM13's without the reason
+byte. The position is the club's: in `server_db.dat` every club record ends with `[u32 position][u32 club id]`, followed by the next
+one's `[00][u32 nation, FFFFFFFF = none]`; the reader walks both ways from a known club (Roma 780 = 1100; 23,393 clubs).
+
+A player the patch retired has no attributes in 802; the release database (800) still has them.
 
 Three tables follow the persons, each `[u32 count]` + records + `[u32 position][u32 person id]` after each record:
 

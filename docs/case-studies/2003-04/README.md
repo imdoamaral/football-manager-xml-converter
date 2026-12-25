@@ -9,7 +9,7 @@ FM24 editor; the check of a full game started from them is still open.
 |---|---|
 | Base | the FM23 port of the retro database (63 leagues, 4.3 million records) |
 | Second source | the original FM19 release: what the ports lost |
-| Ability and hidden attributes | FM13's installed database as the anchor, then a 2007/08 retro database |
+| Ability and hidden attributes | FM13's installed database as the anchor, then FM 2008's |
 | Target | FM24's default database, merged with an "empty database" that removes modern persons |
 | Hardest problems | duplicated persons, careers of the wrong player, values the merge loses |
 

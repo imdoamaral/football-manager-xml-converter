@@ -1,0 +1,14 @@
+{
+ "_source": "Club data completed from the Championship Manager 03/04 database (retro2003/cm0304_clubs.py), 2026-12-24. The 60 clubs of rosters/brazil.json.",
+ "divisions": ["102423", "107191", "107192"],
+ "cm_nation": 189,
+ "cm_id": {},
+ "_leagues": "FM24's table of 2003 counts for these competitions only: the clubs have rows of state championships and the Copa dos Campeoes too.",
+ "leagues": [102423, 107191, 107192],
+ "_stadium": "Club → stadium of 2003 (CM 03/04's id, present in FM24), where FM24's own is a later one or another ground: Atlético Mineiro Mineirão, Corinthians Pacaembu, Grêmio Olímpico, Paraná Pinheirão, Goiás / Vila Nova / Atlético Goianiense Serra Dourada, Bahia Fonte Nova, Botafogo Maracanã, Palmeiras Parque Antarctica, Joinville Ernestão, América (RN) Machadão, Tuna Luso Francisco Vasques. FM24's kept: CSA Rei Pelé, Gama Bezerrão, Palmas Nilton Santos (all older than 2003).",
+ "stadium": {"314": 102531, "319": 102528, "324": 102535, "330": 301099, "102555": 102556, "315": 102525, "316": 102987, "329": 102524, "107236": 102556, "301310": 301311, "107203": 107204, "107234": 107235, "301151": 102556},
+ "attendance": {},
+ "corrected": {},
+ "last_division": {},
+ "same_level": []
+}

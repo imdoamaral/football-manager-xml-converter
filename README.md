@@ -46,7 +46,7 @@ Not part of a conversion and off by default: suggestions you may like for your o
 
 | Case | Why it is interesting |
 |---|---|
-| [2003/04 in FM24](docs/case-studies/2003-04/README.md) | several sources combined (FM19, FM23, FM13, a 2007/08 database); complete, with code and diary |
+| [2003/04 in FM24](docs/case-studies/2003-04/README.md) | several sources combined (FM19, FM23, FM13, FM 2008); complete, with code and diary |
 | [2001/02 from FM21 to FM24](docs/case-studies/2001-02.md) | one differential patch plus a save; one page of lessons |
 
 ## Repository
