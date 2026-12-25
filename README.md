@@ -62,6 +62,7 @@ docs/approach/       the method
 docs/formats/        file formats, version by version
 docs/case-studies/   the examples
 fmretro/             shared code: profile, split by country, save readers, record building
+fmretro/readers/     open a game's database and extract everything (FM13 so far)
 retro2003/           code of the 2003/04 case
 reference/2003/      its data: club lists, nation tables, manual edits
 extras/              optional extras
