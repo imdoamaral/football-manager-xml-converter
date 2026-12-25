@@ -7,8 +7,8 @@ The approach comes first; the converted databases are its examples. Write public
 
 - **2003/04 (current work):** FM23 port + FM19 original + FM13 / FM 2008 overlays → FM24, one XML per country (`retro2003/`; Italy,
   Spain, Brazil built). Profile `FM_DB=2003` (default).
-- **2001/02 (finished / paused):** one page of lessons, `docs/case-studies/2001-02.md`. Its code, reference data, rules (old CLAUDE.md)
-  and logs are in the Git tag `retro2001-final`; its local outputs stay in `output/2001/`.
+- **2001/02 (finished / paused):** lessons in `docs/approach/6-learning-from-failures.md`. Its code, reference data, rules (old
+  CLAUDE.md) and logs are in the Git tag `retro2001-final`; its local outputs stay in `output/2001/`.
 
 ## Project structure
 - Code runs from the repo root as modules, `python -m <package>.<script>`, with `PYTHONIOENCODING=utf-8`:

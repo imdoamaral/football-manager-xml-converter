@@ -17,7 +17,7 @@ follow and adapt.
 | [1. Sources](docs/approach/1-sources.md) | What does each file really hold? |
 | [2. Decoding](docs/approach/2-decoding.md) | How do I read a format nobody documented? |
 | [3. Matching](docs/approach/3-matching.md) | Who is this person in the other version? |
-| [4. Combining](docs/approach/4-combining.md) | Two sources disagree: which one wins? |
+| [4. Combining](docs/approach/4-combining.md) | Optional, with more than one source: which one wins? |
 | [5. Writing and checking](docs/approach/5-writing-and-checking.md) | How do I find mistakes before the slow import? |
 | [6. Learning from failures](docs/approach/6-learning-from-failures.md) | The editor refused a change: what does that say? |
 
@@ -25,11 +25,16 @@ follow and adapt.
 
 ## What can be read
 
-| File | FM13 | FM17 | FM19 | FM21 | FM23 | FM24 |
-|---|---|---|---|---|---|---|
-| Editor changes as XML | - | - | yes | yes | yes | yes, and written |
-| Save (`.fm`) | encrypted | yes | yes | yes | yes | yes |
-| Installed database | yes | - | - | - | - | in part |
+| Game | Editor changes as XML | Save | Installed database |
+|---|---|---|---|
+| Championship Manager 03/04 | - | - | yes |
+| FM 2008 | - | - | yes |
+| FM13 | - | encrypted | yes |
+| FM17 | - | yes | - |
+| FM19 | yes | yes | - |
+| FM21 | yes | yes | - |
+| FM23 | yes | yes | - |
+| FM24 | yes, and written | yes | in part |
 
 `-` = not tried. Editor files (`.fmf`) are encrypted: save them as XML in their editor. Details:
 [file formats](docs/formats/README.md).
@@ -44,10 +49,11 @@ Not part of a conversion and off by default: suggestions you may like for your o
 
 ## Case studies
 
-| Case | Why it is interesting |
+| Case | What it is |
 |---|---|
-| [2003/04 in FM24](docs/case-studies/2003-04/README.md) | several sources combined (FM19, FM23, FM13, FM 2008); complete, with code and diary |
-| [2001/02 from FM21 to FM24](docs/case-studies/2001-02.md) | one differential patch plus a save; one page of lessons |
+| [2003/04 in FM24](docs/case-studies/2003-04/README.md) | built on the FM23 port of a database made for FM19, completed with the FM19 original; with code and diary |
+
+An earlier conversion, 2001/02 from FM21 to FM24, is kept in the Git tag `retro2001-final`.
 
 ## Repository
 
@@ -78,5 +84,6 @@ The source databases, saves and generated files are not included. Scripts expect
 
 ## Credits and license
 
-The retro databases belong to their authors (2003/04: MadScientistFM, FM23 port by Ruh Roh / casualdevon). Football Manager is a trademark
-of its owner; this project is not affiliated with it. The code and the documentation are under the [MIT license](LICENSE).
+The retro databases belong to their authors (2003/04: MadScientistFM, FM23 port by Ruh Roh / casualdevon). Championship Manager 03/04,
+whose database completes squads, careers and club data, belongs to its owners. Football Manager and Championship Manager are
+trademarks of their owners; this project is not affiliated with them. The code and the documentation are under the [MIT license](LICENSE).

@@ -8,12 +8,14 @@ FM24 editor; the check of a full game started from them is still open.
 | Question | Answer in this case |
 |---|---|
 | Base | the FM23 port of the retro database (63 leagues, 4.3 million records) |
+| Squads, careers and club data | also Championship Manager 03/04's installed database |
 | Second source | the original FM19 release: what the ports lost |
 | Ability and hidden attributes | FM13's installed database as the anchor, then FM 2008's |
 | Target | FM24's default database, merged with an "empty database" that removes modern persons |
 | Hardest problems | duplicated persons, careers of the wrong player, values the merge loses |
 
-Credits: original database by MadScientistFM; FM23 port by Ruh Roh / casualdevon. Neither is included here.
+Credits: original database by MadScientistFM; FM23 port by Ruh Roh / casualdevon; squads, careers and club data also from the
+Championship Manager 03/04 database. None of them is included here.
 
 ## Read next
 
