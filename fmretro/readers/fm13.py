@@ -20,7 +20,6 @@ Layout (found 2026-12-15 on Totti / Pirlo / Del Piero, field order by correlatio
 """
 import collections
 import datetime
-import json
 import os
 import re
 import struct
@@ -29,6 +28,8 @@ import zlib
 from collections import defaultdict
 
 import numpy as np
+
+from fmretro.readers.common import save
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEFAULT_DB = r"C:\Program Files (x86)\Steam\steamapps\common\Football Manager 2013\data\db\1330"
@@ -541,19 +542,7 @@ def extract(db):
 
 def main():
     db = sys.argv[sys.argv.index("--db") + 1] if "--db" in sys.argv else DEFAULT_DB
-    out = extract(db)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    for file, names in (("clubs.json", clubs(db)), ("nations.json", nations(db)[0])):
-        with open(os.path.join(OUT_DIR, file), "w", encoding="utf-8") as f:
-            json.dump({i: {"name": a, "short_name": b} for i, (a, b) in names.items()}, f, ensure_ascii=False, indent=0)
-        print(f"{file}: {len(names):,}")
-    path = os.path.join(OUT_DIR, "persons.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=0)
-    n = collections.Counter(k for v in out.values() for k in v)
-    print(f"FM13 persons {len(out):,}; " + ", ".join(f"{k} {n[k]:,}" for k in (
-        "personality", "positions", "attributes", "Pcab", "staff", "history", "relations", "achievements", "nation",
-        "team", "club")), "->", path)
+    save("FM13", OUT_DIR, extract(db), clubs(db), nations(db)[0])
 
 
 if __name__ == "__main__":

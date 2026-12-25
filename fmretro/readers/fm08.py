@@ -11,13 +11,13 @@ XML. "nation", "club" and "team" are ids; competitions are not decoded. Format n
 """
 import collections
 import datetime
-import json
 import os
 import re
 import struct
 import sys
 import zlib
 
+from fmretro.readers.common import save
 from fmretro.readers.fm13 import NAME_RE, PERSONALITY, PREFERRED_MOVES, RELATION_KIND, STAFF, text
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -352,10 +352,26 @@ def teams(sv, index):
     return {i: struct.unpack_from("<I", sv, p + 4)[0] for i, p in at.items()}
 
 
+def history(db):
+    """careers() with every column: {person id: [{year, Ttea, apps, goals, flag}]}."""
+    dt, slots, ix = (open(os.path.join(db, f"pl_hist_{x}.dat"), "rb").read() for x in ("dt", "id", "index"))
+    out = {}
+    for i in range(struct.unpack_from("<I", ix, 9)[0]):
+        pid, slot = struct.unpack_from("<II", ix, 13 + 8 * i)
+        a, z = struct.unpack_from("<II", slots, 9 + 8 * slot)
+        rows = []
+        for o in range(a, z + 1, 22):
+            year, flag, apps, goals = struct.unpack_from("<HBBB", dt, 9 + o)
+            rows.append({"year": year, "Ttea": struct.unpack_from("<I", dt, 18 + o)[0], "apps": apps, "goals": goals,
+                         "flag": flag})
+        out[pid] = rows
+    return out
+
+
 def extract(db):
     """persons() with careers, and nation and club ids in place of table positions."""
     out, sv = both(db), load(db, "server_db.dat")
-    nation_at, named, hist = nations(sv), club_names(sv), careers(db)
+    nation_at, named, hist = nations(sv), club_names(sv), history(db)
     team_at = teams(sv, out[12230]["team_at"])                                           # Totti, at Roma
     for pid, v in out.items():
         n = nation_at.get(v.pop("nation_at", None))
@@ -367,25 +383,15 @@ def extract(db):
             if team in named:
                 v["club"] = team
         if hist.get(pid):
-            v["history"] = [{"year": y, "Ttea": c} for y, c in hist[pid]]
+            v["history"] = hist[pid]
+        if "CA" in v:
+            v["Pcab"], v["Ppab"] = v.pop("CA"), v.pop("PA")
     return out, named, {nid: (a, b) for nid, a, b in nation_at.values()}
 
 
 def main():
     db = sys.argv[sys.argv.index("--db") + 1] if "--db" in sys.argv else DEFAULT_DB
-    out, named, nats = extract(db)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    for file, names in (("clubs.json", named), ("nations.json", nats)):
-        with open(os.path.join(OUT_DIR, file), "w", encoding="utf-8") as f:
-            json.dump({i: {"name": a, "short_name": b} for i, (a, b) in names.items()}, f, ensure_ascii=False, indent=0)
-        print(f"{file}: {len(names):,}")
-    path = os.path.join(OUT_DIR, "persons.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=0)
-    n = collections.Counter(k for v in out.values() for k in v)
-    print(f"FM 2008 persons {len(out):,}; " + ", ".join(f"{k} {n[k]:,}" for k in (
-        "personality", "positions", "attributes", "CA", "staff", "history", "relations", "nation", "team", "club")),
-        "->", path)
+    save("FM 2008", OUT_DIR, *extract(db))
 
 
 if __name__ == "__main__":

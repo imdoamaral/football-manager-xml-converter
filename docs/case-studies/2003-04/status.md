@@ -55,7 +55,6 @@ database is the third source of attributes; fields the merge loses are written f
 - Competition names: not decoded in any of the three (FM13's `lang_db.dat` is not read).
 - Not read: Algeria in CM 03/04 (the case would give such a player nation id 1; none of the chosen players has it); Algeria,
   Angola, Guinea, Guinea-Bissau, Côte d'Ivoire and Kenya in FM 2008; the club of a reserve team.
-- The three outputs differ in some keys (CA / PA: `Pcab` / `Ppab` in FM13 and CM 03/04, `CA` / `PA` in FM 2008).
 
 ## Project goals beyond this case (user, 2026-12-25)
 

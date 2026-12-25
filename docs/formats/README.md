@@ -20,6 +20,8 @@ What each Football Manager file holds and how to read it. How the formats were w
 FM21's save is the best described: read it first. The others are given as differences from it. FM17 and FM19 share the older
 record ending.
 
+The installed databases of FM13, FM 2008 and CM 03/04 are extracted in one common form: [extract.md](extract.md).
+
 ## Ideas common to every version
 
 - A **reference inside a record is a position in a table**, not an id. Each table is a run of records with

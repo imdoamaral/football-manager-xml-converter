@@ -12,12 +12,12 @@ database of 2003-11-21).
 """
 import collections
 import datetime
-import json
 import os
 import re
 import struct
 import sys
 
+from fmretro.readers.common import save
 from fmretro.readers.fm13 import text
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -285,19 +285,8 @@ def extract(source):
 
 
 def main():
-    source = sys.argv[sys.argv.index("--db") + 1] if "--db" in sys.argv else SOURCE
-    out, named, nats = extract(source)
-    os.makedirs(OUT_DIR, exist_ok=True)
-    for file, names in (("clubs.json", named), ("nations.json", nats)):
-        with open(os.path.join(OUT_DIR, file), "w", encoding="utf-8") as f:
-            json.dump({i: {"name": a, "short_name": b} for i, (a, b) in names.items()}, f, ensure_ascii=False, indent=0)
-        print(f"{file}: {len(names):,}")
-    path = os.path.join(OUT_DIR, "persons.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(out, f, ensure_ascii=False, indent=0)
-    n = collections.Counter(k for v in out.values() for k in v)
-    print(f"CM 03/04 persons {len(out):,}; " + ", ".join(f"{k} {n[k]:,}" for k in (
-        "personality", "positions", "attributes", "history", "nation", "club")), "->", path)
+    db = sys.argv[sys.argv.index("--db") + 1] if "--db" in sys.argv else SOURCE
+    save("CM 03/04", OUT_DIR, *extract(db))
 
 
 if __name__ == "__main__":
