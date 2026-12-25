@@ -29,20 +29,12 @@ import os
 import re
 import struct
 
-import numpy as np
-
 from fmretro import db_profile as DB
+from fmretro.readers import fm13 as R
+from fmretro.readers.fm13 import FM13_BYTES, FM13_GK_BYTES
 from retro2003 import fm13_db_reader as X
 
 MULT = 2 ** 32 + 1
-# byte of FM13's 70-byte player record (docs/formats/fm13_database.md)
-FM13_BYTES = {
-    "PDcr": 16, "PDdr": 17, "PDfn": 18, "PDhd": 19, "PDls": 20, "PDmr": 21, "PDmv": 22, "PDps": 23, "PDpn": 24,
-    "PDtk": 25, "PDvs": 26, "PDan": 33, "PDdc": 34, "PDpt": 36, "PDft": 38, "PDtc": 39, "PDfl": 42, "PDcs": 43,
-    "PDtm": 44, "PDwr": 45, "PDlt": 46, "PDac": 50, "PDfk": 51, "PDst": 52, "PDsm": 53, "PDpc": 54, "PDjm": 55,
-    "PDld": 56, "PDbl": 58, "PDbr": 59, "PDag": 61, "PDal": 62, "PDnf": 66, "PDde": 67, "PDcp": 68, "PDcc": 69}
-FM13_GK_BYTES = {"PDhn": 27, "PDae": 28, "PDca": 29, "PDcm": 30, "PDkc": 31, "PDth": 32, "PDoo": 35, "PDrf": 37,
-                 "PDec": 47, "PDro": 48, "PDtp": 49}
 ATTRIBUTES = [*FM13_BYTES, *FM13_GK_BYTES]
 HIDDEN = ("PDcy", "PDdt", "PDim", "PDij", "PDvt")          # not repaired or balanced here (the overlay's matter)
 POSITIONS = ("Pgoa", "Pdce", "Pdls", "Pdrs", "Pwbl", "Pwbr", "Pdmc", "Pmce", "Pmls", "Pmrs", "Paml", "Pamr", "Pamc", "Pace")
@@ -57,38 +49,17 @@ FM08_SPARSE = {"3103206", "2441338328690884273", "3159038492112747753", "1868401
 
 
 def fm13_values(fm13):
-    """({file key: {attribute: value}}, {file key: (CA, PA)}) of the matched persons. CA / PA: the player block of
-    heights_weights, +11 / +13 i16; the block is accepted when its weight and height are the person's."""
-    pb = X.load(X.DEFAULT_DB, "people_db.dat")
-    t = X.find_table(pb, 70)
-    play = {struct.unpack_from("<I", pb, pos + 4)[0]: pb[t[i - 1] + 12:pos] for i, pos in t.items() if i - 1 in t}
-    block = {}
-    for m in re.finditer(rb"\x10\x27\x00\x00\x10\x27", pb):
-        k = m.start() - 28
-        if k >= 0 and pb[k + 4] == 2:
-            block.setdefault(struct.unpack_from("<I", pb, k)[0],
-                             struct.unpack_from("<hh", pb, k + 11) + struct.unpack_from("<HH", pb, k + 39))
-    # person index of an id: a record ends with [u32 index][id][id]; one scan of the file for every id
-    ids, index = {v.get("fm13_id") for v in fm13.values()} - {None}, collections.defaultdict(set)
-    want = np.array(sorted(ids), "<u4")
-    for o in range(4):
-        z = np.frombuffer(pb, "<u4", (len(pb) - o) // 4, o)
-        k = np.nonzero(z[1:-1] == z[2:])[0]
-        k = k[np.isin(z[k + 1], want)]
-        for i, pid in zip(z[k].tolist(), z[k + 1].tolist()):
-            index[pid].add(i)
-    attrs, able = {}, {}
+    """({file key: {attribute: value}}, {file key: (CA, PA)}) of the matched persons (decoded by fmretro.readers.fm13)."""
+    pb = R.load(R.DEFAULT_DB, "people_db.dat")
+    play = R.player_records(pb)
+    matched = {key: v for key, v in fm13.items() if v.get("fm13_id") and v.get("Phes")}
+    able = R.abilities(pb, {v["fm13_id"]: (v.get("Pwes"), v["Phes"]) for v in matched.values()})
+    attrs = {}
     for key, v in fm13.items():
-        pid = v.get("fm13_id")
-        r = play.get(pid)
+        r = play.get(v.get("fm13_id"))
         if r and len(r) == 70 and any(r[16:]):
-            attrs[key] = {a: r[j] for a, j in {**FM13_BYTES, **FM13_GK_BYTES}.items() if 1 <= r[j] <= 20}
-        if not pid or not v.get("Phes"):
-            continue
-        found = {block[i][:2] for i in index[pid] if i in block and block[i][2:] == (v.get("Pwes"), v.get("Phes"))}
-        if len(found) == 1:
-            able[key] = found.pop()
-    return attrs, able
+            attrs[key] = R.attributes(r)
+    return attrs, {key: able[v["fm13_id"]] for key, v in matched.items() if v["fm13_id"] in able}
 
 
 def original(v):

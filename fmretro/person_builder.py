@@ -3,7 +3,7 @@ person_builder.py
 Re-create FM21-base persons under NEW ids from the data fm21_save_reader.py extracts from the save.
 
 Why: the FM24 editor merge never changes names / DOB / nationality of a person that already exists
-in FM24 (docs/case-studies/2001-02.md), so persons the mod ages must be new entities.
+in FM24 (docs/approach/6-learning-from-failures.md), so persons the mod ages must be new entities.
 
 The records are written in FM21 patch format, exactly like the mod's own created persons (ADDR +
 one record per property, list rows built with lsop 0 + lsop 1 column sets). The layer rewrites them in the FM24
@@ -478,7 +478,7 @@ def build_person(uid, p):
         b.ref("Pnti", "Nnat", p["Pnti"], odvl=765)
     if p.get("Pcbi"):
         b.ref("Pcbi", "city", p["Pcbi"])
-    # no Phln (hair length): left "unknown" for everyone, see docs/case-studies/2001-02.md
+    # no Phln (hair length): left "unknown" for everyone, see docs/formats/fm21_save.md
     for prop, odvl in (("Peth", -1), ("Phcl", 0), ("Pskt", -1)):
         if p.get(prop) is not None:
             b.integer(prop, p[prop], odvl)

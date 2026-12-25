@@ -1,4 +1,7 @@
-# 4. Combining sources
+# 4. Combining sources (optional)
+
+A conversion can be done with one source. Read this step when you use another version to fill, correct, update or balance
+values.
 
 **Question:** several versions have a value for the same field. Which one goes in?
 

@@ -27,6 +27,7 @@ import struct
 import sys
 
 from fmretro import db_profile as DB
+from fmretro.readers.cm0304 import club_chain
 
 SOURCE = os.path.join(DB.BASE_DIR, "anexos-claude", "CM 03-04 - Original database (2003-11-21)")
 MULT, VERSION = 2 ** 32 + 1, 3569
@@ -54,23 +55,6 @@ def general_block(w, nation):
             return {"youth": w[j - 1], "recruitment": w[j], "average": average, "minimum": low, "maximum": high, "training": w[j + 14],
                     "balance": struct.unpack("<i", next(x for x in money if x.start() > j).group(1))[0]}
     return None
-
-
-def club_chain(s):
-    """[(position, club id, start of its record, end)]: every club record is closed by [u32 position][u32 id], and the next one
-    starts with [00][u32 nation, FFFFFFFF = none]. The positions go up by one: the longest unbroken series is the table."""
-    found, at = [], collections.defaultdict(list)       # (offset, id, length of the series that ends here, previous)
-    for m in re.finditer(rb"(?s)(?=(.{2}\0\0)(.{4})\0(.\0\0\0|\xff{4}))", s[:7_000_000]):
-        pos, uid = u32(m.group(1), 0), u32(m.group(2), 0)
-        if 0 < pos < 16_300 and 0 < uid < 2 ** 31:
-            before = max((i for i in at[pos - 1] if 60 < m.start() - found[i][0] < 9000), key=lambda i: found[i][2], default=None)
-            at[pos].append(len(found))
-            found.append((m.start(), uid, 1 + (found[before][2] if before is not None else 0), before, pos))
-    out, i = [], max(range(len(found)), key=lambda i: found[i][2])
-    while found[i][3] is not None:
-        out.append((found[i][4], found[i][1], found[found[i][3]][0] + 8, found[i][0]))
-        i = found[i][3]
-    return out[::-1]
 
 
 def cm_clubs(s, wanted, nation):

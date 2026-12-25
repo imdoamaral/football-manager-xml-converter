@@ -31,6 +31,7 @@ import sys
 
 from fmretro import db_profile as DB
 from retro2003 import cm0304_clubs as C
+from fmretro.readers import cm0304 as R
 from retro2003 import cm0304_reader as P
 from retro2003 import fm13_db_reader as X
 from retro2003.fm24_layer import revived_persons
@@ -53,48 +54,17 @@ def cached(name, make):
 
 
 def cm_players():
-    """{id: player} of the whole database, record after record (docs/formats/cm0304_database.md)."""
+    """{id: player} of the whole database (fmretro.readers.cm0304.scan)."""
     p, names = P.load("people_db.dat"), P.name_tables(P.load("server_db.dat"))
-    u32, limits, out = P.u32, [max(t) for t in names], {}
-
-    def identity(o):
-        if u32(p, o) >= 237_213 or p[o + 4] not in P.IDENT_AT:
-            return None
-        if p[o + 4] in (2, 3) and p[o + 29:o + 35] != b"\x10\x27\0\0\x10\x27":
-            return None
-        for d in P.IDENT_AT[p[o + 4]]:
-            q = o + d
-            a, (day, year) = struct.unpack_from("<III", p, q), struct.unpack_from("<HH", p, q + 12)
-            if all(i == NONE or i <= n for i, n in zip(a, limits)) and any(i != NONE for i in a) and day <= 366 \
-                    and 1880 <= year <= 2004 and (u32(p, q + 16) < 400 or u32(p, q + 16) == NONE) \
-                    and (u32(p, q + 43) < 234_250 or u32(p, q + 43) == NONE):
-                return q
-        return None
-    o, limit = 28, 50_186_000
-    while o < limit - 50:
-        q = identity(o)
-        if q is None:
-            break
-        e, position = q + 40, p[o:o + 4]
-        while True:                                     # the record's end: its position again, then a record that reads well
-            e = p.find(position, e, q + 20_000)
-            if e < 0 or e + 60 >= limit:
-                gap = 0
-                break
-            gap = next((g for g in (0, 2) if p[e + 8 + g:e + 12 + g] != position and identity(e + 8 + g) is not None), None)
-            if gap is not None:
-                break
-            e += 1
-        if e < 0:
-            break
+    u32, out = P.u32, {}
+    for o, q, uid in R.scan(p, names):
         if p[o + 4] in (2, 3):
             a, contract = struct.unpack_from("<III", p, q), p[q + 60]
             born = P.day(*struct.unpack_from("<HH", p, q + 12))
-            out[u32(p, e + 4)] = {
+            out[uid] = {
                 "ca": struct.unpack_from("<h", p, o + 11)[0], "nation": u32(p, q + 16), "birth": born.isoformat() if born else None,
                 "names": tuple(t.get(i) for t, i in zip(names, a)),
                 "club": u32(p, q + 91) if contract in (1, 2) else None}
-        o = e + 8 + gap
     if len(out) < 189_000:
         raise SystemExit(f"CM 03/04: only {len(out)} players read")
     return out

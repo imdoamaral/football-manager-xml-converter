@@ -7,12 +7,14 @@ The approach comes first; the converted databases are its examples. Write public
 
 - **2003/04 (current work):** FM23 port + FM19 original + FM13 / FM 2008 overlays → FM24, one XML per country (`retro2003/`; Italy,
   Spain, Brazil built). Profile `FM_DB=2003` (default).
-- **2001/02 (finished / paused):** one page of lessons, `docs/case-studies/2001-02.md`. Its code, reference data, rules (old CLAUDE.md)
-  and logs are in the Git tag `retro2001-final`; its local outputs stay in `output/2001/`.
+- **2001/02 (finished / paused):** lessons in `docs/approach/6-learning-from-failures.md`. Its code, reference data, rules (old
+  CLAUDE.md) and logs are in the Git tag `retro2001-final`; its local outputs stay in `output/2001/`.
 
 ## Project structure
 - Code runs from the repo root as modules, `python -m <package>.<script>`, with `PYTHONIOENCODING=utf-8`:
-  `fmretro/` shared library (db_profile, split_fm_xml, save readers, person_builder), `retro2003/`. Usage in each script's
+  `fmretro/` shared library (db_profile, split_fm_xml, save readers, person_builder), `retro2003/`.
+  `fmretro/readers/` = readers of a game's own files, no country and no case (FM13, FM 2008, CM 03/04; output `output/extract/`).
+  The main goal is to extract and to convert; correcting or balancing from another FM is optional (user, 2026-12-25). Usage in each script's
   docstring. Outputs in `output/2003/{src,fm24}`, code paths only through `db_profile`.
 - `docs/approach/` — the method, step by step; `adapting.md` for a new version, database or task
 - `docs/formats/` — one page per file format; `README.md` is the index

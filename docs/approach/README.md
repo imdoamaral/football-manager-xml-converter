@@ -2,14 +2,14 @@
 
 How to bring data from one Football Manager version into another: a retro database, a patch, or any set of values you
 want in a newer game. Each page has the question, the method, and what happened in the
-[2003/04 case](../case-studies/2003-04/README.md) or the [2001/02 case](../case-studies/2001-02.md).
+[2003/04 case](../case-studies/2003-04/README.md) or in an earlier 2001/02 conversion (Git tag `retro2001-final`).
 
 | Step | Question | Page |
 |---|---|---|
 | 1 | What do I have, and what does each file really hold? | [Sources](1-sources.md) |
 | 2 | How do I read a format nobody documented? | [Decoding a format](2-decoding.md) |
 | 3 | Who is this person in the other version? | [Matching entities](3-matching.md) |
-| 4 | Two sources disagree: which one wins? | [Combining sources](4-combining.md) |
+| 4 | Optional, with more than one source: which one wins? | [Combining sources](4-combining.md) |
 | 5 | How do I write it, and check it before the slow import? | [Writing and checking](5-writing-and-checking.md) |
 | 6 | The editor refused some changes: now what? | [Learning from failures](6-learning-from-failures.md) |
 

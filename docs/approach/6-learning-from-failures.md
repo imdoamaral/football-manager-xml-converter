@@ -29,3 +29,20 @@
   pattern came back in 2003/04 (the Baggio brothers), so such lists now go to the end, and the failures are gone.
 - "The mod has no coaches" was an early, wrong conclusion. The converter was not copying their creation records. When a whole
   group is missing, doubt your own pipeline first.
+
+## Lessons of the first conversion
+
+A 2001/02 database made for FM21, converted to FM24 before this case (code and logs: Git tag `retro2001-final`).
+
+| Lesson | What happened |
+|---|---|
+| Copy the creation records | Players and coaches were "missing from the mod"; the converter had dropped their creation. The first conclusion blamed the mod |
+| The merge does not change identity | Names, birth date and nationality of a person FM24 already has are refused, so aged persons were re-created under new ids |
+| Old value must match | A shifted old date made about 4,400 changes fail |
+| An id needs its type | Club 1114 and person 1114 share the unique id: 1,059 club and competition records were lost, and leagues had the wrong size |
+| Deletes need the exact row | FM24 had corrected some rows, so the deletes of the FM21 rows failed. Reading FM24's rows from a save solved it |
+| Clearing a list has a price | It is the simple fix, and it once removed real careers before 2001 |
+| Put the uncertain column last | A club absent from FM24 used to spoil the whole history row |
+| Drawn values look real | Wages, some personality values and some "trained at" rows are drawn by the game |
+| Some things stay manual | Content only FM24 has was deleted by hand, from a generated checklist |
+| Hair length | Its numbering differs between FM21 and FM24; it was left as unknown for everyone |

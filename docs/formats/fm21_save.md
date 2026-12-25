@@ -1,6 +1,6 @@
 # FM21 save (.fm) format
 
-Working notes of the [2001/02 case](../case-studies/2001-02.md), where this format was decoded.
+Working notes of the 2001/02 conversion (Git tag `retro2001-final`), where this format was decoded.
 
 ## FM21 save format (`The 2001 02 DB v4.fm`, 2026-11-29)
 - Container (no encryption): `02 01 "fmf." 08 00 00` + u32 total + header; data from 0x1a = chunks `[u32 len][zstd frame]`

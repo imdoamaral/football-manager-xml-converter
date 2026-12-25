@@ -1,6 +1,6 @@
 # FM17 save (.fm) format
 
-Working notes of the [2001/02 case](../case-studies/2001-02.md), where this format was decoded.
+Working notes of the 2001/02 conversion (Git tag `retro2001-final`), where this format was decoded.
 
 ## FM17 save format (2026-12-05, Totti test; source `anexos-claude/Sem Título - Football Manager 17.fm`)
 - Container: `02 01 fmf.` header, zlib streams (FM21: zstd). Trailer `02 01 fmf.` + zlib TOC: per file

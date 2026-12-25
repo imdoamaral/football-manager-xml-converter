@@ -1,6 +1,6 @@
 # FM editor XML: record format notes (FM21 / FM24)
 
-Working notes of the [2001/02 case](../case-studies/2001-02.md), where this format was decoded.
+Working notes of the 2001/02 conversion (Git tag `retro2001-final`), where this format was decoded.
 
 ## Minimal editor samples (`xml_minimo_fm21.xml` / `_fm24.xml`, `xml_minimo_fm2x_v2.xml`)
 - ADDR format identical in FM21 and FM24 (outer type 55, inner type 1). The Retro-FM-Workbench repo said nested rtype 7 — wrong, it is 1.
