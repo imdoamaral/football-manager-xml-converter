@@ -1,37 +1,328 @@
 {
- "_source": "editor sample anexos-claude/italy_fm24_retired_numbers.xml (user 2026-12-12): FM24 retired numbers of the club deleted (not retired in 2003/04); add clubs from further samples",
+ "_source": "FM24's own rows (table_extra_3.dat of the installed database), those not valid in 2003/04 (user 2026-12-25): deleted with their exact values",
  "1099": [
   {
-   "rsnp": 3023498063298011,
-   "rsnn": 21,
-   "rsnr": 4
+   "rsnp": 193273528365,
+   "rsnn": 3,
+   "rsnr": 2,
+   "honoree": "Paolo Maldini",
+   "why": "honoree active in 2003 or came later"
   },
   {
    "rsnp": 3483218477867,
    "rsnn": 9,
-   "rsnr": 4
+   "rsnr": 4,
+   "honoree": "Filippo Inzaghi",
+   "why": "honoree active in 2003 or came later"
   },
   {
-   "rsnp": 193273528365,
-   "rsnn": 3,
-   "rsnr": 2
+   "rsnp": 3023498063298011,
+   "rsnn": 21,
+   "rsnr": 4,
+   "honoree": "Andrea Pirlo",
+   "why": "honoree active in 2003 or came later"
   }
  ],
  "1100": [
   {
+   "rsnp": null,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "Totti",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
    "rsnp": 3562297415739364,
    "rsnn": 16,
-   "rsnr": 4
-  },
+   "rsnr": 4,
+   "honoree": "Daniele De Rossi",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1111": [
   {
    "rsnp": null,
    "rsnn": 10,
-   "rsnr": 4
+   "rsnr": 4,
+   "honoree": "",
+   "why": "number worn in the file"
+  }
+ ],
+ "1113": [
+  {
+   "rsnp": null,
+   "rsnn": 10,
+   "rsnr": 2,
+   "honoree": "Roberto Baggio",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1126": [
+  {
+   "rsnp": 3020208118348509,
+   "rsnn": 10,
+   "rsnr": 2,
+   "honoree": "Francesco Tavano",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1135": [
+  {
+   "rsnp": null,
+   "rsnn": 2,
+   "rsnr": 4,
+   "honoree": "",
+   "why": "number worn in the file"
   },
   {
    "rsnp": null,
+   "rsnn": 3,
+   "rsnr": 1,
+   "honoree": "Facchetti",
+   "why": "retired after 2003/04"
+  },
+  {
+   "rsnp": 34063385632507,
+   "rsnn": 4,
+   "rsnr": 2,
+   "honoree": "Javier Zanetti",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1139": [
+  {
+   "rsnp": null,
    "rsnn": 6,
-   "rsnr": 4
+   "rsnr": 4,
+   "honoree": "",
+   "why": "number worn in the file"
+  },
+  {
+   "rsnp": 34677565955978,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "Alessandro Del Piero",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1141": [
+  {
+   "rsnp": null,
+   "rsnn": 12,
+   "rsnr": 3,
+   "honoree": "",
+   "why": "number worn in the file"
+  }
+ ],
+ "1147": [
+  {
+   "rsnp": null,
+   "rsnn": 4,
+   "rsnr": 4,
+   "honoree": "",
+   "why": "number worn in the file"
+  }
+ ],
+ "1156": [
+  {
+   "rsnp": 3006524352540267,
+   "rsnn": 6,
+   "rsnr": 2,
+   "honoree": "Alessandro Lucarelli",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1170": [
+  {
+   "rsnp": 38946763449196,
+   "rsnn": 4,
+   "rsnr": 2,
+   "honoree": "Michele Mignani",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1178": [
+  {
+   "rsnp": 3024434366168757,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "Antonio Di Natale",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1110": [
+  {
+   "rsnp": null,
+   "rsnn": 2,
+   "rsnr": 2,
+   "honoree": "Loseto",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1114": [
+  {
+   "rsnp": null,
+   "rsnn": 5,
+   "rsnr": 2,
+   "honoree": "",
+   "why": "number worn in the file"
+  },
+  {
+   "rsnp": 3033634186118931,
+   "rsnn": 7,
+   "rsnr": 2,
+   "honoree": "Andrea Cossu",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
+   "rsnp": 184892947656924968,
+   "rsnn": 11,
+   "rsnr": 2,
+   "honoree": "Riva",
+   "why": "retired after 2003/04"
+  },
+  {
+   "rsnp": null,
+   "rsnn": 13,
+   "rsnr": 1,
+   "honoree": "Astori",
+   "why": "retired after 2003/04"
+  },
+  {
+   "rsnp": 34309839445943454,
+   "rsnn": 14,
+   "rsnr": 2,
+   "honoree": "Francesco Pisano",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1129": [
+  {
+   "rsnp": null,
+   "rsnn": 9,
+   "rsnr": 4,
+   "honoree": "",
+   "why": "number worn in the file"
+  },
+  {
+   "rsnp": null,
+   "rsnn": 13,
+   "rsnr": 1,
+   "honoree": "Astori",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1132": [
+  {
+   "rsnp": 3025082906230604,
+   "rsnn": 7,
+   "rsnr": 2,
+   "honoree": "Marco Rossi",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1150": [
+  {
+   "rsnp": 32487527771499324,
+   "rsnn": 17,
+   "rsnr": 4,
+   "honoree": "",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1158": [
+  {
+   "rsnp": null,
+   "rsnn": 4,
+   "rsnr": 1,
+   "honoree": "Zucchini",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1176": [
+  {
+   "rsnp": null,
+   "rsnn": 4,
+   "rsnr": 1,
+   "honoree": "Mingozzi",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1181": [
+  {
+   "rsnp": null,
+   "rsnn": 3,
+   "rsnr": 1,
+   "honoree": "Savoini",
+   "why": "retired after 2003/04"
+  },
+  {
+   "rsnp": null,
+   "rsnn": 25,
+   "rsnr": 1,
+   "honoree": "Morosini",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "2206": [
+  {
+   "rsnp": null,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "Protti",
+   "why": "retired after 2003/04"
+  },
+  {
+   "rsnp": null,
+   "rsnn": 25,
+   "rsnr": 1,
+   "honoree": "Morosini",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "700206": [
+  {
+   "rsnp": 48361331764220,
+   "rsnn": 41,
+   "rsnr": 2,
+   "honoree": "Salvatore Sullo",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "3800256": [
+  {
+   "rsnp": 3585309850516690,
+   "rsnn": 4,
+   "rsnr": 2,
+   "honoree": "Francesco Magnanelli",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1108": [
+  {
+   "rsnp": null,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "Lombardi",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "707654": [
+  {
+   "rsnp": 34279778969831751,
+   "rsnn": 4,
+   "rsnr": 2,
+   "honoree": "Antonio Galardo",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1124": [
+  {
+   "rsnp": null,
+   "rsnn": 8,
+   "rsnr": 1,
+   "honoree": "Bergamini",
+   "why": "retired after 2003/04"
   }
  ]
 }

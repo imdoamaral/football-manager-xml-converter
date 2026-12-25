@@ -1,0 +1,155 @@
+{
+ "_source": "FM24's own rows (table_extra_3.dat of the installed database), those not valid in 2003/04 (user 2026-12-25): deleted with their exact values",
+ "1664": [
+  {
+   "rsnp": 3676492006232,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "Julen Guerrero López",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
+   "rsnp": 28798756453765201,
+   "rsnn": 20,
+   "rsnr": 4,
+   "honoree": "Aritz Aduriz Zubeldia",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1725": [
+  {
+   "rsnp": null,
+   "rsnn": 21,
+   "rsnr": 4,
+   "honoree": "Jarque",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1733": [
+  {
+   "rsnp": null,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "",
+   "why": "number worn in the file"
+  },
+  {
+   "rsnp": 3498487086607835,
+   "rsnn": 17,
+   "rsnr": 4,
+   "honoree": "Joaquín Sánchez Rodríguez Joaquín",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
+   "rsnp": null,
+   "rsnn": 26,
+   "rsnr": 1,
+   "honoree": "Miki Roqué",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1736": [
+  {
+   "rsnp": 51333449133744,
+   "rsnn": 7,
+   "rsnr": 4,
+   "honoree": "Raúl González Blanco",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1759": [
+  {
+   "rsnp": null,
+   "rsnn": 16,
+   "rsnr": 4,
+   "honoree": "Antonio Puerta",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1777": [
+  {
+   "rsnp": null,
+   "rsnn": 19,
+   "rsnr": 4,
+   "honoree": "",
+   "why": "number worn in the file"
+  },
+  {
+   "rsnp": 287937399319623050,
+   "rsnn": 21,
+   "rsnr": 4,
+   "honoree": "Bruno Soriano Llido",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1682": [
+  {
+   "rsnp": 18079944009595805,
+   "rsnn": 3,
+   "rsnr": 4,
+   "honoree": "Raúl López González",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1704": [
+  {
+   "rsnp": null,
+   "rsnn": 8,
+   "rsnr": 4,
+   "honoree": "Juanín",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "1729": [
+  {
+   "rsnp": 51140175605379,
+   "rsnn": 8,
+   "rsnr": 4,
+   "honoree": "Miguel Ángel Sánchez Muñoz Míchel",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1772": [
+  {
+   "rsnp": 465806383228838,
+   "rsnn": 21,
+   "rsnr": 4,
+   "honoree": "Juan Carlos Valerón",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "1741": [
+  {
+   "rsnp": 18039648626415351,
+   "rsnn": 1,
+   "rsnr": 4,
+   "honoree": "Esteban Andrés Esteban",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "4212313": [
+  {
+   "rsnp": 287767056621656733,
+   "rsnn": 10,
+   "rsnr": 4,
+   "honoree": "Luis Morán Sánchez",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "4212197": [
+  {
+   "rsnp": 287954480404563219,
+   "rsnn": 3,
+   "rsnr": 4,
+   "honoree": "Gorka Kijera Salaberria",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
+   "rsnp": 860655611743939,
+   "rsnn": 4,
+   "rsnr": 4,
+   "honoree": "César Fernández de las Heras Caneda",
+   "why": "honoree active in 2003 or came later"
+  }
+ ]
+}

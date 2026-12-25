@@ -28,6 +28,7 @@ Container as [FM21](fm21_save.md).
 | `table_25.dat` | competitions: same form |
 | `table_26.dat` | competition history, 69 bytes a row from byte 15: the 55 of the save, `[u32 position][u32 id][u32 id]`, 2 bytes (`retro2003/fm24_comp_history.py`) |
 | `table_34.dat` | national team results: `[u32 competition][u32 team][u16 start year][u16 end year][u32 stage][u32 second stage][u8 won][u8 how][u32 competition qualified for][u8 group position][u32 opponent]`, positions, then `[u32 position][u32 id][u32 id]` (`retro2003/fm24_national_history.py`) |
+| `table_extra_3.dat` | one record per club, in position order; retired numbers: `[u8 count]` + rows `[u8 number][u32 person position, ffffffff = none][u8 reason]`, sorted by number (`Cren` in the editor XML: `rsnn`, `rsnp`, `rsnr`) |
 | `table_23.dat` | stages (`stgn`), 14 bytes a row from byte 15: `[u32 position][u32 id][u32 id]`, 2 bytes |
 | `table_37.dat` | league history of every team: 40 bytes per season |
 | `table_45` | club records, legends and icons |

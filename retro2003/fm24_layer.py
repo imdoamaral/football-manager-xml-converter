@@ -581,7 +581,7 @@ def rebuild_kits(country, out, stats):
 
 
 # career-plan (Pcpl) row deletes FM24 has no row for (user's Brazil import 2026-12-22): Rogerio Ceni
-CAREER_PLAN_DELETES_DROPPED = {3300977, 11964}      # 11964 Guti: the same row twice
+CAREER_PLAN_DELETES_DROPPED = {3300977, 11964, 7931}      # 11964 Guti: the same row twice; 7931 Javier Zanetti (user 2026-12-25)
 
 
 def career_plan_deletes(out, stats):
@@ -2536,8 +2536,11 @@ def contract_leftovers(out, wage19, stats):
 
 
 def retired_number_deletes(country, stats):
-    """FM24 retired numbers not retired in 2003/04 (Cren rows, exact olvl from editor samples →
-    reference/2003/retired_numbers_<country>.json; Roma 6 / 10 / 16, Milan 3 / 9 / 21 - user 2026-12-12)."""
+    """FM24 retired numbers not valid in 2003/04 (Cren rows with FM24's exact values →
+    reference/2003/retired_numbers_<country>.json, user 2026-12-25): the honoree was active in 2003 or came later,
+    the number was retired later, or FM24 names nobody and a player of the file wears it (reason 4, 'famous',
+    does not keep a number from being worn: Bruno Conti's 7 of Roma stays). Written first in the file: a row must still name
+    the person as FM24 does when it is deleted (De Rossi 16: the file deletes FM24's De Rossi)."""
     path = os.path.join(DB.REF_DIR, f"retired_numbers_{country}.json")
     if not os.path.exists(path):
         return []
@@ -2554,7 +2557,7 @@ def retired_number_deletes(country, stats):
                 f'\t\t\t\t\t<integer id="rsnn" value="{row["rsnn"]}"/>', f'\t\t\t\t\t<integer id="rsnr" value="{row["rsnr"]}"/>',
                 "\t\t\t\t</record>", "\t\t\t</record>", '\t\t\t<integer id="version" value="3569"/>',
                 f'\t\t\t<integer id="db_random_id" value="{random.randint(1, 999_999_999)}"/>', "\t\t</record>"]))
-            stats["club retired numbers deleted (editor samples)"] += 1
+            stats["club retired numbers deleted"] += 1
     return new
 
 
@@ -2604,16 +2607,23 @@ def birth_dates(out, stats):
     return out
 
 
+# Presidents / chairmen, managing directors, directors: no signing date, release clause or contract expiry
+BOARD_JOBS = {"1", "2", "38"}
+BOARD_PERSONS = {43272272, 703173}      # Vino, Cellino: directors of FM24, the file writes no job
+
+
 def refused_records(out, stats):
     """Changes the editor refuses, seen in the user's imports (prints of 2026-12-24 for Spain), last:
       - contract expiry of a person without a club (Ivan de la Pena, Sabatini);
       - emptied signing date of a national-team contract, on a person the file creates (Inaki Saez: the date stays);
       - squad number of a non-player (Queiroz);
       - language changes the list's own clear undoes further down (Rustu, Thuram);
-      - title deletes of ACHIEVEMENTS_CLEARED: one clear of the list instead."""
+      - title deletes of ACHIEVEMENTS_CLEARED: one clear of the list instead;
+      - signing date, release clause and contract expiry of base persons of the board (Italy, 2026-12-25: Berlusconi,
+        Galliani, Braida, Cellino, Giraldi, Ienca, Leonardo, Vino)."""
     key = re.compile(r'"database_table_type" value="1"/>\s*<large id="db_unique_id" value="(\d+)"/>\s*<unsigned id="property" value="(\d+)"')
-    props = {prop_id(k): k for k in ("Pcti", "Pcex", "Pnjd", "Psnu", "PElg", "Pacl", "Ptyp")}
-    club, kind, clear, rows = {}, {}, {}, []
+    props = {prop_id(k): k for k in ("Pcti", "Pcex", "Pnjd", "Psnu", "PElg", "Pacl", "Ptyp", "PCJO", "Pcsd", "Pmfr")}
+    club, kind, job, clear, rows = {}, {}, {}, {}, []
     for i, r in enumerate(out):
         m = key.search(r[:400])
         k = props.get(m.group(2)) if m else None
@@ -2623,6 +2633,9 @@ def refused_records(out, stats):
             club[u] = 'id="Ttea"' in r.split('id="odvl"')[0]
         elif k == "Ptyp":
             kind[u] = re.search(r'id="new_value" value="(\d+)"', r).group(1)
+        elif k == "PCJO":
+            v = re.search(r'id="new_value" value="(\d+)"', r)
+            job[u] = v and v.group(1)
         elif k == "PElg" and 'id="lsop" value="3"' in r:
             clear[u] = i
     res, done = [], set()
@@ -2630,6 +2643,9 @@ def refused_records(out, stats):
         why = None
         if k == "Pcex" and not club.get(u) and '<date id="new_value"' in r:
             why = "contract expiry without a club"
+        elif (k in ("Pcex", "Pcsd", "Pmfr") and u % MULT == 0 and kind.get(u) == "1"
+              and (job.get(u) in BOARD_JOBS or u // MULT in BOARD_PERSONS)):
+            why = "contract date / clause of a board member"
         elif k == "Pnjd" and u % MULT and '<null id="new_value"' in r:
             why = "national-team signing date emptied"
         elif k == "Psnu" and kind.get(u) == "1":
@@ -4402,8 +4418,6 @@ def main():
     out += club_record_nulls(country, out, stats)
     out += cm0304_careers(country, out, stats)
     legends = legend_records(country, out, stats)       # written at the end
-    # retired_number_deletes: reverted (user 2026-12-12: retired numbers left as FM24 has them - pending,
-    # docs/case-studies/2003-04/status.md)
     out += attribute_reset(country, out, stats)
     out += save_attributes(country, out, stats)
     out = fm13_records(country, out, stats)
@@ -4433,6 +4447,7 @@ def main():
     out = manual_edits(country, out, stats)            # last: the user's editor values win
     out = late_person_refs_last(out, stats)
     out = club_relation_records(country, out, stats) + legends           # last: they name the persons of the file
+    out = retired_number_deletes(country, stats) + out                   # first: before any person record
     person_check(country, out)
     club_check(country, out)
     with open(path, "w", encoding="utf-8") as f:

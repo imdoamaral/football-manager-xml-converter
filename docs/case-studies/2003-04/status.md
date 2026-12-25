@@ -23,7 +23,7 @@ FM24's favourite clubs written), `--no-manual-edits`, 384,933 records, checks 0;
 [CM 03/04 database](../../formats/cm0304_database.md) and 34 of the port that our split or layer had lost (log, 2026-12-24).
 The file merged and in a game is the one before it: `italy_fm24_final_before_cm0304_2026-12-24.xml`.
 
-**Current files of the three countries (2026-12-25, last build; Brazil imported with no failed change, then one birth date corrected; Italy and Spain not imported yet; none merged):** Spain 374,789, Italy 435,935, Brazil 213,902 records, checks 0. Brazil: 85 young players of FM13, 6 duplicates merged, competition history without future seasons (log, end). New in all three: careers of CM 03/04, favourite clubs
+**Current files of the three countries (2026-12-25, last build; Brazil imported before the retired numbers, no failed change; Italy imported with them, only the 15 known reserve-team changes fail, then two numbers given back; Spain not imported yet; none merged):** Spain 374,805, Italy 435,952, Brazil 213,909 records, checks 0. Retired numbers not valid in 2003/04 deleted (64). Brazil: 85 young players of FM13, 6 duplicates merged, competition history without future seasons (log, end). New in all three: careers of CM 03/04, favourite clubs
 and birth dates of FM 2008, late legends deleted, alternative stadiums cleared; club lists of persons written anew; low reputations left out (log, end).
 Players from CM 03/04 need 20 or more attributes and keep its CA and PA: Italy 72, Spain 67. Brazil has the CM 03/04 step: 92 players (20 or more attributes, CM 03/04's CA and PA; 634 before the user's review) and the clubs' data, 13 stadiums among them (`reference/2003/clubs/brazil.json`); its file before is
 `brazil_fm24_final_before_cm0304_2026-12-24.xml`. The changes the editor refused in Spain are no longer written (`refused_records`). FM 2008's own
@@ -114,7 +114,7 @@ of 110 players.
 | Current rules on young / top players (Messi, Xavi, Iniesta): are they enough for their main attributes? (user 2026-12-22) | user |
 | Attributes the port never names keep FM24's value (mostly young players it did not edit: Pique, Busquets, Alba); Messi written as a test | to decide |
 | Mancini's FM19 history errors and similar checks | low |
-| Vitiello rep / weight 0, retired numbers, disliked list (Cdsp), language / career-plan deletes (Igli Tare) | low |
+| Vitiello rep / weight 0, disliked list (Cdsp), language / career-plan deletes (Igli Tare) | low |
 | Port typos in names FM13 has right (Abruzzesse, Cacciagla, Gentillini) | low |
 | Fields FM13 lacks (preferred number, second nationality, career plans): none from FM17 (user) | closed |
 | **FM 2008 (original game), complete database** ([format](../../formats/fm08_database.md)): second source after FM13 for every field group since 2026-12-24 (the 2007/08 XML is retired): Italy 505, Spain 527, Brazil 287; attributes only, not CA / PA. The three files were rebuilt with it and with the corrected pairs: Italy imported, merged and in a game (user 2026-12-24); **import Spain and Brazil** (the previous Spain and Brazil files hold data of other persons; Italy's of four). Still open: values against the FM 2008 editor (Totti, Delvecchio, Marcelinho Carioca), rows 'not used' in `output/2003/fm24/<country>_fm08_matches.md` | **next step: import Spain, Brazil** |

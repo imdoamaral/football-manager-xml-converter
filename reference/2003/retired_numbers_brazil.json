@@ -1,0 +1,62 @@
+{
+ "_source": "FM24's own rows (table_extra_3.dat of the installed database), those not valid in 2003/04 (user 2026-12-25): deleted with their exact values",
+ "314": [
+  {
+   "rsnp": 1361642072102504,
+   "rsnn": 1,
+   "rsnr": 4,
+   "honoree": "Victor Leandro Bagy Victor Bagy",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
+   "rsnp": null,
+   "rsnn": 12,
+   "rsnr": 3,
+   "honoree": "torcida",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "319": [
+  {
+   "rsnp": 37939821251316241,
+   "rsnn": 12,
+   "rsnr": 4,
+   "honoree": "Cássio Roberto Ramos Cássio",
+   "why": "honoree active in 2003 or came later"
+  }
+ ],
+ "322": [
+  {
+   "rsnp": 62891206129971,
+   "rsnn": 11,
+   "rsnr": 4,
+   "honoree": "",
+   "why": "honoree active in 2003 or came later"
+  },
+  {
+   "rsnp": null,
+   "rsnn": 12,
+   "rsnr": 3,
+   "honoree": "torcida",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "107208": [
+  {
+   "rsnp": null,
+   "rsnn": 12,
+   "rsnr": 3,
+   "honoree": "torcida",
+   "why": "retired after 2003/04"
+  }
+ ],
+ "337": [
+  {
+   "rsnp": 14177588263149169,
+   "rsnn": 1,
+   "rsnr": 4,
+   "honoree": "Rogério Ceni",
+   "why": "honoree active in 2003 or came later"
+  }
+ ]
+}
