@@ -3,7 +3,9 @@
 The original database (files of 2003-11-21, after the summer transfer window). Not compressed and not encrypted; every file starts
 with a 12-byte header, then `[u32 count]`. Person and club ids are the ones later Football Manager versions use.
 
-Readers: `retro2003/cm0304_find.py` (which players a country lacks), `retro2003/cm0304_reader.py` (players chosen in `reference/2003/cm0304_players/<country>.csv`).
+Reader: `fmretro/readers/cm0304.py` (`python -m fmretro.readers.cm0304` writes every person, club and nation to
+`output/extract/cm0304/`). The 2003/04 case uses it in `retro2003/cm0304_find.py` (which players a country lacks) and
+`retro2003/cm0304_reader.py` (players chosen in `reference/2003/cm0304_players/<country>.csv`).
 
 ## Persons (`people_db.dat`)
 
@@ -47,6 +49,10 @@ Position and side are apart; FM's 14 positions are the lower of the two. Height 
   year (start of the season), flag, games, goals, u32 club id, u32 next. No competition.
 - `server_db.dat`: names (`[u32 n][UTF-16][00 00]...[u32 position][u32 id]`; three tables: first names, surnames, common names) and
   clubs, whose records end with `[club position][team position][club id]`.
+
+A record names people before its own names, so the names are found by the bytes in front of them (the LAST match counts):
+a club's two names follow `d` (0x64) + 4 bytes + `00` + 2 bytes; a nation's follow `00 00 00 00 01 00` + 1 byte. Clubs named:
+16,063 of 16,066. Algeria is not read (the first position of the nation table gets a wrong id).
 
 ## How far it agrees with the retro databases
 

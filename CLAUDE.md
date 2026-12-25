@@ -13,7 +13,7 @@ The approach comes first; the converted databases are its examples. Write public
 ## Project structure
 - Code runs from the repo root as modules, `python -m <package>.<script>`, with `PYTHONIOENCODING=utf-8`:
   `fmretro/` shared library (db_profile, split_fm_xml, save readers, person_builder), `retro2003/`.
-  `fmretro/readers/` = readers of a game's own files, no country and no case (FM13 and FM 2008; output `output/extract/`).
+  `fmretro/readers/` = readers of a game's own files, no country and no case (FM13, FM 2008, CM 03/04; output `output/extract/`).
   The main goal is to extract and to convert; correcting or balancing from another FM is optional (user, 2026-12-25). Usage in each script's
   docstring. Outputs in `output/2003/{src,fm24}`, code paths only through `db_profile`.
 - `docs/approach/` — the method, step by step; `adapting.md` for a new version, database or task

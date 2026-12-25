@@ -51,6 +51,12 @@ database is the third source of attributes; fields the merge loses are written f
 | Next countries: the same pipeline after Italy is validated | next |
 | "Rest of the world" file of 2003/04, persons only, for those at clubs of countries without a file (user 2026-12-23). Today they are in no file: 4,508 base persons without an owner (`output/2003/src/unassigned_persons.txt`: Guardiola, Hierro, Batistuta, Blanco, Leboeuf...), and the Empty Database deletes at least Guardiola (1120). Part of them get an owner when their club's country is built. Needs first: the club → nation table of the 2003/04 save (`save_club_nations.json` is written by `fmretro.save_club_nations`, so far only run for 2001/02). fm24_layer never ran for `rest_of_world` | after the main countries |
 
+**Readers (`fmretro/readers/`), left for later** (user, 2026-12-25):
+- Competition names: not decoded in any of the three (FM13's `lang_db.dat` is not read).
+- Not read: Algeria in CM 03/04 (the case would give such a player nation id 1; none of the chosen players has it); Algeria,
+  Angola, Guinea, Guinea-Bissau, Côte d'Ivoire and Kenya in FM 2008; the club of a reserve team.
+- The three outputs differ in some keys (CA / PA: `Pcab` / `Ppab` in FM13 and CM 03/04, `CA` / `PA` in FM 2008).
+
 ## Project goals beyond this case (user, 2026-12-25)
 
 | Goal | Kind |
