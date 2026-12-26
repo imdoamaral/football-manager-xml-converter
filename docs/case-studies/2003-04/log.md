@@ -1110,3 +1110,4 @@ FM 2008 row of the open items, as it was:
 - Barcelona still showed five retired numbers: 1, 3 and 5 without a player, 4 Koeman, 4 Guardiola. Cause: the scan of `table_extra_3.dat` accepted only lists without a repeated number, and Barcelona has two 4s. Scan repeated without that condition for the three countries: only Barcelona and Celta (two 10s) had been missed.
 - FM24's rows: Barcelona 1 Victor Valdes, 3 Pique, 5 Puyol; Celta 10 Iago Aspas and a 10 without a person. Deleted (user: 'delete and generate'): these four named ones. Kept: both 4s of Barcelona, Celta's 10 without a person (honoree unknown).
 - Spain 374,809 records; only these 4 rows differ from the file before, checks 0. Deleted now: Italy 39, Spain 22, Brazil 7 = 68.
+- Current Spain file imported (user, 2026-12-25; 374,809 records): Barcelona shows only the two 4s (Koeman, Guardiola), Celta only the 10 without a player; other tabs ok (user). Next: merge and game.
