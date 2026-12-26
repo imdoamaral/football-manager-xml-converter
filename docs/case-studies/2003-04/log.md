@@ -1111,3 +1111,15 @@ FM 2008 row of the open items, as it was:
 - FM24's rows: Barcelona 1 Victor Valdes, 3 Pique, 5 Puyol; Celta 10 Iago Aspas and a 10 without a person. Deleted (user: 'delete and generate'): these four named ones. Kept: both 4s of Barcelona, Celta's 10 without a person (honoree unknown).
 - Spain 374,809 records; only these 4 rows differ from the file before, checks 0. Deleted now: Italy 39, Spain 22, Brazil 7 = 68.
 - Current Spain file imported (user, 2026-12-25; 374,809 records): Barcelona shows only the two 4s (Koeman, Guardiola), Celta only the 10 without a player; other tabs ok (user). Next: merge and game.
+- Current Italy file imported (user, 2026-12-25; 435,952 records): Roma's 6 without a player and 7 Bruno Conti, Nations tab ok (user). Stadiums right (user's prints): Chievo Marcantonio Bentegodi, Torino Stadio delle Alpi, AlbinoLeffe Gewiss Stadium (Atalanta's, under FM24's present name). `Csti` written by the layer works. Next: merge and game.
+- Current Brazil file imported (user, 2026-12-25; 213,909 records): Atletico Mineiro right - retired 1 and 12 gone, Mineirao, Reinaldo / Eder / Taffarel among the legends, Hulk / Jair / Keno not.
+- Review list for the user, nothing applied: `output/2003/fm24/review_duplicates_young.md` - the four duplicate pairs (one person each in FM13, FM 2008, CM 03/04 and on the web) and 48 absent young players (Italy 12, Spain 36), clubs checked on the web.
+
+## Four duplicates merged, 48 young players added (2026-12-25, user: "apply and generate")
+
+- Duplicates (`SAME_PERSON`): Vashchuk 106993, David Castedo 9350, Mohamed Sarr 837276 (surname Sars -> Sarr), Possato (Bahia) keep their record and CA / PA; the copies go. Their entries in `fm08_db_reader.CONFIRMED` are no longer needed.
+- Young players: `reference/2003/young_players/italy.csv` (12) and `spain.csv` (36). PA of FM13, CA = PA - the age's gap, first club known from 2003 on. Seven clubs changed by public sources (Azpilicueta, Ekiza, Xumetra, Aleix Vidal, Sergio Escudero, Hervas, Marilungo). Club of 2003 not confirmed: Viera, Ibai Gomez, Borja Gomez, Viola, Matilla, Nsue, Victor. Left out, no attributes: Mandi, David Lopez.
+- Found by the comparison with the build before:
+  - The new persons brought back rows of FM24's present club lists: Zapater (18) favourite and icon of Zaragoza, Cala and Jonathan Viera (13) disliked by Valencia, Tenerife... A young player added from FM13 is now left out of the four lists (10 rows, Spain only).
+  - With the careers of CM 03/04 in the file, a common name + a club in common paired Roberto Gomez Lopez (815002) with Roberto Gonzalez Fernandez (6703243): kept apart (`fm13_db_reader.NOT_SAME`). The same rule now pairs Chupi (Alberto Moreno, 811150, the same id in FM 2008 and CM 03/04): attributes and birth date (14 October, was 24 March as in CM 03/04) of FM13.
+- Italy 436,913, Spain 377,639, Brazil 213,796 records; checks 0; besides the 52 persons only Chupi and Zaragoza's two lists differ. Not imported yet.

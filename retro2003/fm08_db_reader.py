@@ -35,10 +35,8 @@ from retro2003 import fm13_db_reader as X
 from fmretro.readers.fm08 import DEFAULT_DB, OUTFIELD, both, careers
 
 MULT = 2 ** 32 + 1
-# pairs the rules miss (2026-12-24): the retro database has four of these persons twice, under two spellings, and the
-# rules give one FM 2008 person to nobody then; Castedo's day and Oliveira's day / month differ
-CONFIRMED = {1915386557: 106993, 1490530224112573532: 9350, 3810701665134493203: 308379, 837276: 837276,
-             2178743169219984711: 311418}   # Vaschuk, David Castedo, Ricardo Oliveira, Mohamed Sars / Sarr, Possado / Possato
+# pairs the rules miss (2026-12-24): Ricardo Oliveira's day / month differ
+CONFIRMED = {3810701665134493203: 308379}
 FULL = 30                                         # of the 36 outfield attributes: a full record
 
 

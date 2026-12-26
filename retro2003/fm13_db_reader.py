@@ -29,6 +29,9 @@ from fmretro import db_profile as DB
 from fmretro.readers.fm13 import (DEFAULT_DB, MULT, NAME_RE, NONE, PERSONALITY, PREFERRED_MOVES, RELATION_KIND, STAFF,
                                 achievements, club_ids, find_table, load, persons, player_history)
 
+# pairs a common name and a club in common prove wrongly: (file uid, FM13 id)
+NOT_SAME = {(96125682231712957, 6703243)}         # Roberto Gomez Lopez (815002 in FM 2008 and CM 03/04) / Roberto Gonzalez Fernandez, both
+                                                  # goalkeepers once at the same club (2026-12-25)
 FILE_SHIFT = 20                                   # file birth dates = real + 20 years (2003/04 as 2023/24)
 
 
@@ -205,6 +208,8 @@ def main():
         """Candidates whose name agrees, with the file's own id, or with a club in common until 2004."""
         ok = []
         for c in cand:
+            if (u, c) in NOT_SAME:
+                continue
             v = p13[c]
             if u == c * MULT or same_person(fps[u][:3], (v["Pfna"], v["Psna"], v["Pcna"]), fps[u][3].isoformat(), v["dob"]) \
                     or clubs_of.get(u, set()) & {r["Ttea"] for r in hist.get(c, []) if r["year"] <= 2004}:

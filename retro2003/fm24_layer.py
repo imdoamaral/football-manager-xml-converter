@@ -962,6 +962,7 @@ SURNAME_FIX = {
     606092558227635673: ("Abruzzesse", "Abruzzese"),
     650727365985868883: ("Cacciagla", "Cacciaglia"),
     1762077852069960811: ("Gentillini", "Gentilini"),
+    3596073038562972: ("Sars", "Sarr"),          # Mohamed Sarr 837276, Sarr in FM13, FM 2008 and CM 03/04 (user 2026-12-25)
 }
 # low id of a person FM24 does not have, named in relation lists → the file's person, None = row dropped (user's
 # Italy import 2026-12-22)
@@ -1978,6 +1979,10 @@ SAME_PERSON = {
     1246697878384328076: 3936377446212091673,   # Antonio Barbosa → Antonio Barbosa Lima 'Juninho', Orizaba
     3590020846605467047: 3389299887943875727,   # Geraldo, Joinville copy → the America (RN) one; same birth date, CA and PA
     7985169: 3271151483813797090,         # Alessandro Servi: Perugia copy → the Pizzighettone one (2003/04 club; user 2026-12-23)
+    1915386557: 106993,                   # Vladyslav Vashchuk "Vaschuk", Spartak Moscow (these four: one person each in FM13,
+    1490530224112573532: 9350,            # FM 2008, CM 03/04 and on the web; user 2026-12-25). David Castedo "Castedo Escudero"
+    3509308296552300171: 837276,          # Mohamed Sarr, Milan
+    2178743169219984711: 1133734006501981550,   # Alan Possado, Caxias copy → Possato, Bahia
 }
 
 
@@ -2102,11 +2107,11 @@ def file_persons(out):
     return names, first
 
 
-def added_players(country):
+def added_players(country, folders=("cm0304_players", "young_players")):
     """Ids of the players no retro database has: from CM 03/04 (reference/2003/cm0304_players) and the young ones of FM13
     (reference/2003/young_players)."""
     out = set()
-    for folder in ("cm0304_players", "young_players"):
+    for folder in folders:
         path = DB.ref(folder, f"{country}.csv")
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
@@ -2227,7 +2232,7 @@ def legend_records(country, out, stats):
     the name) or at none. A row whose name is one person of the file is linked to it (column stid); a row of a
     person who joined the club from 2000/01 on is deleted (De Rossi, Batistuta). user 2026-12-12.
     A row of a person who came to the club from RETRO_YEAR on is left out too, in the file or not (Mascherano, Hulk; user
-    2026-12-24). A list with any change is written anew (rebuilt_list): the records go at the end of the file."""
+    2026-12-24), and so is one of a young player added from FM13 (Zapater, 18, icon of Zaragoza). A list with any change is written anew (rebuilt_list): the records go at the end of the file."""
     path = DB.src(f"{country}_fm24_legends.json")
     if not os.path.exists(path):
         return []
@@ -2244,6 +2249,7 @@ def legend_records(country, out, stats):
             by_name.setdefault(norm(n), set()).add(u)
 
     paired, by_fm13 = fm_ids(country), fm13_later(country)
+    young = {i * MULT for i in added_players(country, ("young_players",))}
 
     def rec(club, prop, body):
         return "\n".join(["\t\t<record>", '\t\t\t<integer id="database_table_type" value="3"/>',
@@ -2301,6 +2307,8 @@ def legend_records(country, out, stats):
             late = own and came_later(seasons.get(str(row["person"])), row["club"], born.get(row["person"]))
             if late or late is None and own and by_fm13(row["person"], row["club"]):
                 why = f"not in the file, came from {RETRO_YEAR} on"
+        elif t in young:
+            why = "young player added from FM13"
         elif later(t, row):
             why = f"in the file, came from {RETRO_YEAR} on"
         elif (key, t) in seen:                              # same person twice (Candela, Roma icons 70 and 60)
@@ -2363,6 +2371,7 @@ def club_relation_records(country, out, stats):
         non-player with nothing before RETRO_YEAR; without a history in FM24 the row is left alone.
       - Favourites: deleted for a player who arrived in 2003/04 (no season at the club, others elsewhere from 2000 on) or had
         not played for the club yet; everybody else stays.
+      - Neither list names a young player added from FM13: the rows are of his later career (Cala, disliked at Valencia).
       - Disliked: a player stays when he is or was at a rival of the club (level RIVAL_LEVEL or more), or at the club itself;
         non-players stay.
     A list with any change is written anew at the end of the file (rebuilt_list): before that, the rows of the file's persons were
@@ -2375,6 +2384,7 @@ def club_relation_records(country, out, stats):
     by_name = {norm(n) for ns in names.values() for n in ns}
     paired, by_fm13 = fm_ids(country), fm13_later(country)
     facts, spells = person_facts(country, out), collections.defaultdict(dict)
+    young = {i * MULT for i in added_players(country, ("young_players",))}
     for (u, club), year in first.items():
         spells[u][club] = year
 
@@ -2410,6 +2420,8 @@ def club_relation_records(country, out, stats):
         return not before & rivals(row["club"])
 
     def reason_to_delete(row, u):
+        if u in young:
+            return "young player added from FM13"
         club, d, was = row["club"], facts[u], {c for c, y in spells[u].items() if y <= RETRO_YEAR}
         if row["list"] == "Cfvp" and spells[u].get(club, RETRO_YEAR) >= RETRO_YEAR \
                 and came_later(data["seasons"].get(str(row["person"])), club, row["birth_year"]):
